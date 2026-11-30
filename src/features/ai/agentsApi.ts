@@ -31,8 +31,6 @@ export interface AgentRun {
  state: RunState;
  result: string | null;
  error: string | null;
- /** The run's context JSON string (e.g. {"vendorId": "…"}); present once the backend exposes it. */
- context?: string | null;
  tasks: AgentTask[];
 }
 
@@ -65,13 +63,16 @@ export const agentsApi = {
  return api.get<AgentRun>(`/agents/runs/${runId}`, { signal });
  },
 
- listRuns: async (params?: { agentKey?: string; vendorId?: string }): Promise<AgentRun[]> => {
- await ensureTenantContext();
+ listRuns: async (
+ params?: { agentKey?: string; vendorId?: string },
+ signal?: AbortSignal,
+ ): Promise<AgentRun[]> => {
+ await ensureTenantContext(signal);
  const query = new URLSearchParams();
  if (params?.agentKey) query.set('agentKey', params.agentKey);
  if (params?.vendorId) query.set('vendorId', params.vendorId);
  const suffix = query.toString();
- return api.get<AgentRun[]>(`/agents/runs${suffix ? `?${suffix}` : ''}`);
+ return api.get<AgentRun[]>(`/agents/runs${suffix ? `?${suffix}` : ''}`, { signal });
  },
 
  resumeRun: async (runId: string): Promise<AgentRun> => {
@@ -80,9 +81,9 @@ export const agentsApi = {
  },
 
  /** Pending approvals only — the backend lists nothing else. */
- listApprovals: async (): Promise<AgentApproval[]> => {
- await ensureTenantContext();
- return api.get<AgentApproval[]>('/agents/approvals');
+ listApprovals: async (signal?: AbortSignal): Promise<AgentApproval[]> => {
+ await ensureTenantContext(signal);
+ return api.get<AgentApproval[]>('/agents/approvals', { signal });
  },
 
  decideApproval: async (

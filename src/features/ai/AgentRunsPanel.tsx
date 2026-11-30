@@ -36,7 +36,10 @@ export function AgentRunsPanel() {
  const load = async () => {
  const request = scopeRef.current!.begin();
  try {
- const [pending, recent] = await Promise.all([agentsApi.listApprovals(), agentsApi.listRuns()]);
+ const [pending, recent] = await Promise.all([
+ agentsApi.listApprovals(request.signal),
+ agentsApi.listRuns(undefined, request.signal),
+ ]);
  if (!request.isLatest()) return;
  setApprovals(pending);
  setRuns(recent);
