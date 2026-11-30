@@ -1,8 +1,10 @@
 // src/features/ai/VendorBriefPanel.tsx
 import { useState, useEffect, useRef } from 'react';
-import { Sparkles, AlertTriangle, Ban, CheckCircle2, Loader2, XCircle } from 'lucide-react';
+import { Sparkles, AlertTriangle, Loader2, XCircle } from 'lucide-react';
 import { Card, Button } from '../../shared/ui/core';
 import { agentsApi, VENDOR_INTELLIGENCE_AGENT_KEY, type AgentRun } from './agentsApi';
+import { briefFromRun } from './briefParsing';
+import { BriefResultView } from './BriefResultView';
 import { loadVendorPortfolio, apiErrorMessage } from '../vendors/service';
 import type { VendorRecord } from '../../data/vendors';
 
@@ -13,100 +15,6 @@ import type { VendorRecord } from '../../data/vendors';
  * state, task states, errors, and the brief itself — comes from
  * /api/v1/agents. A failed run renders as a failure, never as a brief.
  */
-
-interface BriefFact { text: string; source?: string }
-interface ParsedBrief {
- summary?: string;
- keyFacts: BriefFact[];
- dataGaps: string[];
- questionsForVendor: string[];
- abstained: boolean;
- abstentionReason?: string;
-}
-
-function asStringList(value: unknown): string[] {
- if (!Array.isArray(value)) return [];
- return value.filter((v): v is string => typeof v === 'string' && v.trim().length > 0);
-}
-
-function parseFact(value: unknown): BriefFact | null {
- if (typeof value === 'string') {
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  // The backend encodes each keyFact as a JSON object string
-  // ({"fact", "source_kind", "source", "value"}); unwrap it when present.
-  if (trimmed.startsWith('{')) {
-   try {
-    return parseFact(JSON.parse(trimmed));
-   } catch {
-    /* not JSON — fall through and treat as plain text */
-   }
-  }
-  return { text: trimmed };
- }
- if (value && typeof value === 'object') {
- const o = value as Record<string, unknown>;
- const text = [o.fact, o.text, o.value, o.statement].find(v => typeof v === 'string' && v.trim());
- if (!text) return null;
- const source = [o.source, o.sourceField, o.field, o.source_field].find(v => typeof v === 'string' && v.trim());
- return { text: text as string, source: source as string | undefined };
- }
- return null;
-}
-
-/** Parse a brief-shaped object; returns null when it is not brief-shaped. */
-function parseBriefObject(parsed: unknown): ParsedBrief | null {
- if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
- const o = parsed as Record<string, unknown>;
- const keyFacts = Array.isArray(o.keyFacts)
- ? o.keyFacts.map(parseFact).filter((f): f is BriefFact => f !== null)
- : [];
- // A brief-shaped object must carry at least one brief signal; any other
- // JSON object is not a brief and falls through to the raw-result warning.
- if (
-  !(typeof o.summary === 'string' && o.summary.trim()) &&
-  o.abstained !== true &&
-  keyFacts.length === 0
- ) {
-  return null;
- }
- return {
- summary: typeof o.summary === 'string' ? o.summary : undefined,
- keyFacts,
- dataGaps: asStringList(o.dataGaps),
- questionsForVendor: asStringList(o.questionsForVendor),
- abstained: o.abstained === true,
- abstentionReason: typeof o.abstentionReason === 'string' ? o.abstentionReason : undefined,
- };
-}
-
-/**
- * Extract the brief from a finished run. The engine's run-level `result` is
- * only a task-count summary ({"tasksSucceeded": N}); the vendor.intelligence
- * brief itself is the final task's `output` — a provenance envelope
- * ({schemaVersion, agentKey, vendorId, inputHash, model, brief}) whose
- * `brief` member is the brief. Returns the parsed brief plus the raw string
- * to show when the output is not brief-shaped.
- */
-function briefFromRun(run: AgentRun): { brief: ParsedBrief | null; raw: string | null } {
- const candidates = [...run.tasks]
-  .filter(t => t.output)
-  .sort((a, b) => a.seq - b.seq);
- const briefTask =
-  candidates.filter(t => t.toolKey === 'vendor.intelligence.brief').pop() ??
-  candidates.pop();
- const raw = briefTask?.output ?? run.result;
- if (!raw) return { brief: null, raw: null };
- let parsed: unknown;
- try { parsed = JSON.parse(raw); } catch { return { brief: null, raw }; }
- if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-  const envelope = parsed as Record<string, unknown>;
-  if (envelope.brief && typeof envelope.brief === 'object') {
-   return { brief: parseBriefObject(envelope.brief), raw };
-  }
- }
- return { brief: parseBriefObject(parsed), raw };
-}
 
 const TERMINAL: ReadonlySet<string> = new Set(['SUCCEEDED', 'FAILED', 'CANCELLED', 'WAITING_APPROVAL']);
 
@@ -322,71 +230,7 @@ export function VendorBriefPanel({ initialVendorId }: { initialVendorId?: string
  </div>
  )}
 
- {run.state === 'SUCCEEDED' && brief && brief.abstained && (
- <div className="flex items-start gap-2.5 rounded-lg border border-status-warning/30 bg-status-warning/10 px-3.5 py-3">
- <Ban aria-hidden="true" size={16} className="text-status-warning shrink-0 mt-0.5" />
- <div>
- <p className="text-sm font-bold text-text-primary m-0">The agent abstained</p>
- <p className="text-sm text-text-secondary mt-0.5 m-0">
- {brief.abstentionReason ?? 'The vendor record does not contain enough information for a defensible brief.'}
- </p>
- {brief.dataGaps.length > 0 && (
- <>
- <p className="text-xs font-bold uppercase tracking-wider text-text-tertiary mt-3 mb-1">Missing information</p>
- <ul className="list-disc pl-5 space-y-0.5 text-sm text-text-secondary m-0">
- {brief.dataGaps.map((gap, i) => <li key={i}>{gap}</li>)}
- </ul>
- </>
- )}
- </div>
- </div>
- )}
-
- {run.state === 'SUCCEEDED' && brief && !brief.abstained && (
- <div className="space-y-4">
- <div className="flex items-center gap-2 text-status-success">
- <CheckCircle2 aria-hidden="true" size={15} />
- <span className="text-xs font-bold uppercase tracking-wider">Brief — from the vendor record</span>
- </div>
- {brief.summary && <p className="text-sm text-text-primary m-0 leading-relaxed">{brief.summary}</p>}
- {brief.keyFacts.length > 0 && (
- <div>
- <p className="text-xs font-bold uppercase tracking-wider text-text-tertiary mb-1.5">Key facts</p>
- <ul className="space-y-1.5 m-0 p-0 list-none">
- {brief.keyFacts.map((fact, i) => (
- <li key={i} className="text-sm text-text-secondary flex flex-wrap items-baseline gap-2">
- <span>{fact.text}</span>
- {fact.source && (
- <span className="text-[10px] font-mono font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-info/10 text-info border border-info/20">
- source: {fact.source}
- </span>
- )}
- </li>
- ))}
- </ul>
- </div>
- )}
- {brief.dataGaps.length > 0 && (
- <div>
- <p className="text-xs font-bold uppercase tracking-wider text-text-tertiary mb-1.5">Data gaps</p>
- <ul className="list-disc pl-5 space-y-0.5 text-sm text-text-secondary m-0">
- {brief.dataGaps.map((gap, i) => <li key={i}>{gap}</li>)}
- </ul>
- </div>
- )}
- {brief.questionsForVendor.length > 0 && (
- <div>
- <p className="text-xs font-bold uppercase tracking-wider text-text-tertiary mb-1.5">Questions for the vendor</p>
- <ul className="list-disc pl-5 space-y-0.5 text-sm text-text-secondary m-0">
- {brief.questionsForVendor.map((q, i) => <li key={i}>{q}</li>)}
- </ul>
- </div>
- )}
- {!brief.summary && brief.keyFacts.length === 0 && brief.dataGaps.length === 0 && brief.questionsForVendor.length === 0 && (
- <p className="text-sm text-text-tertiary m-0">The brief came back empty — no summary, facts, gaps or questions were returned.</p>
- )}
- </div>
- )}
+ {run.state === 'SUCCEEDED' && brief && <BriefResultView brief={brief} />}
  </div>
  )}
  </div>

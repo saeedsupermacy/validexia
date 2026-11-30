@@ -14,6 +14,7 @@ import {
  ownerLabel,
 } from './service';
 import { showToast } from '../../shared/ui/toast';
+import { VendorBriefHistory } from './VendorBriefHistory';
 
 /**
  * Detail view for a REAL backend vendor record. Everything shown comes from
@@ -342,6 +343,8 @@ export function LiveVendorDetail({ initialVendor, onBack }: { initialVendor: Api
  )}
  </CardContent>
  </Card>
+
+ <VendorBriefHistory vendorId={vendor.id} vendorName={vendor.name} />
 
  <Dialog open={isEditOpen} onClose={() => setIsEditOpen(false)} title={`Edit ${vendor.name}`} maxWidth="max-w-lg">
  <div className="p-6 space-y-4">
