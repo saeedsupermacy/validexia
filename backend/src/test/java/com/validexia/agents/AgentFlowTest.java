@@ -1,8 +1,8 @@
 package com.validexia.agents;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -182,7 +182,7 @@ class AgentFlowTest {
   }
 
   @Test
-  void runsExposeContextAndFilterByVendorAndAgent() throws Exception {
+  void runsFilterByVendorAndAgentWithoutExposingContext() throws Exception {
     String subject = "agent-discoverability-" + UUID.randomUUID();
     UUID tenantId = tenantWithMember(subject);
     String token = token(subject);
@@ -196,9 +196,9 @@ class AgentFlowTest {
     createRunWithContext(token, tenantId, "ASSIST", "disc-b", "{\"vendorId\":\"" + vendorB + "\"}");
     createRun(token, tenantId, "ASSIST", "disc-plain");
 
-    // The create response and the single-run view both carry the run's context back.
-    assertEquals(
-        vendorA.toString(), json.readTree(runA.get("context").asText()).get("vendorId").asText());
+    // The context drives filtering internally but is never exposed: neither the create
+    // response nor the single-run view carries a context field.
+    assertFalse(runA.has("context"), "the create response must not expose the run context");
     MvcResult single =
         mvc.perform(
                 get("/api/v1/agents/runs/" + runA.get("id").asText())
@@ -207,15 +207,13 @@ class AgentFlowTest {
             .andExpect(status().isOk())
             .andReturn();
     JsonNode singleRun = json.readTree(single.getResponse().getContentAsString());
-    assertEquals(
-        vendorA.toString(),
-        json.readTree(singleRun.get("context").asText()).get("vendorId").asText());
+    assertFalse(singleRun.has("context"), "the single-run view must not expose the run context");
 
-    // Unfiltered: all three runs, each exposing a context member.
+    // Unfiltered: all three runs, none exposing a context member.
     JsonNode all = listRuns(token, tenantId, "");
     assertEquals(3, all.size());
     for (JsonNode run : all) {
-      assertTrue(run.has("context"), "every run view carries its context");
+      assertFalse(run.has("context"), "no run view carries a context field");
     }
 
     // Vendor filter: exactly the run whose context names that vendor.
@@ -243,6 +241,70 @@ class AgentFlowTest {
     String otherToken = token(otherSubject);
     assertEquals(0, listRuns(otherToken, otherTenantId, "?vendorId=" + vendorA).size());
     assertEquals(0, listRuns(otherToken, otherTenantId, "").size());
+  }
+
+  @Test
+  void runContextNeverLeaksIntoAnyRunResponse() throws Exception {
+    String subject = "agent-context-secrecy-" + UUID.randomUUID();
+    UUID tenantId = tenantWithMember(subject);
+    String token = token(subject);
+    registerEcho(token, tenantId);
+
+    // A distinctive sentinel in caller-supplied context, alongside a vendorId so the
+    // internal vendor filter must still find this run.
+    String sentinel = "SENTINEL-" + UUID.randomUUID();
+    UUID vendorId = UUID.randomUUID();
+    JsonNode created =
+        createRunWithContext(
+            token,
+            tenantId,
+            "ASSIST",
+            "sentinel-run",
+            "{\"vendorId\":\"" + vendorId + "\",\"note\":\"" + sentinel + "\"}");
+    String runId = created.get("id").asText();
+
+    // Create response.
+    assertFalse(created.toString().contains(sentinel), "create response leaks the context");
+    assertFalse(created.has("context"));
+
+    // List responses — unfiltered and vendor-filtered (the filter still finds the run,
+    // proving the context is used internally while never being returned).
+    JsonNode all = listRuns(token, tenantId, "");
+    assertFalse(all.toString().contains(sentinel), "list response leaks the context");
+    JsonNode filtered = listRuns(token, tenantId, "?vendorId=" + vendorId);
+    assertEquals(1, filtered.size(), "vendor filtering still uses the internal context");
+    assertEquals(runId, filtered.get(0).get("id").asText());
+    assertFalse(filtered.toString().contains(sentinel), "filtered list leaks the context");
+
+    // Single-run response, as a raw body.
+    MvcResult single =
+        mvc.perform(
+                get("/api/v1/agents/runs/" + runId)
+                    .header("Authorization", "Bearer " + token)
+                    .header("X-Tenant-Id", tenantId))
+            .andExpect(status().isOk())
+            .andReturn();
+    String singleBody = single.getResponse().getContentAsString();
+    assertFalse(singleBody.contains(sentinel), "single-run response leaks the context");
+    assertFalse(json.readTree(singleBody).has("context"));
+
+    // Resume response (the run is parked in WAITING_APPROVAL; resume returns its view).
+    MvcResult resumed =
+        mvc.perform(
+                post("/api/v1/agents/runs/" + runId + "/resume")
+                    .header("Authorization", "Bearer " + token)
+                    .header("X-Tenant-Id", tenantId))
+            .andExpect(status().isOk())
+            .andReturn();
+    String resumedBody = resumed.getResponse().getContentAsString();
+    assertFalse(resumedBody.contains(sentinel), "resume response leaks the context");
+    assertFalse(json.readTree(resumedBody).has("context"));
+
+    // Approval-decision response.
+    UUID approvalId = pendingApprovalId(token, tenantId);
+    JsonNode decided = decide(token, tenantId, approvalId, "APPROVED");
+    assertFalse(decided.toString().contains(sentinel), "decision response leaks the context");
+    assertFalse(decided.has("context"));
   }
 
   @Test

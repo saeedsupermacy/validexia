@@ -65,7 +65,6 @@ public class AgentController {
       String state,
       @Nullable String result,
       @Nullable String error,
-      String context,
       List<TaskView> tasks) {}
 
   public record ApprovalView(
@@ -242,7 +241,6 @@ public class AgentController {
         run.state(),
         run.resultJson(),
         run.error(),
-        run.contextJson(),
         tasks);
   }
 
