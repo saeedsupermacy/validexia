@@ -136,7 +136,7 @@ class AgentFlowTest {
                             + "\",\"idempotencyKey\":\""
                             + idempotencyKey
                             + "\",\"context\":"
-                            + contextJson
+                            + json.writeValueAsString(contextJson)
                             + "}"))
             .andExpect(status().isOk())
             .andReturn();
