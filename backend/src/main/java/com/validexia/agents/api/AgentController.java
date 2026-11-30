@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -168,10 +169,20 @@ public class AgentController {
   }
 
   @GetMapping("/runs")
-  public List<RunView> runs() {
+  public List<RunView> runs(
+      @RequestParam(required = false) String agentKey,
+      @RequestParam(required = false) String vendorId) {
     RequestContext.Context context = RequestContext.require();
     UUID tenantId = requireTenant(context);
-    return queries.listRuns(tenantId, context.userId()).stream()
+    UUID vendor = null;
+    if (vendorId != null && !vendorId.isBlank()) {
+      try {
+        vendor = UUID.fromString(vendorId);
+      } catch (IllegalArgumentException e) {
+        throw ApiException.validation("vendorId must be a UUID");
+      }
+    }
+    return queries.listRuns(tenantId, context.userId(), agentKey, vendor).stream()
         .map(r -> toView(tenantId, context.userId(), r))
         .toList();
   }

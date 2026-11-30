@@ -152,7 +152,7 @@ gradle test
 | `GET /api/v1/agents/definitions` | Clerk token | List agent definitions visible to the tenant |
 | `GET /api/v1/agents/tools` | Clerk token | List registered tools and their risk classes |
 | `POST /api/v1/agents/runs` | Clerk token | Create and execute an agent run (idempotent) |
-| `GET /api/v1/agents/runs` | Clerk token | List runs |
+| `GET /api/v1/agents/runs` | Clerk token | List runs (optional `agentKey` and `vendorId` query filters — `vendorId` matches runs whose context names that vendor; a run's context itself is internal and is never returned) |
 | `GET /api/v1/agents/runs/{runId}` | Clerk token | One run with its tasks |
 | `POST /api/v1/agents/runs/{runId}/resume` | Clerk token | Resume a parked run |
 | `GET /api/v1/agents/approvals` | Clerk token | List pending approvals |

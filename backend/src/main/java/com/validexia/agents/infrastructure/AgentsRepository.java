@@ -49,7 +49,8 @@ public class AgentsRepository {
       UUID initiatedBy,
       Instant createdAt,
       Instant updatedAt,
-      boolean planReady) {}
+      boolean planReady,
+      String contextJson) {}
 
   public record AgentTaskRow(
       UUID id,
@@ -238,7 +239,7 @@ public class AgentsRepository {
             jdbc
                 .query(
                     "SELECT id, agent_key, objective, mode, state, result, error, initiated_by,"
-                        + " created_at, updated_at, plan_ready FROM public.get_agent_run(?, ?)",
+                        + " created_at, updated_at, plan_ready, context FROM public.get_agent_run(?, ?)",
                     (rs, rowNum) -> mapRun(rs),
                     tenantId,
                     runId)
@@ -253,7 +254,7 @@ public class AgentsRepository {
         () ->
             jdbc.query(
                 "SELECT id, agent_key, objective, mode, state, result, error, initiated_by,"
-                    + " created_at, updated_at, plan_ready FROM public.list_agent_runs(?)",
+                    + " created_at, updated_at, plan_ready, context FROM public.list_agent_runs(?)",
                 (rs, rowNum) -> mapRun(rs),
                 tenantId));
   }
@@ -521,7 +522,8 @@ public class AgentsRepository {
         rs.getObject("initiated_by", UUID.class),
         toInstant(rs.getObject("created_at", OffsetDateTime.class)),
         toInstant(rs.getObject("updated_at", OffsetDateTime.class)),
-        rs.getBoolean("plan_ready"));
+        rs.getBoolean("plan_ready"),
+        rs.getString("context"));
   }
 
   /** Minimal JSON string quoting for plan serialization (keys are registry-controlled). */
