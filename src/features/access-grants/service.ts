@@ -2,12 +2,14 @@
 import {
  accessGrantsApi,
  type ApiAccessGrant,
+ type ApiEvidenceLink,
  type GrantCreatePayload,
  type GrantDiscoveryPayload,
  type GrantFilters,
 } from './api';
 import { vendorsApi, type ApiVendor } from '../vendors/api';
 import { internalSystemsApi, type ApiInternalSystem } from '../internal-systems/api';
+import { documentsApi, type ApiDocument } from '../documents/api';
 import { ensureTenantContext, type TenantContext } from '../../shared/api/session';
 import { normalizeApiError } from '../../shared/api/errorHandler';
 
@@ -97,6 +99,67 @@ export async function reinstateAccessGrant(id: string): Promise<ApiAccessGrant> 
 export async function revokeAccessGrant(id: string, reason: string): Promise<ApiAccessGrant> {
  await ensureTenantContext();
  return accessGrantsApi.revoke(id, reason);
+}
+
+/** Every evidence link for a grant — active and historical (unlinked)
+ *  alike, in the server's order. A grant with no links resolves to []. */
+export async function loadGrantEvidence(
+ grantId: string,
+ signal?: AbortSignal,
+): Promise<ApiEvidenceLink[]> {
+ await ensureTenantContext(signal);
+ return accessGrantsApi.listEvidence(grantId, signal);
+}
+
+/** Link a whole document to a grant. Resolves with the server's created
+ *  link view; eligibility refusals reject with the server's error. */
+export async function linkGrantEvidence(
+ grantId: string,
+ documentId: string,
+): Promise<ApiEvidenceLink> {
+ await ensureTenantContext();
+ return accessGrantsApi.linkEvidence(grantId, { documentId });
+}
+
+/** Unlink by the link's exact ID. Resolves with the server's updated
+ *  view — the same link, now inactive; the record is preserved. */
+export async function unlinkGrantEvidence(
+ grantId: string,
+ linkId: string,
+): Promise<ApiEvidenceLink> {
+ await ensureTenantContext();
+ return accessGrantsApi.unlinkEvidence(grantId, linkId);
+}
+
+/** The tenant's documents, unfiltered. Tenant scoping happens on the
+ *  server; eligibility for a specific grant is applied client-side by
+ *  eligibleDocuments (presentation only — see its note). */
+export async function loadTenantDocuments(signal?: AbortSignal): Promise<ApiDocument[]> {
+ await ensureTenantContext(signal);
+ return documentsApi.list(undefined, signal);
+}
+
+/**
+ * Documents that may be OFFERED for linking to this grant. This mirrors
+ * the backend's rules for presentation only — the server re-checks every
+ * rule on POST and its answer is authoritative:
+ *
+ * - processing status exactly 'Ready';
+ * - tenant-level (vendorId null) or belonging to the grant's vendor —
+ *   a document belonging to another vendor is never offered;
+ * - not already actively linked to this grant. A document whose earlier
+ *   link was unlinked may be linked again; that history stays visible.
+ */
+export function eligibleDocuments(
+ documents: ApiDocument[],
+ grant: ApiAccessGrant,
+ links: ApiEvidenceLink[],
+): ApiDocument[] {
+ const activelyLinked = new Set(links.filter(l => l.active).map(l => l.documentId));
+ return documents.filter(d =>
+ d.processingStatus === 'Ready'
+ && (d.vendorId === null || d.vendorId === grant.vendorId)
+ && !activelyLinked.has(d.id));
 }
 
 /** User-facing message for any API failure (the backend's messages are accurate). */
