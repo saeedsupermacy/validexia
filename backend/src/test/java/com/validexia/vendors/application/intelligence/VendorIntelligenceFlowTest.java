@@ -17,8 +17,12 @@ import com.validexia.support.TestDatabase;
 import com.validexia.support.TestTokens;
 import com.validexia.vendors.application.VendorData;
 import com.validexia.vendors.application.VendorService;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -176,6 +180,17 @@ class VendorIntelligenceFlowTest {
     return vendorId;
   }
 
+  /** SHA-256 hex of the exact string, computed independently of the tool under test. */
+  private static String sha256Hex(String text) {
+    try {
+      byte[] digest =
+          MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
+      return HexFormat.of().formatHex(digest);
+    } catch (NoSuchAlgorithmException e) {
+      throw new IllegalStateException("SHA-256 is not available", e);
+    }
+  }
+
   private void registerAgent(String token, UUID tenantId) throws Exception {
     mvc.perform(
             post("/api/v1/agents/definitions")
@@ -285,6 +300,14 @@ class VendorIntelligenceFlowTest {
     assertTrue(
         envelope.path("inputHash").asText().matches("[0-9a-f]{64}"),
         "the envelope carries a SHA-256 of the exact profile input");
+    // Provenance re-verification, mirroring live-eval case (h): the envelope's hash must be
+    // the SHA-256 of the persisted profile-step output itself — a well-formed hash computed
+    // over anything else is a provenance failure, not a pass.
+    assertEquals(
+        sha256Hex(profileTask.path("output").asText()),
+        envelope.path("inputHash").asText(),
+        "inputHash re-verifies against the persisted profile snapshot");
+    assertEquals(vendorId.toString(), envelope.path("vendorId").asText());
     assertEquals("stub", envelope.path("model").path("provider").asText());
     assertEquals("stub-model", envelope.path("model").path("model").asText());
     JsonNode brief = envelope.path("brief");
@@ -409,6 +432,11 @@ class VendorIntelligenceFlowTest {
 
     assertEquals("SUCCEEDED", run.path("state").asText());
     JsonNode envelope = mapper.readTree(run.path("tasks").get(1).path("output").asText());
+    // An abstention is a brief result too: its provenance re-verifies the same way (case (h)).
+    assertEquals(
+        sha256Hex(run.path("tasks").get(0).path("output").asText()),
+        envelope.path("inputHash").asText(),
+        "the abstention envelope's inputHash re-verifies against the profile snapshot");
     JsonNode brief = envelope.path("brief");
     assertTrue(brief.path("abstained").asBoolean(), "abstention is a structured result field");
     assertEquals(
