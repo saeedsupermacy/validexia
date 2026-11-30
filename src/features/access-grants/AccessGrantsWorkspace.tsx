@@ -1,5 +1,5 @@
 // src/features/access-grants/AccessGrantsWorkspace.tsx
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Eye, KeyRound, Plus } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, Eyebrow, StatusBadge } from '../../shared/ui/core';
 import { Textarea } from '../../shared/ui/forms';
@@ -18,24 +18,31 @@ import {
  VERIFICATION_STATUSES,
  type ApiAccessGrant,
  type ApiAccessMethod,
+ type ApiEvidenceLink,
  type ApiLifecycleStatus,
  type ApiPrivilegeLevel,
  type ApiSourceKind,
  type ApiVerificationStatus,
  type GrantFilters,
 } from './api';
+import type { ApiDocument } from '../documents/api';
 import {
  apiErrorMessage,
  canModerate,
  confirmAccessGrant,
  createAccessGrant,
+ eligibleDocuments,
+ linkGrantEvidence,
  loadAccessGrants,
+ loadGrantEvidence,
  loadReferenceData,
+ loadTenantDocuments,
  recordDiscoveredGrant,
  reinstateAccessGrant,
  rejectAccessGrant,
  revokeAccessGrant,
  suspendAccessGrant,
+ unlinkGrantEvidence,
  userLabel,
 } from './service';
 import { LatestRequestScope } from './latestRequest';
@@ -46,7 +53,8 @@ import { LatestRequestScope } from './latestRequest';
  * (/api/v1/access-grants). Verification and lifecycle are shown as the two
  * separate axes they are. There is no demo data and no local simulation:
  * the list is server-filtered, and every transition updates only from the
- * server's response. Evidence linking is a separate slice and is not here.
+ * server's response. The detail dialog also carries the grant's evidence:
+ * whole documents linked to the grant, with their link history.
  */
 
 interface FilterState {
@@ -596,6 +604,8 @@ function GrantDetailDialog({
  ))}
  </dl>
 
+ <GrantEvidenceSection key={grant.id} grant={grant} vendorName={vendorName} />
+
  {!moderate && (canConfirm || canReject) && (
  <p className="mt-4 text-xs text-text-secondary">
  Confirming and rejecting grants is restricted to tenant owners and admins.
@@ -632,6 +642,283 @@ function GrantDetailDialog({
  </div>
  </div>
  </Dialog>
+ );
+}
+
+/**
+ * Evidence for one grant (Slice 3C): the whole documents linked to it,
+ * against the real endpoints (GET/POST /access-grants/{id}/evidence,
+ * POST .../evidence/{linkId}/unlink). Links are lifecycle records —
+ * unlinked links stay visible as history, never deleted or hidden.
+ * Evidence state is entirely local to this section: a failed evidence
+ * request never touches the grant list, and loads are ordered through
+ * LatestRequestScope so a stale response cannot overwrite newer state.
+ * Eligibility filtering is presentation only; the server re-checks
+ * every rule and its errors are shown as returned.
+ */
+function GrantEvidenceSection({ grant, vendorName }: { grant: ApiAccessGrant; vendorName: string }) {
+ const [links, setLinks] = useState<ApiEvidenceLink[] | null>(null);
+ const [evidenceError, setEvidenceError] = useState<string | null>(null);
+ const [documents, setDocuments] = useState<ApiDocument[] | null>(null);
+ const [documentsError, setDocumentsError] = useState<string | null>(null);
+ const [evidenceNonce, setEvidenceNonce] = useState(0);
+ const [documentsNonce, setDocumentsNonce] = useState(0);
+ const [mode, setMode] = useState<'list' | 'link'>('list');
+ const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null);
+ const [unlinkTarget, setUnlinkTarget] = useState<ApiEvidenceLink | null>(null);
+ const [busy, setBusy] = useState<'link' | 'unlink' | null>(null);
+ const [mutationError, setMutationError] = useState<string | null>(null);
+
+ const evidenceScopeRef = useRef<LatestRequestScope | null>(null);
+ if (evidenceScopeRef.current === null) evidenceScopeRef.current = new LatestRequestScope();
+ const documentsScopeRef = useRef<LatestRequestScope | null>(null);
+ if (documentsScopeRef.current === null) documentsScopeRef.current = new LatestRequestScope();
+
+ const loadEvidence = useCallback(async () => {
+ const scope = evidenceScopeRef.current;
+ if (!scope) return;
+ const request = scope.begin();
+ try {
+ const result = await loadGrantEvidence(grant.id, request.signal);
+ if (!request.isLatest()) return;
+ setLinks(result);
+ setEvidenceError(null);
+ } catch (error) {
+ if (request.isLatest()) setEvidenceError(apiErrorMessage(error));
+ }
+ }, [grant.id]);
+
+ const loadDocuments = useCallback(async () => {
+ const scope = documentsScopeRef.current;
+ if (!scope) return;
+ const request = scope.begin();
+ try {
+ const result = await loadTenantDocuments(request.signal);
+ if (!request.isLatest()) return;
+ setDocuments(result);
+ setDocumentsError(null);
+ } catch (error) {
+ if (request.isLatest()) setDocumentsError(apiErrorMessage(error));
+ }
+ }, []);
+
+ useEffect(() => { loadEvidence(); }, [loadEvidence, evidenceNonce]);
+ useEffect(() => { loadDocuments(); }, [loadDocuments, documentsNonce]);
+
+ // Abort in-flight evidence/document requests when the dialog closes.
+ useEffect(() => () => {
+ evidenceScopeRef.current?.abort();
+ documentsScopeRef.current?.abort();
+ }, []);
+
+ const documentById = useMemo(
+ () => new Map((documents ?? []).map(d => [d.id, d])),
+ [documents]);
+ const documentName = useCallback(
+ (id: string) => documentById.get(id)?.fileName ?? `Document ${id.slice(0, 8)}…`,
+ [documentById]);
+ const eligible = documents !== null && links !== null ? eligibleDocuments(documents, grant, links) : [];
+ const selectedDocument = selectedDocumentId ? documentById.get(selectedDocumentId) ?? null : null;
+ const activeCount = links?.filter(l => l.active).length ?? 0;
+
+ const confirmLink = async () => {
+ if (!selectedDocumentId || busy) return;
+ setBusy('link');
+ setMutationError(null);
+ try {
+ await linkGrantEvidence(grant.id, selectedDocumentId);
+ showToast(`Evidence linked — ${documentName(selectedDocumentId)}`, 'success');
+ setMode('list');
+ setSelectedDocumentId(null);
+ await loadEvidence();
+ } catch (error) {
+ // The server refused (not Ready, vendor mismatch, already linked):
+ // show its message and change nothing — no simulated success.
+ setMutationError(apiErrorMessage(error));
+ } finally {
+ setBusy(null);
+ }
+ };
+
+ const confirmUnlink = async () => {
+ if (!unlinkTarget || busy) return;
+ setBusy('unlink');
+ setMutationError(null);
+ try {
+ await unlinkGrantEvidence(grant.id, unlinkTarget.id);
+ showToast(`Evidence unlinked — ${documentName(unlinkTarget.documentId)}`, 'success');
+ setUnlinkTarget(null);
+ await loadEvidence();
+ } catch (error) {
+ setMutationError(apiErrorMessage(error));
+ } finally {
+ setBusy(null);
+ }
+ };
+
+ return (
+ <div className="mt-6 border-t border-border-subtle pt-5">
+ <div className="flex items-center justify-between gap-3">
+ <h3 className="text-sm font-semibold text-text-primary m-0">
+ Evidence
+ {links !== null && <span className="font-normal text-text-secondary"> · {activeCount} active{links.length > activeCount ? `, ${links.length - activeCount} unlinked` : ''}</span>}
+ </h3>
+ {mode === 'list' ? (
+ <Button type="button" variant="outline" size="sm" disabled={links === null || busy !== null} onClick={() => { setMutationError(null); setUnlinkTarget(null); setMode('link'); }}>
+ Link document
+ </Button>
+ ) : (
+ <Button type="button" variant="ghost" size="sm" disabled={busy !== null} onClick={() => { setMode('list'); setSelectedDocumentId(null); setMutationError(null); }}>
+ Back to evidence
+ </Button>
+ )}
+ </div>
+
+ {mode === 'list' && (
+ <>
+ {links === null && !evidenceError && (
+ <p className="text-sm text-text-secondary mt-3">Loading evidence…</p>
+ )}
+
+ {evidenceError && (
+ <div role="alert" className="mt-3 text-sm text-risk-critical bg-risk-critical/10 border border-risk-critical/30 rounded-lg px-3 py-2">
+ <p className="m-0">{links === null ? 'Evidence could not be loaded' : 'The evidence list could not be refreshed'}: {evidenceError}</p>
+ <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => setEvidenceNonce(n => n + 1)}>
+ Try again
+ </Button>
+ </div>
+ )}
+
+ {links !== null && links.length === 0 && !evidenceError && (
+ <p className="text-sm text-text-secondary mt-3">
+ No evidence documents are linked to this grant yet. Link a document that supports this access record.
+ </p>
+ )}
+
+ {links !== null && links.length > 0 && (
+ <ul className="mt-3 space-y-2.5 list-none p-0">
+ {links.map(link => (
+ <li key={link.id} className="flex items-start justify-between gap-3 border border-border-subtle rounded-lg px-3 py-2.5">
+ <div className="min-w-0">
+ <p className="text-sm font-medium text-text-primary m-0 truncate">{documentName(link.documentId)}</p>
+ <p className="text-xs text-text-secondary mt-0.5 m-0">
+ Linked by {userLabel(link.linkedByUserId)} · {formatInstant(link.linkedAt)}
+ {link.active
+ ? null
+ : <> · Unlinked by {userLabel(link.unlinkedByUserId)} · {formatInstant(link.unlinkedAt)}</>}
+ </p>
+ </div>
+ <div className="flex items-center gap-2 shrink-0">
+ {link.active
+ ? <StatusBadge status="success" label="Active" />
+ : <Badge>Unlinked</Badge>}
+ {link.active && (
+ <Button type="button" variant="ghost" size="sm" disabled={busy !== null} onClick={() => { setMutationError(null); setUnlinkTarget(link); }}>
+ Unlink
+ </Button>
+ )}
+ </div>
+ </li>
+ ))}
+ </ul>
+ )}
+
+ {unlinkTarget && (
+ <div className="mt-3 border border-border rounded-lg px-3 py-3">
+ <p className="text-sm text-text-primary m-0">
+ Unlink <span className="font-medium">{documentName(unlinkTarget.documentId)}</span> from this grant?
+ </p>
+ <p className="text-sm text-text-secondary mt-1 m-0">
+ The link is not deleted — it stays in this list as an unlinked historical record.
+ </p>
+ {mutationError && (
+ <p role="alert" className="mt-3 text-sm text-risk-critical bg-risk-critical/10 border border-risk-critical/30 rounded-lg px-3 py-2">
+ {mutationError}
+ </p>
+ )}
+ <div className="mt-3 flex items-center justify-end gap-2">
+ <Button type="button" variant="ghost" size="sm" onClick={() => setUnlinkTarget(null)} disabled={busy !== null}>Cancel</Button>
+ <Button type="button" variant="danger" size="sm" onClick={confirmUnlink} isLoading={busy === 'unlink'} disabled={busy !== null}>
+ Unlink document
+ </Button>
+ </div>
+ </div>
+ )}
+ </>
+ )}
+
+ {mode === 'link' && (
+ <>
+ <p className="text-sm text-text-secondary mt-3 leading-relaxed">
+ Only documents that finished processing (<span className="font-medium text-text-primary">Ready</span>) and are
+ tenant-level or belong to <span className="font-medium text-text-primary">{vendorName}</span> can be linked,
+ and a document already actively linked to this grant is not offered again. The server checks all of
+ this again when you confirm.
+ </p>
+
+ {documents === null && !documentsError && (
+ <p className="text-sm text-text-secondary mt-3">Loading documents…</p>
+ )}
+
+ {documentsError && (
+ <div role="alert" className="mt-3 text-sm text-risk-critical bg-risk-critical/10 border border-risk-critical/30 rounded-lg px-3 py-2">
+ <p className="m-0">Documents could not be loaded: {documentsError}</p>
+ <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => setDocumentsNonce(n => n + 1)}>
+ Try again
+ </Button>
+ </div>
+ )}
+
+ {documents !== null && links === null && (
+ <p className="text-sm text-text-secondary mt-3">Loading this grant's current links…</p>
+ )}
+
+ {documents !== null && links !== null && eligible.length === 0 && (
+ <p className="text-sm text-text-secondary mt-3">
+ No eligible documents. A document must be Ready, tenant-level or {vendorName}'s, and not already
+ actively linked to this grant. Documents are added through the document upload workflow, which is
+ separate from this screen.
+ </p>
+ )}
+
+ {documents !== null && links !== null && eligible.length > 0 && (
+ <ul className="mt-3 space-y-2 list-none p-0">
+ {eligible.map(doc => (
+ <li key={doc.id}>
+ <button
+ type="button"
+ aria-pressed={selectedDocumentId === doc.id}
+ disabled={busy !== null}
+ onClick={() => setSelectedDocumentId(doc.id)}
+ className={`w-full text-left border rounded-lg px-3 py-2.5 transition-colors focus:outline-none focus:ring-2 focus:ring-info ${selectedDocumentId === doc.id ? 'border-info bg-info/10' : 'border-border-subtle hover:bg-surface-hover/50'}`}
+ >
+ <span className="block text-sm font-medium text-text-primary truncate">{doc.fileName}</span>
+ <span className="block text-xs text-text-secondary mt-0.5">
+ {doc.vendorId === null ? 'Tenant-level' : `Vendor: ${vendorName}`} · {doc.pageCount} page{doc.pageCount === 1 ? '' : 's'} · Ready
+ </span>
+ </button>
+ </li>
+ ))}
+ </ul>
+ )}
+
+ {mutationError && (
+ <p role="alert" className="mt-3 text-sm text-risk-critical bg-risk-critical/10 border border-risk-critical/30 rounded-lg px-3 py-2">
+ {mutationError}
+ </p>
+ )}
+
+ <div className="mt-4 flex items-center justify-between gap-3">
+ <p className="text-sm text-text-secondary m-0 truncate">
+ {selectedDocument ? <>Link <span className="font-medium text-text-primary">{selectedDocument.fileName}</span> to this grant.</> : 'Choose a document above.'}
+ </p>
+ <Button type="button" variant="primary" size="sm" onClick={confirmLink} isLoading={busy === 'link'} disabled={!selectedDocumentId || busy !== null}>
+ Link document
+ </Button>
+ </div>
+ </>
+ )}
+ </div>
  );
 }
 
