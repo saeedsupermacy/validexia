@@ -38,6 +38,7 @@ import {
  suspendAccessGrant,
  userLabel,
 } from './service';
+import { LatestRequestScope } from './latestRequest';
 
 /**
  * Vendor Access Grants (M1 Slice 3B) — which vendor has access to which of
@@ -107,58 +108,71 @@ export function AccessGrantsWorkspace() {
  verificationStatus: (f.verificationStatus || undefined) as ApiVerificationStatus | undefined,
  }), []);
 
- const refreshGrants = useCallback(async (signal?: AbortSignal) => {
- const result = await loadAccessGrants(toApiFilters(filters), signal);
+ // --- Grant-list loading: one owner of request ordering -----------------
+ // A single effect (below) owns every grant-list request — the initial
+ // load and every refilter — and the retry and the post-mutation refresh
+ // go through the same loader. Each run begins a request on the scope,
+ // which aborts the previous request and advances its generation; only
+ // the latest request may write grants, tenant, loading or the list
+ // error, so a slow earlier response can never overwrite newer results.
+ const listScopeRef = useRef<LatestRequestScope | null>(null);
+ if (listScopeRef.current === null) listScopeRef.current = new LatestRequestScope();
+ const hasListRef = useRef(false);
+ const [loadNonce, setLoadNonce] = useState(0);
+
+ const runListLoad = useCallback(async () => {
+ const scope = listScopeRef.current;
+ if (!scope) return;
+ const request = scope.begin();
+ if (!hasListRef.current) setLoading(true);
+ try {
+ const result = await loadAccessGrants(toApiFilters(filters), request.signal);
+ if (!request.isLatest()) return;
+ hasListRef.current = true;
  setGrants(result.grants);
  setTenant(result.tenant);
+ setLoadError(null);
+ } catch (error) {
+ if (request.isLatest()) setLoadError(apiErrorMessage(error));
+ } finally {
+ if (request.isLatest()) setLoading(false);
+ }
  }, [filters, toApiFilters]);
 
- const loadInitial = useCallback(async (signal?: AbortSignal) => {
- setLoading(true);
- setLoadError(null);
- try {
- const reference = await loadReferenceData(signal);
- setVendors(reference.vendors);
- setSystems(reference.systems);
- await refreshGrants(signal);
- } catch (error) {
- if (!signal?.aborted) setLoadError(apiErrorMessage(error));
- } finally {
- if (!signal?.aborted) setLoading(false);
- }
- }, [refreshGrants]);
-
- // Initial load: reference data (vendors + systems) and the grants list.
- // Runs once on mount — loadInitial's identity changes with the filters,
- // and filter changes are handled by the refilter effect below.
- const loadInitialRef = useRef(loadInitial);
- loadInitialRef.current = loadInitial;
+ // The one grant-list effect: runs on mount — with the starting filters,
+ // including any URL navigation parameters — and again whenever the
+ // filters change or a retry is requested.
  useEffect(() => {
- const controller = new AbortController();
+ runListLoad();
+ }, [runListLoad, loadNonce]);
+
+ // Abort any in-flight list request when the workspace unmounts.
+ useEffect(() => () => listScopeRef.current?.abort(), []);
+
+ // Navigation parameters are consumed by the initial filter state above;
+ // clear them once on mount so a later visit starts unfiltered.
+ useEffect(() => {
  clearNavParams();
- loadInitialRef.current(controller.signal);
- return () => controller.abort();
  }, []);
 
- // Server-side refilter whenever a filter changes (skips the first run —
- // the initial load above already fetched with the starting filters).
- const firstFilterRun = useRef(true);
+ // Reference data (vendors + systems for the selectors and row names)
+ // loads independently of the grant list — once on mount, and again when
+ // a retry is requested. Its failure surfaces through the same load
+ // error; the grant list itself is unaffected.
  useEffect(() => {
- if (firstFilterRun.current) {
- firstFilterRun.current = false;
- return;
- }
  const controller = new AbortController();
  (async () => {
  try {
- await refreshGrants(controller.signal);
- setLoadError(null);
+ const reference = await loadReferenceData(controller.signal);
+ if (controller.signal.aborted) return;
+ setVendors(reference.vendors);
+ setSystems(reference.systems);
  } catch (error) {
  if (!controller.signal.aborted) setLoadError(apiErrorMessage(error));
  }
  })();
  return () => controller.abort();
- }, [filters, refreshGrants]);
+ }, [loadNonce]);
 
  const vendorName = useCallback(
  (id: string) => vendors.find(v => v.id === id)?.name ?? `Vendor ${id.slice(0, 8)}…`,
@@ -172,14 +186,14 @@ export function AccessGrantsWorkspace() {
  const moderate = canModerate(tenant);
 
  const afterMutation = useCallback(async (message: string) => {
- try {
- await refreshGrants();
- } catch {
- // The mutation itself succeeded; a failed refresh leaves the old list
- // visible with the toast still confirming the server's decision.
- }
+ // Refresh through the same ordering scope as every other list load:
+ // the refresh supersedes any in-flight request, and a newer refilter
+ // supersedes it in turn. A failed refresh leaves the old list visible
+ // and reports through the list error; the toast still confirms the
+ // server's decision on the mutation itself.
+ await runListLoad();
  showToast(message, 'success');
- }, [refreshGrants]);
+ }, [runListLoad]);
 
  return (
  <div>
@@ -245,7 +259,7 @@ export function AccessGrantsWorkspace() {
  <Card className="p-6" role="alert">
  <h2 className="text-sm font-semibold text-text-primary m-0">Access grants could not be loaded</h2>
  <p className="text-sm text-text-secondary mt-1">{loadError}</p>
- <Button type="button" variant="outline" size="sm" className="mt-4" onClick={() => loadInitial()}>
+ <Button type="button" variant="outline" size="sm" className="mt-4" onClick={() => setLoadNonce(n => n + 1)}>
  Try again
  </Button>
  </Card>
