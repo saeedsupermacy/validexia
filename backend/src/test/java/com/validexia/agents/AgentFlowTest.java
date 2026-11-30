@@ -2,6 +2,7 @@ package com.validexia.agents;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -120,6 +121,39 @@ class AgentFlowTest {
     return json.readTree(result.getResponse().getContentAsString());
   }
 
+  private JsonNode createRunWithContext(
+      String token, UUID tenantId, String mode, String idempotencyKey, String contextJson)
+      throws Exception {
+    MvcResult result =
+        mvc.perform(
+                post("/api/v1/agents/runs")
+                    .header("Authorization", "Bearer " + token)
+                    .header("X-Tenant-Id", tenantId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        "{\"agentKey\":\"foundation.echo\",\"objective\":\"review Acme\",\"mode\":\""
+                            + mode
+                            + "\",\"idempotencyKey\":\""
+                            + idempotencyKey
+                            + "\",\"context\":"
+                            + contextJson
+                            + "}"))
+            .andExpect(status().isOk())
+            .andReturn();
+    return json.readTree(result.getResponse().getContentAsString());
+  }
+
+  private JsonNode listRuns(String token, UUID tenantId, String query) throws Exception {
+    MvcResult result =
+        mvc.perform(
+                get("/api/v1/agents/runs" + query)
+                    .header("Authorization", "Bearer " + token)
+                    .header("X-Tenant-Id", tenantId))
+            .andExpect(status().isOk())
+            .andReturn();
+    return json.readTree(result.getResponse().getContentAsString());
+  }
+
   private UUID pendingApprovalId(String token, UUID tenantId) throws Exception {
     MvcResult result =
         mvc.perform(
@@ -145,6 +179,70 @@ class AgentFlowTest {
             .andExpect(status().isOk())
             .andReturn();
     return json.readTree(result.getResponse().getContentAsString());
+  }
+
+  @Test
+  void runsExposeContextAndFilterByVendorAndAgent() throws Exception {
+    String subject = "agent-discoverability-" + UUID.randomUUID();
+    UUID tenantId = tenantWithMember(subject);
+    String token = token(subject);
+    registerEcho(token, tenantId);
+
+    UUID vendorA = UUID.randomUUID();
+    UUID vendorB = UUID.randomUUID();
+    JsonNode runA =
+        createRunWithContext(
+            token, tenantId, "ASSIST", "disc-a", "{\"vendorId\":\"" + vendorA + "\"}");
+    createRunWithContext(token, tenantId, "ASSIST", "disc-b", "{\"vendorId\":\"" + vendorB + "\"}");
+    createRun(token, tenantId, "ASSIST", "disc-plain");
+
+    // The create response and the single-run view both carry the run's context back.
+    assertEquals(
+        vendorA.toString(), json.readTree(runA.get("context").asText()).get("vendorId").asText());
+    MvcResult single =
+        mvc.perform(
+                get("/api/v1/agents/runs/" + runA.get("id").asText())
+                    .header("Authorization", "Bearer " + token)
+                    .header("X-Tenant-Id", tenantId))
+            .andExpect(status().isOk())
+            .andReturn();
+    JsonNode singleRun = json.readTree(single.getResponse().getContentAsString());
+    assertEquals(
+        vendorA.toString(),
+        json.readTree(singleRun.get("context").asText()).get("vendorId").asText());
+
+    // Unfiltered: all three runs, each exposing a context member.
+    JsonNode all = listRuns(token, tenantId, "");
+    assertEquals(3, all.size());
+    for (JsonNode run : all) {
+      assertTrue(run.has("context"), "every run view carries its context");
+    }
+
+    // Vendor filter: exactly the run whose context names that vendor.
+    JsonNode forA = listRuns(token, tenantId, "?vendorId=" + vendorA);
+    assertEquals(1, forA.size());
+    assertEquals(runA.get("id").asText(), forA.get(0).get("id").asText());
+    assertEquals(0, listRuns(token, tenantId, "?vendorId=" + UUID.randomUUID()).size());
+
+    // Agent filter, and both filters combined.
+    assertEquals(3, listRuns(token, tenantId, "?agentKey=foundation.echo").size());
+    assertEquals(0, listRuns(token, tenantId, "?agentKey=vendor.intelligence").size());
+    JsonNode combined = listRuns(token, tenantId, "?agentKey=foundation.echo&vendorId=" + vendorB);
+    assertEquals(1, combined.size());
+
+    // A malformed vendor filter is a validation error, not a silent empty list.
+    mvc.perform(
+            get("/api/v1/agents/runs?vendorId=not-a-uuid")
+                .header("Authorization", "Bearer " + token)
+                .header("X-Tenant-Id", tenantId))
+        .andExpect(status().isBadRequest());
+
+    // Tenant isolation: another tenant filtering by this tenant's vendor sees nothing.
+    String otherSubject = "agent-discoverability-other-" + UUID.randomUUID();
+    UUID otherTenantId = tenantWithMember(otherSubject);
+    String otherToken = token(otherSubject);
+    assertEquals(0, listRuns(otherToken, otherTenantId, "?vendorId=" + vendorA).size());
+    assertEquals(0, listRuns(otherToken, otherTenantId, "").size());
   }
 
   @Test

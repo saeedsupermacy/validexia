@@ -32,7 +32,8 @@ public final class AgentData {
       String mode,
       String state,
       @Nullable String resultJson,
-      @Nullable String error) {
+      @Nullable String error,
+      String contextJson) {
 
     public static Run from(AgentRunRow row) {
       return new Run(
@@ -42,7 +43,8 @@ public final class AgentData {
           row.mode(),
           row.state(),
           row.resultJson(),
-          row.error());
+          row.error(),
+          row.contextJson());
     }
   }
 
