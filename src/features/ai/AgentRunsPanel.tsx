@@ -124,6 +124,15 @@ export function AgentRunsPanel() {
  <p role="status" className="text-sm text-text-tertiary m-0">Loading runs and approvals…</p>
  ) : (
  <>
+ {loadError && (
+ <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-status-warning/30 bg-status-warning/10 px-3.5 py-3">
+ <AlertTriangle aria-hidden="true" size={16} className="text-status-warning shrink-0 mt-0.5" />
+ <p className="text-sm text-text-secondary m-0">
+ The latest refresh failed ({loadError}). Showing the last successfully loaded data — it may be stale.
+ </p>
+ </div>
+ )}
+
  {actionError && (
  <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-risk-critical/30 bg-risk-critical/10 px-3.5 py-3">
  <XCircle aria-hidden="true" size={16} className="text-risk-critical shrink-0 mt-0.5" />
