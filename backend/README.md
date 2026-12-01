@@ -157,3 +157,51 @@ gradle test
 | `POST /api/v1/agents/runs/{runId}/resume` | Clerk token | Resume a parked run |
 | `GET /api/v1/agents/approvals` | Clerk token | List pending approvals |
 | `POST /api/v1/agents/approvals/{approvalId}/decision` | Clerk token | Approve or reject a parked step |
+
+## Deployment preparation (M2 PR A — config only, nothing deployed)
+
+Status: **preparation only.** No hosting is provisioned, nothing is deployed,
+and no pipeline builds or pushes an image. This section records the packaging
+so a future deployment is a configuration decision, not an engineering task.
+
+`backend/Dockerfile` packages the backend in two stages:
+
+- **Build** — `gradle:9.1.0-jdk21` (the Gradle/Java combination CI uses),
+  `gradle bootJar -x test`. Tests stay a CI gate: they need a PostgreSQL
+  Testcontainer, which a packaging build does not provide. The gradlew
+  scripts are not committed, so the image uses the distribution's Gradle,
+  exactly like `.github/workflows/backend-ci.yml`.
+- **Runtime** — `eclipse-temurin:21-jre`, non-root user, port 8080,
+  `java -jar /app/app.jar` (artifact: `build/libs/validexia-backend-*.jar`).
+
+Local check (free, deploys nothing):
+
+```bash
+docker build -t validexia-backend:local backend/
+```
+
+### Required environment at runtime
+
+All configuration is environment-only (`application.yaml`); the image carries
+no secrets. A real deployment must supply at least:
+
+| Variable | Purpose |
+| --- | --- |
+| `DB_URL`, `DB_USER`, `DB_PASSWORD` | PostgreSQL datasource (app role) |
+| `FLYWAY_USER`, `FLYWAY_PASSWORD` | Migration role (falls back to the datasource credentials if unset) |
+| `CLERK_ISSUER`, `CLERK_JWKS_URL` | Token verification — both values must match the production identity provider configuration: `CLERK_ISSUER` is the expected token issuer, and `CLERK_JWKS_URL` is that provider's JWKS endpoint |
+| `VALIDEXIA_DOCUMENTS_STORAGE_BASE_PATH` | Writable volume for document storage |
+| `VALIDEXIA_AI_ENABLED`, `VALIDEXIA_AI_PROVIDER`, `VALIDEXIA_AI_API_KEY`, `VALIDEXIA_AI_MODEL` | Model layer — leave unset/disabled for a no-AI deployment; the backend fails every model call closed and never fabricates an answer |
+
+### Decisions still required before any deployment
+
+1. **Hosting choice** — no provider is selected, and none may be provisioned
+   under the current zero-spend policy.
+2. **Authentication (SPEC v2.8 C.5)** — production Logto API resources are not
+   on the Free plan (Pro $24/mo vs a redesign is a founder decision). The
+   legacy `clerk` naming in `application.yaml` and the auth filter is config
+   debt from the Clerk→Logto switch; it is renamed only as part of that
+   decision, not silently here.
+3. **Production AI provider + spend posture** — which provider, and whether
+   production runs carry a per-run/per-day spend cap. Undecided; the AI layer
+   stays disabled until it is.
