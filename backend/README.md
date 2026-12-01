@@ -189,7 +189,7 @@ no secrets. A real deployment must supply at least:
 | --- | --- |
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | PostgreSQL datasource (app role) |
 | `FLYWAY_USER`, `FLYWAY_PASSWORD` | Migration role (falls back to the datasource credentials if unset) |
-| `CLERK_JWKS_URL` (+ the Logto issuer configuration of the identity layer) | Token verification |
+| `CLERK_ISSUER`, `CLERK_JWKS_URL` | Token verification — both values must match the production identity provider configuration: `CLERK_ISSUER` is the expected token issuer, and `CLERK_JWKS_URL` is that provider's JWKS endpoint |
 | `VALIDEXIA_DOCUMENTS_STORAGE_BASE_PATH` | Writable volume for document storage |
 | `VALIDEXIA_AI_ENABLED`, `VALIDEXIA_AI_PROVIDER`, `VALIDEXIA_AI_API_KEY`, `VALIDEXIA_AI_MODEL` | Model layer — leave unset/disabled for a no-AI deployment; the backend fails every model call closed and never fabricates an answer |
 
