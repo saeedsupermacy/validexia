@@ -4,6 +4,7 @@ import { getNavParams, clearNavParams } from '../../shared/navigation';
 import { DeepLinkBanner } from '../../shared/ui/DeepLinkBanner';
 import { Eyebrow } from '../../shared/ui/core';
 import { VendorBriefPanel } from './VendorBriefPanel';
+import { AgentRunsPanel } from './AgentRunsPanel';
 
 export function AIPlaygroundWorkspace() {
  const [deepLink, setDeepLink] = useState<string | null>(null);
@@ -39,6 +40,8 @@ export function AIPlaygroundWorkspace() {
  </div>
 
  <VendorBriefPanel initialVendorId={briefVendorId} />
+
+ <AgentRunsPanel />
  </div>
  );
 }

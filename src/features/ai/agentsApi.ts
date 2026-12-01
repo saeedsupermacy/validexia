@@ -34,6 +34,15 @@ export interface AgentRun {
  tasks: AgentTask[];
 }
 
+export interface AgentApproval {
+ id: string;
+ runId: string;
+ taskId: string;
+ state: string;
+ reason: string;
+ decisionReason: string | null;
+}
+
 export interface CreateRunPayload {
  agentKey: string;
  objective: string;
@@ -52,6 +61,41 @@ export const agentsApi = {
  getRun: async (runId: string, signal?: AbortSignal): Promise<AgentRun> => {
  await ensureTenantContext(signal);
  return api.get<AgentRun>(`/agents/runs/${runId}`, { signal });
+ },
+
+ listRuns: async (
+ params?: { agentKey?: string; vendorId?: string },
+ signal?: AbortSignal,
+ ): Promise<AgentRun[]> => {
+ await ensureTenantContext(signal);
+ const query = new URLSearchParams();
+ if (params?.agentKey) query.set('agentKey', params.agentKey);
+ if (params?.vendorId) query.set('vendorId', params.vendorId);
+ const suffix = query.toString();
+ return api.get<AgentRun[]>(`/agents/runs${suffix ? `?${suffix}` : ''}`, { signal });
+ },
+
+ resumeRun: async (runId: string): Promise<AgentRun> => {
+ await ensureTenantContext();
+ return api.post<AgentRun>(`/agents/runs/${runId}/resume`, {});
+ },
+
+ /** Pending approvals only — the backend lists nothing else. */
+ listApprovals: async (signal?: AbortSignal): Promise<AgentApproval[]> => {
+ await ensureTenantContext(signal);
+ return api.get<AgentApproval[]>('/agents/approvals', { signal });
+ },
+
+ decideApproval: async (
+ approvalId: string,
+ decision: 'APPROVED' | 'REJECTED',
+ reason?: string,
+ ): Promise<AgentRun> => {
+ await ensureTenantContext();
+ return api.post<AgentRun>(`/agents/approvals/${approvalId}/decision`, {
+ decision,
+ ...(reason ? { reason } : {}),
+ });
  },
 };
 
