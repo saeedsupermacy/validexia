@@ -83,7 +83,6 @@ export function AssessmentDetailWorkspace({ assessmentId, onBack }: AssessmentDe
  const [findings, setFindings] = useState<ApiFinding[] | null>(null);
  const [vendors, setVendors] = useState<ApiVendor[]>([]);
  const [loadError, setLoadError] = useState<string | null>(null);
- const [reloadKey, setReloadKey] = useState(0);
  const [savingStatus, setSavingStatus] = useState<ApiAssessmentStatus | null>(null);
  const [statusError, setStatusError] = useState<string | null>(null);
 
@@ -115,7 +114,7 @@ export function AssessmentDetailWorkspace({ assessmentId, onBack }: AssessmentDe
  });
  }, [assessmentId]);
 
- useEffect(() => { load(); }, [load, reloadKey]);
+ useEffect(() => { load(); }, [load]);
  // Switching assessments or unmounting invalidates any in-flight load.
  useEffect(() => () => scopeRef.current?.abort(), [assessmentId]);
 
@@ -149,7 +148,7 @@ export function AssessmentDetailWorkspace({ assessmentId, onBack }: AssessmentDe
  <CardContent className="p-6 text-center space-y-3">
  <p className="text-sm font-semibold text-text-primary">This assessment could not be loaded</p>
  <p className="text-sm text-text-secondary">{loadError}</p>
- <Button variant="primary" size="sm" onClick={() => setReloadKey(k => k + 1)}>Retry</Button>
+ <Button variant="primary" size="sm" onClick={() => load()}>Retry</Button>
  </CardContent>
  </Card>
  )}
@@ -176,8 +175,9 @@ export function AssessmentDetailWorkspace({ assessmentId, onBack }: AssessmentDe
  </div>
 
  {loadError && (
- <div role="alert" className="rounded-lg border border-status-warning/40 bg-status-warning/10 px-4 py-3 text-sm text-text-primary">
- The latest refresh failed ({loadError}). Showing the last successfully loaded data — it may be stale.
+ <div role="alert" className="rounded-lg border border-status-warning/40 bg-status-warning/10 px-4 py-3 text-sm text-text-primary flex flex-wrap items-center justify-between gap-3">
+ <span>The latest refresh failed ({loadError}). Showing the last successfully loaded data — it may be stale.</span>
+ <Button variant="secondary" size="sm" onClick={() => load()}>Retry</Button>
  </div>
  )}
 

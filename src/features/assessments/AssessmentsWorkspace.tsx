@@ -73,7 +73,6 @@ export function AssessmentsWorkspace() {
  const [assessments, setAssessments] = useState<ApiAssessment[] | null>(null);
  const [vendors, setVendors] = useState<ApiVendor[]>([]);
  const [loadError, setLoadError] = useState<string | null>(null);
- const [reloadKey, setReloadKey] = useState(0);
  const [searchQuery, setSearchQuery] = useState(navQuery ?? '');
  const [statusFilter, setStatusFilter] = useState<ApiAssessmentStatus | 'All'>('All');
  const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -130,7 +129,7 @@ export function AssessmentsWorkspace() {
  });
  }, []);
 
- useEffect(() => { load(); }, [load, reloadKey]);
+ useEffect(() => { load(); }, [load]);
  useEffect(() => () => scopeRef.current?.abort(), []);
 
  const names = useMemo(() => vendorNameMap(vendors), [vendors]);
@@ -142,8 +141,15 @@ export function AssessmentsWorkspace() {
  setCreateError(null);
  try {
  const created = await createAssessment(launchVendorId);
- // The server-returned record joins the list; nothing is simulated.
+ // The server-returned record joins the list immediately; nothing
+ // is simulated.
  setAssessments(prev => withCreatedAssessment(prev, created));
+ // Then a fresh load through the SAME shared loader: begin()
+ // supersedes and aborts any older in-flight list request (e.g.
+ // the refresh started when returning from the detail view), so a
+ // stale response can never land afterwards and drop the record
+ // just created. The fresh server list contains it.
+ load();
  setIsLaunchOpen(false);
  setLaunchVendorId('');
  showToast(`Assessment created for ${vendorDisplayName(created.vendorId, names)}`, 'success');
@@ -158,7 +164,7 @@ export function AssessmentsWorkspace() {
  return (
  <AssessmentDetailWorkspace
  assessmentId={selectedId}
- onBack={() => { setSelectedId(null); setReloadKey(k => k + 1); }}
+ onBack={() => { setSelectedId(null); load(); }}
  />
  );
  }
@@ -207,14 +213,15 @@ export function AssessmentsWorkspace() {
  <CardContent className="p-6 text-center space-y-3">
  <p className="text-sm font-semibold text-text-primary">Assessments could not be loaded</p>
  <p className="text-sm text-text-secondary">{loadError}</p>
- <Button variant="primary" size="sm" onClick={() => setReloadKey(k => k + 1)}>Retry</Button>
+ <Button variant="primary" size="sm" onClick={() => load()}>Retry</Button>
  </CardContent>
  </Card>
  )}
 
  {assessments !== null && loadError && (
- <div role="alert" className="rounded-lg border border-status-warning/40 bg-status-warning/10 px-4 py-3 text-sm text-text-primary">
- The latest refresh failed ({loadError}). Showing the last successfully loaded data — it may be stale.
+ <div role="alert" className="rounded-lg border border-status-warning/40 bg-status-warning/10 px-4 py-3 text-sm text-text-primary flex flex-wrap items-center justify-between gap-3">
+ <span>The latest refresh failed ({loadError}). Showing the last successfully loaded data — it may be stale.</span>
+ <Button variant="secondary" size="sm" onClick={() => load()}>Retry</Button>
  </div>
  )}
 
