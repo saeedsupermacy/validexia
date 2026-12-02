@@ -70,6 +70,15 @@ function nullableString(value: unknown, field: string): string | null {
  return value;
 }
 
+/** A string field that may legitimately be empty in one exact case
+ *  (see parseCompareClaimsResult's zero-result rule). */
+function requireStringAllowEmpty(value: unknown, field: string): string {
+ if (typeof value !== 'string') {
+ throw new Error(`Invalid assessment response: ${field} is missing or not a string`);
+ }
+ return value;
+}
+
 function requireInt(value: unknown, field: string): number {
  if (typeof value !== 'number' || !Number.isInteger(value)) {
  throw new Error(`Invalid assessment response: ${field} is missing or not an integer`);
@@ -153,10 +162,15 @@ export function parseExtractClaimsResult(value: unknown): ApiExtractClaimsResult
  if (!Array.isArray(value.claims)) {
  throw new Error('Invalid assessment response: extract result claims are missing or not an array');
  }
+ const claims = value.claims.map(parseClaim);
+ const claimCount = requireInt(value.claimCount, 'extract.claimCount');
+ if (claimCount !== claims.length) {
+ throw new Error('Invalid assessment response: extract.claimCount does not match the claims array length');
+ }
  return {
  assessmentId: requireString(value.assessmentId, 'extract.assessmentId'),
- claimCount: requireInt(value.claimCount, 'extract.claimCount'),
- claims: value.claims.map(parseClaim),
+ claimCount,
+ claims,
  provider: requireString(value.provider, 'extract.provider'),
  model: requireString(value.model, 'extract.model'),
  };
@@ -169,12 +183,27 @@ export function parseCompareClaimsResult(value: unknown): ApiCompareClaimsResult
  if (!Array.isArray(value.findings)) {
  throw new Error('Invalid assessment response: compare result findings are missing or not an array');
  }
+ const findings = value.findings.map(parseFinding);
+ const findingCount = requireInt(value.findingCount, 'compare.findingCount');
+ if (findingCount !== findings.length) {
+ throw new Error('Invalid assessment response: compare.findingCount does not match the findings array length');
+ }
+ // The backend's legitimate zero-claims response (no claims to
+ // compare, so no model was ever called) is findingCount 0, an empty
+ // findings array, and EMPTY provider/model strings. Empty
+ // provider/model are permitted for that exact case only — whenever
+ // findings exist, both must be non-empty.
+ const zeroResult = findingCount === 0 && findings.length === 0;
  return {
  assessmentId: requireString(value.assessmentId, 'compare.assessmentId'),
- findingCount: requireInt(value.findingCount, 'compare.findingCount'),
- findings: value.findings.map(parseFinding),
- provider: requireString(value.provider, 'compare.provider'),
- model: requireString(value.model, 'compare.model'),
+ findingCount,
+ findings,
+ provider: zeroResult
+ ? requireStringAllowEmpty(value.provider, 'compare.provider')
+ : requireString(value.provider, 'compare.provider'),
+ model: zeroResult
+ ? requireStringAllowEmpty(value.model, 'compare.model')
+ : requireString(value.model, 'compare.model'),
  };
 }
 
