@@ -21,6 +21,7 @@ import {
 } from './api';
 import { ensureTenantContext, type TenantContext } from '../../shared/api/session';
 import { normalizeApiError } from '../../shared/api/errorHandler';
+import { vendorsApi, type ApiVendor } from '../vendors/api';
 
 /**
  * Adapter seam between the Assessments UI and the real backend.
@@ -243,6 +244,14 @@ export async function loadAssessments(
  const raw = await assessmentsApi.list(vendorId, signal);
  if (!Array.isArray(raw)) throw new Error('Invalid assessment response: list is not an array');
  return { assessments: raw.map(parseAssessment), tenant };
+}
+
+/** The tenant's real vendor records, for name resolution and the
+ *  launch picker. Names are never invented: a vendor id that is not
+ *  in this directory renders as a short-id fallback in the UI. */
+export async function loadAssessmentVendors(signal?: AbortSignal): Promise<ApiVendor[]> {
+ await ensureTenantContext(signal);
+ return vendorsApi.list(signal);
 }
 
 /** Load one assessment by id. */

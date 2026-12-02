@@ -1,416 +1,305 @@
 // src/features/assessments/AssessmentDetailWorkspace.tsx
-import React, { useState, useEffect } from 'react';
-import { 
- CheckCircle2, HelpCircle, UserCheck, FileQuestion, 
- ShieldAlert, ArrowLeft, Info, FileText 
-} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, FileText, ShieldAlert } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent, Button } from '../../shared/ui/core';
-import { AnalystReviewWorkspace } from './AnalystReviewWorkspace';
-import { getVendorsWithStatus, resolveVendorId } from '../../data/vendors';
-import { getEvidenceForVendor } from '../../data/evidence';
-import { getRemediationsForVendor } from '../../data/remediation';
+import { LatestRequestScope } from '../access-grants/latestRequest';
+import { userLabel } from '../access-grants/service';
+import {
+ loadAssessment,
+ loadAssessmentClaims,
+ loadAssessmentFindings,
+ loadAssessmentVendors,
+ setAssessmentStatus,
+ apiErrorMessage,
+} from './service';
+import type {
+ ApiAssessment,
+ ApiAssessmentStatus,
+ ApiClaim,
+ ApiFinding,
+ ApiFindingStatus,
+ ApiFindingType,
+ ApiSeverity,
+} from './api';
+import type { ApiVendor } from '../vendors/api';
+import { StatusBadge } from './AssessmentsWorkspace';
+import {
+ vendorNameMap,
+ vendorDisplayName,
+ formatInstant,
+ nextStatuses,
+ shortId,
+} from './view';
 
-export type AssessmentBucket = 'verified' | 'vendor' | 'analyst' | 'evidence_gaps' | 'control_gaps';
-
-export interface DueDiligenceItem {
- id: string;
- bucket: AssessmentBucket;
- controlId: string;
- questionTitle: string;
- whyPrompted: string;
- sourceArtifact?: string;
- suggestedAction: string;
-}
-
-const DEV_DUE_DILIGENCE_ITEMS: DueDiligenceItem[] = [
- {
- id: 'dd-01',
- bucket: 'verified',
- controlId: 'CC6.1',
- questionTitle: 'Is encryption at rest enforced using AES-256 keys?',
- whyPrompted: 'Satisfied by verified SOC 2 Type II Report (Page 14, Section 4.1). No further vendor input required.',
- sourceArtifact: 'CloudScale_SOC2_TypeII_2026.pdf',
- suggestedAction: 'Auto-mapped and locked by repository.'
- },
- {
- id: 'dd-02',
- bucket: 'vendor',
- controlId: 'CC7.2',
- questionTitle: 'Provide confirmation of secondary geographic failover redundancy targets.',
- whyPrompted: 'Existing SIG questionnaire left disaster recovery response blank for multi-region clustering.',
- suggestedAction: 'Request vendor confirmation on RTO/RPO SLAs.'
- },
- {
- id: 'dd-03',
- bucket: 'analyst',
- controlId: 'A.9.1',
- questionTitle: 'Review privilege escalation approval workflow exception logs.',
- whyPrompted: 'Vendor submitted custom attestation, but raw logs contain an unverified administrative override.',
- suggestedAction: 'Perform human audit of exception logs before sign-off.'
- },
- {
- id: 'dd-04',
- bucket: 'evidence_gaps',
- controlId: 'CC9.1',
- questionTitle: 'Supply current third-party penetration testing summary for mobile applications.',
- whyPrompted: 'Repository contains infrastructure pen test, but mobile endpoint scope is entirely missing.',
- suggestedAction: 'Upload targeted mobile pen test artifact.'
- },
- {
- id: 'dd-05',
- bucket: 'control_gaps',
- controlId: 'ISO A.12',
- questionTitle: 'Remediate missing vulnerability patching SLA documentation within 14 days.',
- whyPrompted: 'Current vendor policy allows 60-day patching windows, violating enterprise baseline maximum of 14 days.',
- suggestedAction: 'Issue formal control exception or demand policy update.'
- }
-];
+/**
+ * Assessment Detail — connected to the real assessments backend
+ * (M3.2). Opens by the assessment's actual ID and loads the
+ * assessment, its claims, and its findings through the M3.1 service
+ * layer. Findings are shown with their real type, the server-computed
+ * severity, their status, and the citation fields the server resolved
+ * — nothing is bucketed into invented due-diligence categories, and
+ * finding decisions are not made here (that is the analyst-review
+ * slice). Lifecycle moves go through the server, which enforces the
+ * V15 transition table; the returned view replaces local state.
+ */
 
 export interface AssessmentDetailWorkspaceProps {
- vendorName: string;
- assessmentType: string;
- vendorId?: string;
+ assessmentId: string;
  onBack: () => void;
 }
 
-/** Vendors that ship with authored demo due-diligence content. */
-const AUTHORED_ASSESSMENT_IDS = new Set(['vend-001']);
+const SEVERITY_BADGE: Record<ApiSeverity, string> = {
+ Critical: 'bg-risk-critical/10 text-risk-critical',
+ High: 'bg-risk-high/10 text-risk-high',
+ Medium: 'bg-status-warning/10 text-status-warning',
+ Low: 'bg-status-success/10 text-status-success',
+};
 
-/**
- * Build an honest due-diligence item list from the vendor's OWN record —
- * evidence actually on file, real open remediations, tier and risk score.
- * Vendors without authored content get explicit "not yet known" states
- * instead of another vendor's demo story.
- */
-function buildDueDiligenceItems(vendorId: string, vendorName: string): DueDiligenceItem[] {
- const vendor = getVendorsWithStatus().find(v => v.id === vendorId);
- const evidence = getEvidenceForVendor(vendorId, vendorName);
- const openRems = getRemediationsForVendor(vendorId).filter(
- r => r.status !== 'Resolved' && r.status !== 'Accepted risk'
+const FINDING_STATUS_BADGE: Record<ApiFindingStatus, string> = {
+ Draft: 'bg-black/[0.04] dark:bg-white/[0.06] text-text-secondary',
+ 'Pending Approval': 'bg-status-warning/10 text-status-warning',
+ Approved: 'bg-status-success/10 text-status-success',
+ Rejected: 'bg-risk-critical/10 text-risk-critical',
+};
+
+const FINDING_TYPE_BADGE: Record<ApiFindingType, string> = {
+ Supported: 'bg-status-success/10 text-status-success',
+ Unsupported: 'bg-risk-high/10 text-risk-high',
+ Contradictory: 'bg-risk-critical/10 text-risk-critical',
+ Missing: 'bg-status-warning/10 text-status-warning',
+};
+
+function Badge({ className, children }: { className: string; children: string }) {
+ return (
+ <span className={`px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider w-fit ${className}`}>
+ {children}
+ </span>
  );
- const items: DueDiligenceItem[] = [];
- const tier = vendor?.criticality ?? 'Tier 3';
- const riskLevel = vendor?.riskLevel ?? 'Unknown';
- const riskScore = vendor?.riskScore;
-
- // Already verified — satisfied by artifacts actually on file.
- evidence
- .filter(e => e.status === 'Verified')
- .forEach((ev, i) => {
- items.push({
- id: `dd-verified-${i}`,
- bucket: 'verified',
- controlId: ev.controlMapping.split(' ')[0] || 'GEN',
- questionTitle: `${ev.evidenceType} attestation on file`,
- whyPrompted: `Satisfied by verified artifact "${ev.artifactName}" (${ev.citationRef}). No further vendor input required.`,
- sourceArtifact: ev.artifactName,
- suggestedAction: 'Auto-mapped and locked by repository.',
- });
- });
-
- // Evidence gaps — expired/expiring artifacts, or nothing on file at all.
- evidence
- .filter(e => e.status === 'Expired' || e.status === 'Expiring')
- .forEach((ev, i) => {
- items.push({
- id: `dd-evgap-${i}`,
- bucket: 'evidence_gaps',
- controlId: ev.controlMapping.split(' ')[0] || 'GEN',
- questionTitle: `Renew ${ev.evidenceType} — currently ${ev.status.toLowerCase()}`,
- whyPrompted: `"${ev.artifactName}" is ${ev.status.toLowerCase()} (expires ${ev.expirationDate}). Decisions cannot rely on stale attestations.`,
- suggestedAction: 'Request renewed artifact from vendor.',
- });
- });
- if (evidence.length === 0) {
- items.push({
- id: 'dd-evgap-baseline',
- bucket: 'evidence_gaps',
- controlId: 'GEN-01',
- questionTitle: 'Supply baseline security attestation (SOC 2 Type II or ISO 27001)',
- whyPrompted: `No evidence artifacts are on file for ${vendorName} yet.`,
- suggestedAction: 'Request baseline attestation from vendor.',
- });
- }
-
- // Vendor input — tier-aware questions, never vendor-specific fiction.
- items.push({
- id: 'dd-vendor-dr',
- bucket: 'vendor',
- controlId: 'BCP-01',
- questionTitle: tier === 'Tier 1'
- ? 'Provide confirmation of secondary geographic failover redundancy targets and RTO/RPO SLAs'
- : 'Confirm documented disaster recovery objectives (RTO/RPO)',
- whyPrompted: tier === 'Tier 1'
- ? `${vendorName} is classified Tier 1 — Critical. Failover posture must be evidenced, not assumed.`
- : `Disaster recovery posture for ${vendorName} has not been evidenced yet.`,
- suggestedAction: 'Request vendor confirmation on RTO/RPO SLAs.',
- });
- items.push({
- id: 'dd-vendor-access',
- bucket: 'vendor',
- controlId: 'CC6.1',
- questionTitle: 'Describe logical access controls for personnel with access to our data',
- whyPrompted: `Access-control posture for ${vendorName} is unknown until the vendor responds.`,
- suggestedAction: 'Send targeted access-control questionnaire.',
- });
-
- // Analyst review — only when the recorded risk warrants human eyes.
- if (riskScore !== undefined && riskScore >= 60) {
- items.push({
- id: 'dd-analyst-risk',
- bucket: 'analyst',
- controlId: 'RSK-01',
- questionTitle: `Review elevated risk score of ${riskScore} (${riskLevel}) before sign-off`,
- whyPrompted: `${vendorName} carries a ${riskLevel} risk rating. An analyst should confirm the rating reflects current posture.`,
- suggestedAction: 'Perform human review of risk drivers before sign-off.',
- });
- } else if (!vendor || vendor.assessmentStatus === 'Not Started') {
- items.push({
- id: 'dd-analyst-baseline',
- bucket: 'analyst',
- controlId: 'RSK-01',
- questionTitle: 'Establish baseline risk rating for this vendor',
- whyPrompted: `${vendorName} has not been assessed yet, so no risk rating exists to review.`,
- suggestedAction: 'Complete the vendor questionnaire first.',
- });
- }
-
- // Control gaps — real open remediations for this vendor.
- openRems.slice(0, 5).forEach((r, i) => {
- items.push({
- id: `dd-ctrlgap-${i}`,
- bucket: 'control_gaps',
- controlId: 'CTL-01',
- questionTitle: r.title,
- whyPrompted: `Open remediation ${r.id} (${r.severity}, aging ${r.agingDays}d): ${r.issue}`,
- suggestedAction: r.recommendedAction && r.recommendedAction !== '—' ? r.recommendedAction : 'Triage and assign an owner.',
- });
- });
-
- return items;
 }
 
-export function AssessmentDetailWorkspace({ vendorName, assessmentType, vendorId, onBack }: AssessmentDetailWorkspaceProps) {
- const resolvedId = vendorId ?? resolveVendorId(vendorName) ?? '';
- const [activeBucket, setActiveBucket] = useState<AssessmentBucket>('vendor');
- // CloudScale ships with authored demo content; every other vendor gets an
- // honest item list built from its own record — never copied demo data.
- const [items] = useState<DueDiligenceItem[]>(() =>
- AUTHORED_ASSESSMENT_IDS.has(resolvedId)
- ? DEV_DUE_DILIGENCE_ITEMS
- : buildDueDiligenceItems(resolvedId, vendorName)
- );
- const [isReviewing, setIsReviewing] = useState(false);
- const [requestedIds, setRequestedIds] = useState<Set<string>>(new Set());
+export function AssessmentDetailWorkspace({ assessmentId, onBack }: AssessmentDetailWorkspaceProps) {
+ const [assessment, setAssessment] = useState<ApiAssessment | null>(null);
+ const [claims, setClaims] = useState<ApiClaim[] | null>(null);
+ const [findings, setFindings] = useState<ApiFinding[] | null>(null);
+ const [vendors, setVendors] = useState<ApiVendor[]>([]);
+ const [loadError, setLoadError] = useState<string | null>(null);
+ const [reloadKey, setReloadKey] = useState(0);
+ const [savingStatus, setSavingStatus] = useState<ApiAssessmentStatus | null>(null);
+ const [statusError, setStatusError] = useState<string | null>(null);
 
- useEffect(() => {
- const handleKeyDown = (e: KeyboardEvent) => {
- if (e.key === 'Escape' && !isReviewing) {
- onBack();
- }
- };
- document.addEventListener('keydown', handleKeyDown);
- return () => document.removeEventListener('keydown', handleKeyDown);
- }, [isReviewing, onBack]);
+ const scopeRef = useRef<LatestRequestScope | null>(null);
+ if (scopeRef.current === null) scopeRef.current = new LatestRequestScope();
 
- if (isReviewing) {
- return (
- <AnalystReviewWorkspace 
- vendorName={vendorName}
- onBack={() => setIsReviewing(false)}
- />
- );
- }
+ const load = useCallback(() => {
+ const scope = scopeRef.current;
+ if (!scope) return;
+ const request = scope.begin();
+ setLoadError(null);
+ Promise.all([
+ loadAssessment(assessmentId, request.signal),
+ loadAssessmentClaims(assessmentId, request.signal),
+ loadAssessmentFindings(assessmentId, request.signal),
+ loadAssessmentVendors(request.signal),
+ ])
+ .then(([a, c, f, v]) => {
+ if (!request.isLatest()) return;
+ setAssessment(a);
+ setClaims(c);
+ setFindings(f);
+ setVendors(v);
+ })
+ .catch((error: unknown) => {
+ if (!request.isLatest()) return;
+ // A failed load is an error state — never an empty result.
+ setLoadError(apiErrorMessage(error));
+ });
+ }, [assessmentId]);
 
- const bucketCounts = {
- verified: items.filter(i => i.bucket === 'verified').length,
- vendor: items.filter(i => i.bucket === 'vendor').length,
- analyst: items.filter(i => i.bucket === 'analyst').length,
- evidence_gaps: items.filter(i => i.bucket === 'evidence_gaps').length,
- control_gaps: items.filter(i => i.bucket === 'control_gaps').length
- };
+ useEffect(() => { load(); }, [load, reloadKey]);
+ // Switching assessments or unmounting invalidates any in-flight load.
+ useEffect(() => () => scopeRef.current?.abort(), [assessmentId]);
 
- const currentItems = items.filter(i => i.bucket === activeBucket);
+ const names = useMemo(() => vendorNameMap(vendors), [vendors]);
 
- const bucketConfig: Record<AssessmentBucket, { label: string; icon: React.ReactNode; desc: string; color: string }> = {
- verified: {
- label: 'Already Verified',
- icon: <CheckCircle2 aria-hidden="true" size={16} className="text-status-success" />,
- desc: 'Requirements already satisfied by existing repository artifacts. Zero redundant questioning.',
- color: ' bg-status-success/5 text-status-success'
- },
- vendor: {
- label: 'Vendor Input Required',
- icon: <HelpCircle aria-hidden="true" size={16} className="text-info" />,
- desc: 'Targeted questions that genuinely require vendor response due to unknown operational criteria.',
- color: 'border-info/30 bg-info/5 text-info'
- },
- analyst: {
- label: 'Analyst Review',
- icon: <UserCheck aria-hidden="true" size={16} className="text-status-warning" />,
- desc: 'Vendor responses or AI extractions requiring direct human judgement and verification.',
- color: ' bg-status-warning/5 text-status-warning'
- },
- evidence_gaps: {
- label: 'Evidence Gaps',
- icon: <FileQuestion aria-hidden="true" size={16} className="text-risk-high" />,
- desc: 'Identified missing documentation required to validate compliance claims.',
- color: ' bg-risk-high/5 text-risk-high'
- },
- control_gaps: {
- label: 'Control Gaps',
- icon: <ShieldAlert aria-hidden="true" size={16} className="text-risk-critical" />,
- desc: 'Active compliance requirements not satisfied by current vendor posture.',
- color: ' bg-risk-critical/5 text-risk-critical'
+ const handleStatus = async (next: ApiAssessmentStatus) => {
+ if (!assessment || savingStatus) return;
+ setSavingStatus(next);
+ setStatusError(null);
+ try {
+ const updated = await setAssessmentStatus(assessment.id, next);
+ // Server-authoritative: the returned view replaces local state.
+ setAssessment(updated);
+ } catch (error) {
+ setStatusError(apiErrorMessage(error));
+ } finally {
+ setSavingStatus(null);
  }
  };
 
  return (
  <div className="space-y-6 max-w-7xl mx-auto pb-28 animate-in fade-in duration-300">
- 
- <div aria-live="polite" className="sr-only">
- Viewing assessment detail for {vendorName}. Active bucket: {bucketConfig[activeBucket].label}, containing {currentItems.length} items.
- </div>
-
- <div className="flex items-center justify-between border-b border-border pb-4">
  <div className="flex items-center gap-3">
- <Button type="button" variant="secondary" size="sm" onClick={onBack} className="h-8 px-3 text-xs gap-1.5">
- <ArrowLeft aria-hidden="true" size={14} />
- <span>Back to Portfolio</span>
+ <Button variant="secondary" size="sm" onClick={onBack}>
+ <ArrowLeft aria-hidden="true" size={14} className="mr-1.5" /> Back to Portfolio
  </Button>
- <div aria-hidden="true" className="h-4 w-px bg-border"></div>
- <div>
- <h1 className="text-lg font-bold text-text-primary">{vendorName}</h1>
- <p className="text-xs text-text-secondary">{assessmentType} • Adaptive Due Diligence Stream</p>
- </div>
- </div>
  </div>
 
- <div className="bg-surface border border-border p-4 rounded-xl flex items-start gap-3">
- <Info aria-hidden="true" size={18} className="text-info shrink-0 mt-0.5" />
- <div className="text-xs text-text-secondary leading-relaxed">
- <strong className="text-text-primary">Adaptive Workflow Active:</strong> Instead of answering 150 static questions, the assessment engine has filtered out satisfied controls and isolated exact delta items into focused operational buckets.
- </div>
- </div>
-
- <div className="grid grid-cols-2 md:grid-cols-5 gap-3" role="tablist" aria-label="Assessment Buckets">
- {(Object.keys(bucketConfig) as AssessmentBucket[]).map((key) => {
- const cfg = bucketConfig[key];
- const isActive = activeBucket === key;
- const count = bucketCounts[key];
-
- return (
- <button
- key={key}
- type="button"
- role="tab"
- aria-selected={isActive}
- aria-controls="bucket-item-list"
- onClick={() => setActiveBucket(key)}
- className={`p-4 rounded-xl border text-left transition-all flex flex-col justify-between focus:outline-none focus:ring-2 focus:ring-info ${
- isActive 
- ? 'bg-surface border-border-strong shadow-sm ring-2 ring-info/20' 
- : 'bg-base border-border hover:bg-surface-hover'
- }`}
- >
- <div className="flex items-center justify-between mb-2">
- <div className="p-1.5 rounded-lg bg-surface border border-border-strong">
- {cfg.icon}
- </div>
- <span className={`text-sm font-bold font-mono px-2 py-0.5 rounded border ${cfg.color}`}>
- {count}
- </span>
- </div>
- <div>
- <h3 className="text-xs font-bold text-text-primary mb-1 m-0">{cfg.label}</h3>
- <p className="text-[11px] text-text-tertiary line-clamp-2 m-0">{cfg.desc}</p>
- </div>
- </button>
- );
- })}
- </div>
-
- <Card id="bucket-item-list" role="tabpanel" className="shadow-sm overflow-hidden">
- <CardHeader className="border-b border-border px-6 py-4 bg-surface-hover/30 flex flex-row items-center justify-between">
- <div className="flex items-center gap-2">
- {bucketConfig[activeBucket].icon}
- <CardTitle className="text-sm font-bold">{bucketConfig[activeBucket].label} Items</CardTitle>
- </div>
- <span className="text-xs font-mono text-text-tertiary">{currentItems.length} items requiring attention</span>
- </CardHeader>
-
- <CardContent className="p-0 divide-y divide-border-subtle bg-surface">
- {currentItems.length > 0 ? (
- currentItems.map((item) => (
- <div key={item.id} className="p-6 hover:bg-surface-hover transition-colors flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
- <div className="space-y-2 max-w-3xl">
- <div className="flex items-center gap-2">
- <span className="text-xs font-mono font-bold text-text-primary bg-base px-2 py-0.5 rounded border border-border">
- {item.controlId}
- </span>
- <h4 className="text-sm font-bold text-text-primary m-0">
- {item.questionTitle}
- </h4>
- </div>
-
- <div className="bg-base border border-border p-3 rounded-lg text-xs text-text-secondary flex items-start gap-2">
- <Info aria-hidden="true" size={14} className="text-info shrink-0 mt-0.5" />
- <div className="m-0">
- <strong className="text-text-primary">Why this is asked:</strong> {item.whyPrompted}
- </div>
- </div>
-
- {item.sourceArtifact && (
- <div className="flex items-center gap-1.5 text-xs text-text-tertiary font-mono">
- <FileText aria-hidden="true" size={13} />
- <span>Source: {item.sourceArtifact}</span>
- </div>
+ {assessment === null && loadError && (
+ <Card className="shadow-sm">
+ <CardContent className="p-6 text-center space-y-3">
+ <p className="text-sm font-semibold text-text-primary">This assessment could not be loaded</p>
+ <p className="text-sm text-text-secondary">{loadError}</p>
+ <Button variant="primary" size="sm" onClick={() => setReloadKey(k => k + 1)}>Retry</Button>
+ </CardContent>
+ </Card>
  )}
- </div>
 
- <div className="shrink-0 flex flex-col items-end gap-2 w-full md:w-auto">
- <span className="text-[11px] font-semibold text-text-secondary bg-base px-3 py-1.5 rounded-lg border border-border text-center w-full md:w-auto">
- {item.suggestedAction}
- </span>
- {activeBucket === 'analyst' && (
+ {assessment === null && !loadError && (
+ <Card className="shadow-sm">
+ <CardContent className="p-6 text-center">
+ <p className="text-sm text-text-secondary">Loading assessment…</p>
+ </CardContent>
+ </Card>
+ )}
+
+ {assessment !== null && (
  <>
- <Button 
- type="button"
- variant="primary" 
- size="sm" 
- onClick={() => setIsReviewing(true)}
- className="text-xs h-8 w-full md:w-auto"
- >
- Review & Sign Off
- </Button>
- <button type="button" onClick={() => setIsReviewing(true)} className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold text-accent bg-accent-muted hover:bg-accent-muted rounded-md transition-colors w-full mt-2 focus:ring-2 focus:ring-info outline-none cursor-pointer">
- <HelpCircle aria-hidden="true" size={12} className="opacity-70" /> Suggest Clarifications
- </button>
- </>
+ <div className="border-b border-border pb-6">
+ <p className="text-[11px] font-semibold uppercase tracking-wider text-text-tertiary">Assessment</p>
+ <h1 className="text-page-title mt-1">{vendorDisplayName(assessment.vendorId, names)}</h1>
+ <p className="text-sm text-text-secondary mt-1 font-mono">ID {assessment.id}</p>
+ <div className="flex flex-wrap items-center gap-x-6 gap-y-2 mt-3 text-xs text-text-secondary">
+ <span>Created by {userLabel(assessment.createdByUserId)}</span>
+ <span>Created {formatInstant(assessment.createdAt)}</span>
+ <span>Updated {formatInstant(assessment.updatedAt)}</span>
+ </div>
+ </div>
+
+ {loadError && (
+ <div role="alert" className="rounded-lg border border-status-warning/40 bg-status-warning/10 px-4 py-3 text-sm text-text-primary">
+ The latest refresh failed ({loadError}). Showing the last successfully loaded data — it may be stale.
+ </div>
  )}
- {activeBucket === 'vendor' && (
+
+ <Card className="shadow-sm">
+ <CardHeader>
+ <CardTitle>Lifecycle</CardTitle>
+ </CardHeader>
+ <CardContent className="space-y-4">
+ <div className="flex items-center gap-3">
+ <span className="text-xs font-semibold text-text-secondary uppercase tracking-wider">Status</span>
+ <StatusBadge status={assessment.status} />
+ </div>
+ {nextStatuses(assessment.status).length > 0 ? (
+ <div className="flex flex-wrap items-center gap-2">
+ {nextStatuses(assessment.status).map(next => (
  <Button
- type="button"
- variant="secondary"
+ key={next}
+ variant={next === 'Rejected' ? 'secondary' : 'primary'}
  size="sm"
- className="text-xs h-8 w-full md:w-auto"
- disabled={requestedIds.has(item.id)}
- onClick={() => setRequestedIds(prev => new Set(prev).add(item.id))}
+ disabled={savingStatus !== null}
+ onClick={() => handleStatus(next)}
  >
- {requestedIds.has(item.id) ? '✓ Request Sent' : 'Request from Vendor'}
+ {savingStatus === next ? 'Saving…' : `Move to ${next}`}
  </Button>
- )}
+ ))}
  </div>
- </div>
- ))
  ) : (
- <div className="py-16 text-center text-sm text-text-tertiary">
- No items in this category. All requirements are fully resolved or correctly routed.
- </div>
+ <p className="text-sm text-text-secondary">
+ {assessment.status} is a terminal status — no further lifecycle moves are possible.
+ </p>
+ )}
+ {statusError && (
+ <p role="alert" className="text-sm text-risk-critical">{statusError}</p>
  )}
  </CardContent>
  </Card>
 
+ <Card className="shadow-sm">
+ <CardHeader>
+ <CardTitle>Claims ({claims?.length ?? 0})</CardTitle>
+ </CardHeader>
+ <CardContent>
+ {claims === null ? (
+ <p className="text-sm text-text-secondary">Loading claims…</p>
+ ) : claims.length === 0 ? (
+ <p className="text-sm text-text-secondary">
+ No claims are recorded for this assessment yet. Claims are the vendor's questionnaire
+ answers, recorded on the assessment before they can be compared against evidence.
+ </p>
+ ) : (
+ <ul className="divide-y divide-border-subtle">
+ {claims.map(claim => (
+ <li key={claim.id} className="py-3">
+ <p className="text-sm font-semibold text-text-primary">{claim.questionText}</p>
+ <p className="text-sm text-text-secondary mt-1 whitespace-pre-wrap">{claim.answerText}</p>
+ <p className="text-[11px] text-text-tertiary mt-1">Recorded {formatInstant(claim.createdAt)}</p>
+ </li>
+ ))}
+ </ul>
+ )}
+ </CardContent>
+ </Card>
+
+ <Card className="shadow-sm">
+ <CardHeader>
+ <CardTitle>Findings ({findings?.length ?? 0})</CardTitle>
+ </CardHeader>
+ <CardContent>
+ {findings === null ? (
+ <p className="text-sm text-text-secondary">Loading findings…</p>
+ ) : findings.length === 0 ? (
+ <p className="text-sm text-text-secondary">
+ No findings are recorded for this assessment yet. A finding states how evidence bears on
+ one claim, with a severity the server computes from its type.
+ </p>
+ ) : (
+ <ul className="space-y-4">
+ {findings.map(finding => (
+ <li key={finding.id} className="rounded-lg border border-border-subtle p-4 space-y-3">
+ <div className="flex flex-wrap items-center gap-2">
+ <ShieldAlert aria-hidden="true" size={14} className="text-text-tertiary" />
+ <span className="text-sm font-bold text-text-primary">{finding.title}</span>
+ </div>
+ <div className="flex flex-wrap items-center gap-2">
+ <Badge className={FINDING_TYPE_BADGE[finding.findingType]}>{finding.findingType}</Badge>
+ <Badge className={SEVERITY_BADGE[finding.severity]}>{`${finding.severity} severity`}</Badge>
+ <Badge className={FINDING_STATUS_BADGE[finding.status]}>{finding.status}</Badge>
+ </div>
+ <p className="text-sm text-text-secondary whitespace-pre-wrap">{finding.explanation}</p>
+ {finding.evidenceRecordId && (
+ <div className="rounded-md bg-black/[0.03] dark:bg-white/[0.04] px-3 py-2.5 space-y-1">
+ <p className="text-[11px] font-semibold uppercase tracking-wider text-text-tertiary flex items-center gap-1.5">
+ <FileText aria-hidden="true" size={12} /> Evidence citation (server-verified)
+ </p>
+ {finding.evidenceQuote && (
+ <p className="text-sm text-text-primary italic">“{finding.evidenceQuote}”</p>
+ )}
+ <p className="text-[11px] text-text-tertiary">
+ Record {shortId(finding.evidenceRecordId)}
+ {finding.evidencePageNumber !== null && <> · Page {finding.evidencePageNumber}</>}
+ {finding.claimId && <> · Claim {shortId(finding.claimId)}</>}
+ </p>
+ </div>
+ )}
+ {finding.status !== 'Pending Approval' && finding.status !== 'Draft' && (
+ <p className="text-[11px] text-text-tertiary">
+ Decided by {userLabel(finding.decidedByUserId)}
+ {finding.decidedAt && <> · {formatInstant(finding.decidedAt)}</>}
+ {finding.decisionReason && <> · Reason: {finding.decisionReason}</>}
+ </p>
+ )}
+ <p className="text-[11px] text-text-tertiary">
+ Created {formatInstant(finding.createdAt)} · Updated {formatInstant(finding.updatedAt)}
+ </p>
+ </li>
+ ))}
+ </ul>
+ )}
+ </CardContent>
+ </Card>
+ </>
+ )}
  </div>
  );
 }
