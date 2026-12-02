@@ -54,12 +54,38 @@ function requireString(value: unknown, field: string): string {
  return value;
 }
 
+/**
+ * A required-but-nullable contract field: an explicit null is a legal
+ * value, but a MISSING field is a contract violation and must fail —
+ * the two are never conflated.
+ */
 function nullableString(value: unknown, field: string): string | null {
- if (value === null || value === undefined) return null;
+ if (value === undefined) {
+ throw new Error(`Invalid assessment response: ${field} is missing`);
+ }
+ if (value === null) return null;
  if (typeof value !== 'string') {
  throw new Error(`Invalid assessment response: ${field} is not a string`);
  }
  return value;
+}
+
+function requireInt(value: unknown, field: string): number {
+ if (typeof value !== 'number' || !Number.isInteger(value)) {
+ throw new Error(`Invalid assessment response: ${field} is missing or not an integer`);
+ }
+ return value;
+}
+
+/** A required-but-nullable integer field (e.g. a finding's evidence
+ *  page number): explicit null is legal, missing fails, and a
+ *  non-integer number fails. */
+function nullableInt(value: unknown, field: string): number | null {
+ if (value === undefined) {
+ throw new Error(`Invalid assessment response: ${field} is missing`);
+ }
+ if (value === null) return null;
+ return requireInt(value, field);
 }
 
 function requireEnum<T extends string>(value: unknown, allowed: readonly T[], field: string): T {
@@ -98,10 +124,6 @@ export function parseClaim(value: unknown): ApiClaim {
 /** Validate one finding view against the contract (fail-closed). */
 export function parseFinding(value: unknown): ApiFinding {
  if (!isRecord(value)) throw new Error('Invalid assessment response: finding is not an object');
- const page = value.evidencePageNumber;
- if (page !== null && page !== undefined && typeof page !== 'number') {
- throw new Error('Invalid assessment response: finding.evidencePageNumber is not a number');
- }
  return {
  id: requireString(value.id, 'finding.id'),
  tenantId: requireString(value.tenantId, 'finding.tenantId'),
@@ -112,7 +134,7 @@ export function parseFinding(value: unknown): ApiFinding {
  title: requireString(value.title, 'finding.title'),
  explanation: requireString(value.explanation, 'finding.explanation'),
  evidenceRecordId: nullableString(value.evidenceRecordId, 'finding.evidenceRecordId'),
- evidencePageNumber: page ?? null,
+ evidencePageNumber: nullableInt(value.evidencePageNumber, 'finding.evidencePageNumber'),
  evidenceQuote: nullableString(value.evidenceQuote, 'finding.evidenceQuote'),
  evidenceQuoteSha256: nullableString(value.evidenceQuoteSha256, 'finding.evidenceQuoteSha256'),
  status: requireEnum(value.status, FINDING_STATUSES, 'finding.status'),
@@ -121,6 +143,50 @@ export function parseFinding(value: unknown): ApiFinding {
  decisionReason: nullableString(value.decisionReason, 'finding.decisionReason'),
  createdAt: requireString(value.createdAt, 'finding.createdAt'),
  updatedAt: requireString(value.updatedAt, 'finding.updatedAt'),
+ };
+}
+
+/** Validate an extract result as a COMPLETE object (fail-closed): a
+ *  missing claims array is a contract violation, never an empty set. */
+export function parseExtractClaimsResult(value: unknown): ApiExtractClaimsResult {
+ if (!isRecord(value)) throw new Error('Invalid assessment response: extract result is not an object');
+ if (!Array.isArray(value.claims)) {
+ throw new Error('Invalid assessment response: extract result claims are missing or not an array');
+ }
+ return {
+ assessmentId: requireString(value.assessmentId, 'extract.assessmentId'),
+ claimCount: requireInt(value.claimCount, 'extract.claimCount'),
+ claims: value.claims.map(parseClaim),
+ provider: requireString(value.provider, 'extract.provider'),
+ model: requireString(value.model, 'extract.model'),
+ };
+}
+
+/** Validate a compare result as a COMPLETE object (fail-closed): a
+ *  missing findings array is a contract violation, never an empty set. */
+export function parseCompareClaimsResult(value: unknown): ApiCompareClaimsResult {
+ if (!isRecord(value)) throw new Error('Invalid assessment response: compare result is not an object');
+ if (!Array.isArray(value.findings)) {
+ throw new Error('Invalid assessment response: compare result findings are missing or not an array');
+ }
+ return {
+ assessmentId: requireString(value.assessmentId, 'compare.assessmentId'),
+ findingCount: requireInt(value.findingCount, 'compare.findingCount'),
+ findings: value.findings.map(parseFinding),
+ provider: requireString(value.provider, 'compare.provider'),
+ model: requireString(value.model, 'compare.model'),
+ };
+}
+
+/** Validate a create-finding result as an object before any of its
+ *  properties are read (fail-closed). */
+export function parseCreateFindingResult(value: unknown): ApiCreateFindingResult {
+ if (!isRecord(value)) throw new Error('Invalid assessment response: create-finding result is not an object');
+ return {
+ findingId: requireString(value.findingId, 'createFinding.findingId'),
+ status: requireEnum(value.status, FINDING_STATUSES, 'createFinding.status'),
+ findingType: requireEnum(value.findingType, FINDING_TYPES, 'createFinding.findingType'),
+ severity: requireEnum(value.severity, SEVERITIES, 'createFinding.severity'),
  };
 }
 
@@ -206,8 +272,7 @@ export async function extractAssessmentClaims(
  claims: ApiClaimInput[],
 ): Promise<ApiExtractClaimsResult> {
  await ensureTenantContext();
- const result = await assessmentsApi.extractClaims(id, claims);
- return { ...result, claims: (result.claims ?? []).map(parseClaim) };
+ return parseExtractClaimsResult(await assessmentsApi.extractClaims(id, claims));
 }
 
 /** Model-driven comparison against document passages (references
@@ -217,8 +282,7 @@ export async function compareAssessmentClaims(
  passages: ApiEvidencePassage[],
 ): Promise<ApiCompareClaimsResult> {
  await ensureTenantContext();
- const result = await assessmentsApi.compareClaims(id, passages);
- return { ...result, findings: (result.findings ?? []).map(parseFinding) };
+ return parseCompareClaimsResult(await assessmentsApi.compareClaims(id, passages));
 }
 
 /** Create a finding as Pending Approval. Resolves with the server's
@@ -228,12 +292,7 @@ export async function createAssessmentFinding(
  payload: CreateFindingPayload,
 ): Promise<ApiCreateFindingResult> {
  await ensureTenantContext();
- const result = await assessmentsApi.createFinding(id, payload);
- requireEnum(result.status, FINDING_STATUSES, 'createFinding.status');
- requireEnum(result.findingType, FINDING_TYPES, 'createFinding.findingType');
- requireEnum(result.severity, SEVERITIES, 'createFinding.severity');
- requireString(result.findingId, 'createFinding.findingId');
- return result;
+ return parseCreateFindingResult(await assessmentsApi.createFinding(id, payload));
 }
 
 /** Record the human decision on a finding — the only path to Approved
