@@ -1,6 +1,6 @@
 // src/features/assessments/AssessmentDetailWorkspace.tsx
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, FileText, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, ShieldAlert } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent, Button } from '../../shared/ui/core';
 import { LatestRequestScope } from '../access-grants/latestRequest';
 import { userLabel } from '../access-grants/service';
@@ -17,10 +17,8 @@ import type {
  ApiAssessmentStatus,
  ApiClaim,
  ApiFinding,
- ApiFindingStatus,
- ApiFindingType,
- ApiSeverity,
 } from './api';
+import { FindingBadge, FindingCitation } from './finding-ui';
 import type { ApiVendor } from '../vendors/api';
 import { StatusBadge } from './AssessmentsWorkspace';
 import {
@@ -28,7 +26,9 @@ import {
  vendorDisplayName,
  formatInstant,
  nextStatuses,
- shortId,
+ FINDING_STATUS_BADGE,
+ FINDING_TYPE_BADGE,
+ SEVERITY_BADGE,
 } from './view';
 
 /**
@@ -46,35 +46,6 @@ import {
 export interface AssessmentDetailWorkspaceProps {
  assessmentId: string;
  onBack: () => void;
-}
-
-const SEVERITY_BADGE: Record<ApiSeverity, string> = {
- Critical: 'bg-risk-critical/10 text-risk-critical',
- High: 'bg-risk-high/10 text-risk-high',
- Medium: 'bg-status-warning/10 text-status-warning',
- Low: 'bg-status-success/10 text-status-success',
-};
-
-const FINDING_STATUS_BADGE: Record<ApiFindingStatus, string> = {
- Draft: 'bg-black/[0.04] dark:bg-white/[0.06] text-text-secondary',
- 'Pending Approval': 'bg-status-warning/10 text-status-warning',
- Approved: 'bg-status-success/10 text-status-success',
- Rejected: 'bg-risk-critical/10 text-risk-critical',
-};
-
-const FINDING_TYPE_BADGE: Record<ApiFindingType, string> = {
- Supported: 'bg-status-success/10 text-status-success',
- Unsupported: 'bg-risk-high/10 text-risk-high',
- Contradictory: 'bg-risk-critical/10 text-risk-critical',
- Missing: 'bg-status-warning/10 text-status-warning',
-};
-
-function Badge({ className, children }: { className: string; children: string }) {
- return (
- <span className={`px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider w-fit ${className}`}>
- {children}
- </span>
- );
 }
 
 export function AssessmentDetailWorkspace({ assessmentId, onBack }: AssessmentDetailWorkspaceProps) {
@@ -262,26 +233,12 @@ export function AssessmentDetailWorkspace({ assessmentId, onBack }: AssessmentDe
  <span className="text-sm font-bold text-text-primary">{finding.title}</span>
  </div>
  <div className="flex flex-wrap items-center gap-2">
- <Badge className={FINDING_TYPE_BADGE[finding.findingType]}>{finding.findingType}</Badge>
- <Badge className={SEVERITY_BADGE[finding.severity]}>{`${finding.severity} severity`}</Badge>
- <Badge className={FINDING_STATUS_BADGE[finding.status]}>{finding.status}</Badge>
+ <FindingBadge className={FINDING_TYPE_BADGE[finding.findingType]}>{finding.findingType}</FindingBadge>
+ <FindingBadge className={SEVERITY_BADGE[finding.severity]}>{`${finding.severity} severity`}</FindingBadge>
+ <FindingBadge className={FINDING_STATUS_BADGE[finding.status]}>{finding.status}</FindingBadge>
  </div>
  <p className="text-sm text-text-secondary whitespace-pre-wrap">{finding.explanation}</p>
- {finding.evidenceRecordId && (
- <div className="rounded-md bg-black/[0.03] dark:bg-white/[0.04] px-3 py-2.5 space-y-1">
- <p className="text-[11px] font-semibold uppercase tracking-wider text-text-tertiary flex items-center gap-1.5">
- <FileText aria-hidden="true" size={12} /> Evidence citation (server-verified)
- </p>
- {finding.evidenceQuote && (
- <p className="text-sm text-text-primary italic">“{finding.evidenceQuote}”</p>
- )}
- <p className="text-[11px] text-text-tertiary">
- Record {shortId(finding.evidenceRecordId)}
- {finding.evidencePageNumber !== null && <> · Page {finding.evidencePageNumber}</>}
- {finding.claimId && <> · Claim {shortId(finding.claimId)}</>}
- </p>
- </div>
- )}
+ <FindingCitation finding={finding} />
  {finding.status !== 'Pending Approval' && finding.status !== 'Draft' && (
  <p className="text-[11px] text-text-tertiary">
  Decided by {userLabel(finding.decidedByUserId)}

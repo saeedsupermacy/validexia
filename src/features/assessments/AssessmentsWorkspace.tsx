@@ -7,6 +7,7 @@ import { showToast } from '../../shared/ui/toast';
 import { DeepLinkBanner } from '../../shared/ui/DeepLinkBanner';
 import { Dialog } from '../../shared/ui/Dialog';
 import { AssessmentDetailWorkspace } from './AssessmentDetailWorkspace';
+import { AnalystReviewWorkspace } from './AnalystReviewWorkspace';
 import { LatestRequestScope } from '../access-grants/latestRequest';
 import { userLabel } from '../access-grants/service';
 import {
@@ -76,6 +77,7 @@ export function AssessmentsWorkspace() {
  const [searchQuery, setSearchQuery] = useState(navQuery ?? '');
  const [statusFilter, setStatusFilter] = useState<ApiAssessmentStatus | 'All'>('All');
  const [selectedId, setSelectedId] = useState<string | null>(null);
+ const [reviewOpen, setReviewOpen] = useState(false);
 
  const [deepLink, setDeepLink] = useState<string | null>(navQuery);
  const [deepLinkSource] = useState<string>(
@@ -160,6 +162,15 @@ export function AssessmentsWorkspace() {
  }
  };
 
+ if (reviewOpen) {
+ return (
+ <AnalystReviewWorkspace
+ onBack={() => { setReviewOpen(false); load(); }}
+ onOpenAssessment={(id) => { setReviewOpen(false); setSelectedId(id); }}
+ />
+ );
+ }
+
  if (selectedId) {
  return (
  <AssessmentDetailWorkspace
@@ -202,6 +213,9 @@ export function AssessmentsWorkspace() {
  </p>
  </div>
  <div className="flex flex-wrap items-center gap-2">
+ <Button type="button" variant="secondary" size="sm" onClick={() => setReviewOpen(true)}>
+ Analyst Review
+ </Button>
  <Button type="button" variant="primary" size="sm" onClick={() => { setCreateError(null); setIsLaunchOpen(true); }}>
  Launch Assessment
  </Button>
