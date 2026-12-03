@@ -123,12 +123,15 @@ export interface ReviewQueueItem {
 }
 
 /**
- * Build the analyst-review queue from real records: every finding in
- * 'Pending Approval' — the only status the API produces for an
- * undecided finding (findings are born Pending Approval, and the
- * decision endpoint is the only path out) — with its assessment and
+ * Build the analyst-review queue from real records: every UNDECIDED
+ * finding — status 'Draft' or 'Pending Approval', exactly the set
+ * the server's decision update matches — with its assessment and
  * vendor context attached, oldest first so the queue is worked in
- * the order findings arrived.
+ * the order findings arrived. The application service creates
+ * findings as Pending Approval, but the data model admits Draft
+ * (the findings table defaults status to 'Draft' and the create
+ * function accepts it), so a Draft finding is a real decidable
+ * state and must not be hidden from reviewers.
  */
 export function buildReviewQueue(
  assessments: ApiAssessment[],
@@ -139,7 +142,7 @@ export function buildReviewQueue(
  for (const assessment of assessments) {
  const findings = findingsByAssessment.get(assessment.id) ?? [];
  for (const finding of findings) {
- if (finding.status !== 'Pending Approval') continue;
+ if (!isDecidable(finding)) continue;
  items.push({
  finding,
  assessmentId: assessment.id,
@@ -153,12 +156,13 @@ export function buildReviewQueue(
  return items;
 }
 
-/** A finding may be decided only while it awaits a human decision.
- *  The server re-enforces this (its update matches only undecided
- *  findings); this guard keeps decided findings from ever being
- *  offered a decision control. */
+/** A finding may be decided only while it is undecided — 'Draft' or
+ *  'Pending Approval', the exact pair the server's decide_finding
+ *  update matches. The server re-enforces this; this guard keeps
+ *  already-decided findings from ever being offered a decision
+ *  control and keeps no decidable finding out of the queue. */
 export function isDecidable(finding: ApiFinding): boolean {
- return finding.status === 'Pending Approval';
+ return finding.status === 'Pending Approval' || finding.status === 'Draft';
 }
 
 /** Whether a decision submission may start: the finding must still be

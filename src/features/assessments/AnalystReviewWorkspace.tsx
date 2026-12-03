@@ -29,9 +29,10 @@ import {
 
 /**
  * Analyst Review — connected to the real assessments backend (M3.3).
- * The queue is every finding in 'Pending Approval' across the
- * tenant's assessments (the API has no cross-assessment findings
- * endpoint, so the queue is assembled from the per-assessment reads),
+ * The queue is every undecided finding ('Draft' or 'Pending
+ * Approval' — the exact set the server's decision update matches)
+ * across the tenant's assessments (the API has no cross-assessment
+ * findings endpoint, so the queue is assembled from the per-assessment reads),
  * each shown with its assessment and vendor context and its
  * server-verified citation. Decisions go through the existing
  * decideAssessmentFinding service — the only path to Approved or
@@ -185,7 +186,7 @@ export function AnalystReviewWorkspace({ onBack, onOpenAssessment }: AnalystRevi
  <EmptyState
  icon={UserCheck}
  title="No Findings Awaiting Review"
- description="No finding in this tenant is currently Pending Approval. Findings appear here when an assessment's evidence comparison produces them."
+ description="No finding in this tenant is currently awaiting review (Draft or Pending Approval). Findings appear here when an assessment's evidence comparison produces them."
  whatItIs="The human decision queue for assessment findings — the only path to Approved or Rejected."
  whyItsEmpty="Every finding has been decided, or none has been recorded yet."
  actionLabel="Refresh"
