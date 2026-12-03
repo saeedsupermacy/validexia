@@ -1,344 +1,334 @@
 // src/features/assessments/AnalystReviewWorkspace.tsx
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Check, ShieldAlert, UserCheck, X } from 'lucide-react';
+import { Card, CardContent, Button, EmptyState, Eyebrow } from '../../shared/ui/core';
+import { LatestRequestScope } from '../access-grants/latestRequest';
+import { userLabel } from '../access-grants/service';
 import {
- ArrowLeft, FileText, HelpCircle, History, Check, X, AlertTriangle 
-} from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardContent, Button } from '../../shared/ui/core';
-import { navigateTo } from '../../shared/navigation';
+ loadAssessments,
+ loadAssessmentFindings,
+ loadAssessmentVendors,
+ decideAssessmentFinding,
+ apiErrorMessage,
+} from './service';
+import type { ApiFinding, ApiFindingDecision } from './api';
+import { FindingBadge, FindingCitation } from './finding-ui';
+import { StatusBadge } from './AssessmentsWorkspace';
+import {
+ vendorNameMap,
+ formatInstant,
+ shortId,
+ buildReviewQueue,
+ applyDecisionToQueue,
+ canSubmitDecision,
+ FINDING_STATUS_BADGE,
+ FINDING_TYPE_BADGE,
+ SEVERITY_BADGE,
+ type ReviewQueueItem,
+} from './view';
 
-export type ReviewDecision = 'Approve' | 'Reject' | 'Clarify' | 'Accept risk';
-
-export interface AuditHistoryEvent {
- timestamp: string;
- author: string;
- action: string;
- details: string;
-}
-
-export interface ReviewItem {
- id: string;
- controlId: string;
- question: string;
- vendorAnswer: string;
- evidenceReference: string;
- evidenceCitation: string;
- expectedRequirement: string;
- analystAssessment: string;
- currentDecision: ReviewDecision | 'Pending';
- comment: string;
- history: AuditHistoryEvent[];
-}
-
-const DEV_REVIEW_ITEMS: ReviewItem[] = [
- {
- id: 'rev-01',
- controlId: 'CC6.1',
- question: 'Are administrative access tokens restricted to a maximum 8-hour session validity?',
- vendorAnswer: 'Yes, admin tokens expire after 8 hours of continuous inactivity or 12 hours absolute time.',
- evidenceReference: 'CloudScale_Access_Policy_v4.pdf',
- evidenceCitation: 'Page 9, Section 3.2 (Session Lifecycle Limits)',
- expectedRequirement: 'Maximum absolute session limit must not exceed 12 hours with mandatory re-authentication.',
- analystAssessment: 'Vendor policy aligns with enterprise baseline. Evidence citation verified against technical configuration logs.',
- currentDecision: 'Approve',
- comment: 'Verified against technical config extract. Compliant with baseline.',
- history: [
- { timestamp: 'Oct 02, 2026 - 14:22', author: 'AI Parser', action: 'Extracted fact', details: 'Parsed absolute limit as 12 hours.' },
- { timestamp: 'Oct 03, 2026 - 09:15', author: 'Sarah Jenkins', action: 'Decision: Approve', details: 'Confirmed session timeout policy matches security requirement.' }
- ]
- },
- {
- id: 'rev-02',
- controlId: 'CC7.2',
- question: 'Is multi-factor authentication (MFA) cryptographically enforced using FIDO2 / WebAuthn standards across all environments?',
- vendorAnswer: 'MFA is enforced using TOTP app authenticators and SMS backup codes.',
- evidenceReference: 'SecureAuth_ISO27001_Audit_Q4.pdf',
- evidenceCitation: 'Page 12, Clause 9.4 (Authentication Mechanisms)',
- expectedRequirement: 'Phishing-resistant MFA (FIDO2/WebAuthn or Hardware Keys) required for all production environments. SMS OTP is deprecated.',
- analystAssessment: 'Vendor relies on SMS backup codes which violates modern phishing-resistance requirements.',
- currentDecision: 'Reject',
- comment: 'SMS backup mechanism presents interception risk. Must disable SMS fallback.',
- history: [
- { timestamp: 'Oct 01, 2026 - 11:00', author: 'Marcus Chen', action: 'Flagged for Review', details: 'Identified SMS fallback in vendor attestation.' }
- ]
- },
- {
- id: 'rev-03',
- controlId: 'CC9.4',
- question: 'Do you maintain real-time telemetry streaming into a centralized SIEM for incident detection?',
- vendorAnswer: 'Logs are batched and exported via daily CSV uploads to secure object storage.',
- evidenceReference: 'DataFlow_SIG_Lite_v4.xlsx',
- evidenceCitation: 'Tab 4, Row 18 (Logging & Monitoring)',
- expectedRequirement: 'Real-time or near-real-time SIEM log streaming (API/Syslog) required for critical tier vendors.',
- analystAssessment: 'Batch CSV export does not satisfy real-time threat detection baseline, but vendor is operating under legacy contract exception.',
- currentDecision: 'Accept risk',
- comment: 'Accepted under temporary exception expiring Q2 2027 pending architecture upgrade.',
- history: [
- { timestamp: 'Sep 28, 2026 - 16:40', author: 'Alex Rivera', action: 'Risk Acceptance Drafted', details: 'Associated with Risk Exception #EX-2026-88.' }
- ]
- }
-];
+/**
+ * Analyst Review — connected to the real assessments backend (M3.3).
+ * The queue is every finding in 'Pending Approval' across the
+ * tenant's assessments (the API has no cross-assessment findings
+ * endpoint, so the queue is assembled from the per-assessment reads),
+ * each shown with its assessment and vendor context and its
+ * server-verified citation. Decisions go through the existing
+ * decideAssessmentFinding service — the only path to Approved or
+ * Rejected. The backend enforces the decision rules and records the
+ * decider; this UI invents no roles and offers a decision control
+ * only for a finding that is still pending. Nothing is optimistic:
+ * a finding leaves the queue only when the server returns its
+ * decided view, which is then shown in the session's decided list.
+ * There is no fixture or local fallback.
+ */
 
 export interface AnalystReviewWorkspaceProps {
- vendorName: string;
  onBack: () => void;
+ onOpenAssessment?: (assessmentId: string) => void;
 }
 
-export function AnalystReviewWorkspace({ vendorName, onBack }: AnalystReviewWorkspaceProps) {
- const [items, setItems] = useState<ReviewItem[]>(DEV_REVIEW_ITEMS);
- const [selectedItemId, setSelectedItemId] = useState<string>(items[0].id);
- const [commentInput, setCommentInput] = useState('');
+interface DecidedReceipt {
+ finding: ApiFinding;
+ assessmentId: string;
+ vendorName: string;
+}
 
- const currentItem = items.find(i => i.id === selectedItemId) || items[0];
+interface DecisionDraft {
+ findingId: string;
+ decision: ApiFindingDecision;
+ reason: string;
+}
 
- useEffect(() => {
- const handleKeyDown = (e: KeyboardEvent) => {
- if (e.key === 'Escape') {
- onBack();
+export function AnalystReviewWorkspace({ onBack, onOpenAssessment }: AnalystReviewWorkspaceProps) {
+ const [queue, setQueue] = useState<ReviewQueueItem[] | null>(null);
+ const [decided, setDecided] = useState<DecidedReceipt[]>([]);
+ const [loadError, setLoadError] = useState<string | null>(null);
+ const [decidingId, setDecidingId] = useState<string | null>(null);
+ const [draft, setDraft] = useState<DecisionDraft | null>(null);
+ const [itemErrors, setItemErrors] = useState<Map<string, string>>(new Map());
+
+ const scopeRef = useRef<LatestRequestScope | null>(null);
+ if (scopeRef.current === null) scopeRef.current = new LatestRequestScope();
+
+ const load = useCallback(() => {
+ const scope = scopeRef.current;
+ if (!scope) return;
+ const request = scope.begin();
+ setLoadError(null);
+ (async () => {
+ const [result, vendorList] = await Promise.all([
+ loadAssessments(undefined, request.signal),
+ loadAssessmentVendors(request.signal),
+ ]);
+ const findingsLists = await Promise.all(
+ result.assessments.map(a => loadAssessmentFindings(a.id, request.signal)),
+ );
+ const byAssessment = new Map(result.assessments.map((a, i) => [a.id, findingsLists[i]]));
+ return { queue: buildReviewQueue(result.assessments, byAssessment, vendorNameMap(vendorList)) };
+ })()
+ .then(({ queue: built }) => {
+ if (!request.isLatest()) return;
+ setQueue(built);
+ })
+ .catch((error: unknown) => {
+ if (!request.isLatest()) return;
+ setLoadError(apiErrorMessage(error));
+ });
+ }, []);
+
+ useEffect(() => { load(); }, [load]);
+ useEffect(() => () => scopeRef.current?.abort(), []);
+
+ const submitDecision = async (item: ReviewQueueItem) => {
+ if (!draft || draft.findingId !== item.finding.id) return;
+ // Duplicate/conflict guard: one decision in flight at a time, and
+ // only for a finding that is still pending.
+ if (!canSubmitDecision(decidingId, item.finding)) return;
+ setDecidingId(item.finding.id);
+ setItemErrors(prev => {
+ const next = new Map(prev);
+ next.delete(item.finding.id);
+ return next;
+ });
+ try {
+ const updated = await decideAssessmentFinding(
+ item.assessmentId,
+ item.finding.id,
+ draft.decision,
+ draft.reason.trim() === '' ? undefined : draft.reason.trim(),
+ );
+ // Server-confirmed: the returned view is the receipt, and only
+ // now does the finding leave the queue.
+ setDecided(prev => [{ finding: updated, assessmentId: item.assessmentId, vendorName: item.vendorName }, ...prev]);
+ setQueue(prev => (prev === null ? prev : applyDecisionToQueue(prev, updated.id)));
+ setDraft(null);
+ // Refresh the queue from the server so it reflects every
+ // confirmed decision, including any made elsewhere.
+ load();
+ } catch (error) {
+ // The reviewer's context survives a failure: the draft and its
+ // reason stay open on the item, with the error beside them.
+ setItemErrors(prev => new Map(prev).set(item.finding.id, apiErrorMessage(error)));
+ } finally {
+ setDecidingId(null);
  }
  };
- document.addEventListener('keydown', handleKeyDown);
- return () => document.removeEventListener('keydown', handleKeyDown);
- }, [onBack]);
 
- const handleDecision = (decision: ReviewDecision) => {
- setItems(prev => prev.map(item => {
- if (item.id === currentItem.id) {
- const newHistoryEvent: AuditHistoryEvent = {
- timestamp: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + ' - ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
- author: 'Current Analyst',
- action: `Decision: ${decision}`,
- details: commentInput ? `Comment: ${commentInput}` : 'Status updated without additional comment.'
- };
- return {
- ...item,
- currentDecision: decision,
- comment: commentInput || item.comment,
- history: [newHistoryEvent, ...item.history]
- };
- }
- return item;
- }));
- setCommentInput('');
- };
-
- const getDecisionBadge = (decision: ReviewDecision | 'Pending') => {
- switch (decision) {
- case 'Approve':
- return <span className="px-2.5 py-1 rounded text-[10px] font-semibold uppercase tracking-wider bg-status-success/10 text-status-success ">Approve</span>;
- case 'Reject':
- return <span className="px-2.5 py-1 rounded text-[10px] font-semibold uppercase tracking-wider bg-risk-critical/10 text-risk-critical ">Reject</span>;
- case 'Clarify':
- return <span className="px-2.5 py-1 rounded text-[10px] font-semibold uppercase tracking-wider bg-status-warning/10 text-status-warning ">Clarify</span>;
- case 'Accept risk':
- return <span className="px-2.5 py-1 rounded text-[10px] font-semibold uppercase tracking-wider bg-accent-muted text-accent ">Accept Risk</span>;
- default:
- return <span className="px-2.5 py-1 rounded text-[10px] font-semibold uppercase tracking-wider bg-surface-hover text-text-secondary border border-border">Pending</span>;
- }
- };
+ const decidedIds = useMemo(() => new Set(decided.map(d => d.finding.id)), [decided]);
+ const visibleQueue = queue?.filter(item => !decidedIds.has(item.finding.id)) ?? null;
 
  return (
  <div className="space-y-6 max-w-7xl mx-auto pb-28 animate-in fade-in duration-300">
- 
- <div aria-live="polite" className="sr-only">
- Active review item: Control {currentItem.controlId}. Current decision: {currentItem.currentDecision}.
- </div>
-
- <div className="flex items-center justify-between border-b border-border pb-4">
  <div className="flex items-center gap-3">
- <Button type="button" variant="secondary" size="sm" onClick={onBack} className="h-8 px-3 text-xs gap-1.5">
- <ArrowLeft aria-hidden="true" size={14} />
- <span>Back to Assessment</span>
+ <Button variant="secondary" size="sm" onClick={onBack}>
+ <ArrowLeft aria-hidden="true" size={14} className="mr-1.5" /> Back to Portfolio
  </Button>
- <div aria-hidden="true" className="h-4 w-px bg-border"></div>
- <div>
- <h1 className="text-lg font-bold text-text-primary">Defensible Review: {vendorName}</h1>
- <p className="text-xs text-text-secondary">Evaluate vendor assertions against expected compliance baselines.</p>
- </div>
- </div>
  </div>
 
- <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
- 
- <div className="lg:col-span-4 space-y-3">
- <Card className="shadow-sm overflow-hidden">
- <CardHeader className="border-b border-border px-4 py-3 bg-surface-hover/30">
- <CardTitle className="text-xs font-semibold uppercase tracking-wider">Review Queue ({items.length})</CardTitle>
- </CardHeader>
- <div className="divide-y divide-border-subtle bg-surface" role="tablist" aria-label="Review Queue Items">
- {items.map(item => {
- const isSelected = selectedItemId === item.id;
- return (
- <button
- key={item.id}
- type="button"
- role="tab"
- aria-selected={isSelected}
- aria-controls="review-panel-content"
- onClick={() => setSelectedItemId(item.id)}
- className={`w-full text-left p-4 transition-colors flex flex-col gap-2 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-info ${
- isSelected 
- ? 'bg-surface-hover border-l-4 border-l-info shadow-sm' 
- : 'hover:bg-surface-hover/50'
- }`}
- >
- <div className="flex items-center justify-between w-full">
- <span className="text-xs font-mono font-bold text-text-primary bg-base px-2 py-0.5 rounded border border-border">
- {item.controlId}
- </span>
- {getDecisionBadge(item.currentDecision)}
- </div>
- <p className="text-xs font-medium text-text-primary line-clamp-2">
- {item.question}
+ <div className="border-b border-border pb-6">
+ <Eyebrow>Program</Eyebrow>
+ <h1 className="text-page-title">Analyst Review</h1>
+ <p className="text-body-secondary mt-1 max-w-2xl">
+ Findings awaiting a human decision across this tenant's assessments. Approving or rejecting
+ is recorded by the server with your identity and the time — there is no automatic or
+ AI-made decision here.
  </p>
+ </div>
+
+ {queue === null && loadError && (
+ <Card className="shadow-sm">
+ <CardContent className="p-6 text-center space-y-3">
+ <p className="text-sm font-semibold text-text-primary">The review queue could not be loaded</p>
+ <p className="text-sm text-text-secondary">{loadError}</p>
+ <Button variant="primary" size="sm" onClick={() => load()}>Retry</Button>
+ </CardContent>
+ </Card>
+ )}
+
+ {queue !== null && loadError && (
+ <div role="alert" className="rounded-lg border border-status-warning/40 bg-status-warning/10 px-4 py-3 text-sm text-text-primary flex flex-wrap items-center justify-between gap-3">
+ <span>The latest refresh failed ({loadError}). Showing the last successfully loaded data — it may be stale.</span>
+ <Button variant="secondary" size="sm" onClick={() => load()}>Retry</Button>
+ </div>
+ )}
+
+ {queue === null && !loadError && (
+ <Card className="shadow-sm">
+ <CardContent className="p-6 text-center">
+ <p className="text-sm text-text-secondary">Loading the review queue…</p>
+ </CardContent>
+ </Card>
+ )}
+
+ {visibleQueue !== null && visibleQueue.length === 0 && decided.length === 0 && (
+ <EmptyState
+ icon={UserCheck}
+ title="No Findings Awaiting Review"
+ description="No finding in this tenant is currently Pending Approval. Findings appear here when an assessment's evidence comparison produces them."
+ whatItIs="The human decision queue for assessment findings — the only path to Approved or Rejected."
+ whyItsEmpty="Every finding has been decided, or none has been recorded yet."
+ actionLabel="Refresh"
+ onAction={() => load()}
+ />
+ )}
+
+ {visibleQueue !== null && visibleQueue.length === 0 && decided.length > 0 && (
+ <p className="text-sm text-text-secondary">Queue clear — every pending finding has been decided in this session.</p>
+ )}
+
+ {visibleQueue !== null && visibleQueue.length > 0 && (
+ <div className="space-y-4">
+ <p className="text-sm text-text-secondary">{visibleQueue.length} finding{visibleQueue.length === 1 ? '' : 's'} awaiting review, oldest first.</p>
+ {visibleQueue.map(item => {
+ const finding = item.finding;
+ const isDraftOpen = draft?.findingId === finding.id;
+ const busy = decidingId === finding.id;
+ return (
+ <Card key={finding.id} className="shadow-sm">
+ <CardContent className="p-5 space-y-3">
+ <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-text-secondary">
+ <span className="font-bold text-text-primary text-sm">{item.vendorName}</span>
+ <span>Assessment <span className="font-mono">{shortId(item.assessmentId)}</span></span>
+ <StatusBadge status={item.assessmentStatus} />
+ {onOpenAssessment && (
+ <button
+ type="button"
+ onClick={() => onOpenAssessment(item.assessmentId)}
+ className="text-info font-semibold hover:underline"
+ >
+ Open assessment
  </button>
+ )}
+ </div>
+
+ <div className="flex flex-wrap items-center gap-2">
+ <ShieldAlert aria-hidden="true" size={14} className="text-text-tertiary" />
+ <span className="text-sm font-bold text-text-primary">{finding.title}</span>
+ </div>
+ <div className="flex flex-wrap items-center gap-2">
+ <FindingBadge className={FINDING_TYPE_BADGE[finding.findingType]}>{finding.findingType}</FindingBadge>
+ <FindingBadge className={SEVERITY_BADGE[finding.severity]}>{`${finding.severity} severity`}</FindingBadge>
+ <FindingBadge className={FINDING_STATUS_BADGE[finding.status]}>{finding.status}</FindingBadge>
+ </div>
+ <p className="text-sm text-text-secondary whitespace-pre-wrap">{finding.explanation}</p>
+ <FindingCitation finding={finding} />
+ {!finding.evidenceRecordId && finding.claimId && (
+ <p className="text-[11px] text-text-tertiary">Claim {shortId(finding.claimId)} · No evidence citation on this finding.</p>
+ )}
+ <p className="text-[11px] text-text-tertiary">Recorded {formatInstant(finding.createdAt)}</p>
+
+ {isDraftOpen ? (
+ <div className="rounded-lg border border-border p-4 space-y-3">
+ <p className="text-sm font-semibold text-text-primary">
+ {draft.decision === 'Approved' ? 'Approve this finding' : 'Reject this finding'}
+ </p>
+ <div>
+ <label htmlFor={`reason-${finding.id}`} className="block text-xs font-semibold text-text-secondary mb-1.5">
+ Reason (optional)
+ </label>
+ <textarea
+ id={`reason-${finding.id}`}
+ value={draft.reason}
+ onChange={(e) => setDraft({ ...draft, reason: e.target.value })}
+ rows={2}
+ placeholder="Why is this decision right? Recorded with the decision."
+ className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
+ />
+ </div>
+ {itemErrors.get(finding.id) && (
+ <p role="alert" className="text-sm text-risk-critical">{itemErrors.get(finding.id)}</p>
+ )}
+ <div className="flex flex-wrap gap-2">
+ <Button
+ variant={draft.decision === 'Approved' ? 'primary' : 'secondary'}
+ size="sm"
+ disabled={decidingId !== null}
+ onClick={() => submitDecision(item)}
+ >
+ {busy ? 'Recording…' : `Confirm ${draft.decision === 'Approved' ? 'Approval' : 'Rejection'}`}
+ </Button>
+ <Button variant="secondary" size="sm" disabled={busy} onClick={() => setDraft(null)}>
+ Cancel
+ </Button>
+ </div>
+ </div>
+ ) : (
+ <div className="space-y-2">
+ <div className="flex flex-wrap gap-2">
+ <Button
+ variant="primary"
+ size="sm"
+ disabled={decidingId !== null}
+ onClick={() => setDraft({ findingId: finding.id, decision: 'Approved', reason: '' })}
+ >
+ <Check aria-hidden="true" size={14} className="mr-1.5" /> Approve
+ </Button>
+ <Button
+ variant="secondary"
+ size="sm"
+ disabled={decidingId !== null}
+ onClick={() => setDraft({ findingId: finding.id, decision: 'Rejected', reason: '' })}
+ >
+ <X aria-hidden="true" size={14} className="mr-1.5" /> Reject
+ </Button>
+ </div>
+ {itemErrors.get(finding.id) && (
+ <p role="alert" className="text-sm text-risk-critical">{itemErrors.get(finding.id)}</p>
+ )}
+ </div>
+ )}
+ </CardContent>
+ </Card>
  );
  })}
  </div>
- </Card>
- </div>
+ )}
 
- <div id="review-panel-content" role="tabpanel" className="lg:col-span-8 space-y-6">
- <Card className="shadow-sm">
- <CardContent className="p-6 space-y-6">
- 
- <div className="border-b border-border-subtle pb-5">
- <div className="flex items-center justify-between mb-2">
- <span className="text-xs font-mono font-bold text-info bg-info/10 px-2.5 py-1 rounded border border-info/30">
- Control: {currentItem.controlId}
- </span>
- {getDecisionBadge(currentItem.currentDecision)}
- </div>
- <h2 className="text-base font-bold text-text-primary leading-snug m-0">
- {currentItem.question}
- </h2>
- </div>
-
- <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
- <div className="bg-base border border-border p-4 rounded-xl space-y-2">
- <span className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary block">Vendor Answer</span>
- <p className="text-xs font-medium text-text-primary leading-relaxed m-0">
- "{currentItem.vendorAnswer}"
- </p>
- </div>
-
- <div className="bg-base border border-border p-4 rounded-xl space-y-2">
- <span className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary block">Evidence Source</span>
- <div className="text-xs font-semibold text-text-primary flex items-center gap-1.5">
- <FileText aria-hidden="true" size={14} className="text-text-tertiary shrink-0" />
- <span className="truncate">{currentItem.evidenceReference}</span>
- </div>
- <span className="text-[11px] font-mono text-info block">{currentItem.evidenceCitation}</span>
- </div>
- </div>
-
+ {decided.length > 0 && (
  <div className="space-y-4">
- <div className="p-4 rounded-xl border border-border bg-surface space-y-1.5">
- <span className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary block">Expected Baseline Requirement</span>
- <p className="text-xs text-text-primary leading-relaxed font-medium m-0">
- {currentItem.expectedRequirement}
- </p>
+ <h2 className="text-base font-bold text-text-primary">Decided in this session ({decided.length})</h2>
+ {decided.map(receipt => (
+ <Card key={receipt.finding.id} className="shadow-sm">
+ <CardContent className="p-5 space-y-2.5">
+ <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-text-secondary">
+ <span className="font-bold text-text-primary text-sm">{receipt.vendorName}</span>
+ <span>Assessment <span className="font-mono">{shortId(receipt.assessmentId)}</span></span>
  </div>
-
- <div className="p-4 rounded-xl border border-border bg-surface space-y-1.5">
- <span className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary block">Analyst Assessment</span>
- <p className="text-xs text-text-secondary leading-relaxed m-0">
- {currentItem.analystAssessment}
- </p>
- </div>
- </div>
-
- <div className="space-y-2">
- <div className="flex items-center justify-between mb-2">
- <label htmlFor="analystCommentInput" className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block">
- Analyst Comment / Defensible Rationale
- </label>
- <button type="button" onClick={() => navigateTo('decisions', { vendorName })} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-accent bg-accent-muted hover:bg-accent-muted rounded transition-colors focus:ring-2 focus:ring-info outline-none ">
- <FileText aria-hidden="true" size={12} className="opacity-70" /> Prepare Decision Brief
- </button>
- </div>
- <textarea
- id="analystCommentInput"
- rows={3}
- value={commentInput}
- onChange={(e) => setCommentInput(e.target.value)}
- placeholder="Enter notes supporting your decision for audit defense..."
- className="w-full bg-base border border-border rounded-lg p-3 text-xs text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info shadow-sm resize-none"
- />
- </div>
-
- <div className="space-y-3 pt-2 border-t border-border-subtle">
- <span className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary block">Make Defensible Decision</span>
  <div className="flex flex-wrap items-center gap-2">
- <Button
- type="button"
- variant="secondary"
- size="sm"
- onClick={() => handleDecision('Approve')}
- className="h-9 px-4 text-xs font-bold gap-1.5 hover:bg-status-success/10 hover:text-status-success"
- >
- <Check aria-hidden="true" size={14} className="text-status-success" />
- <span>Approve</span>
- </Button>
-
- <Button
- type="button"
- variant="secondary"
- size="sm"
- onClick={() => handleDecision('Reject')}
- className="h-9 px-4 text-xs font-bold gap-1.5 hover:bg-risk-critical/10 hover:text-risk-critical"
- >
- <X aria-hidden="true" size={14} className="text-risk-critical" />
- <span>Reject</span>
- </Button>
-
- <Button
- type="button"
- variant="secondary"
- size="sm"
- onClick={() => handleDecision('Clarify')}
- className="h-9 px-4 text-xs font-bold gap-1.5 hover:bg-status-warning/10 hover:text-status-warning"
- >
- <HelpCircle aria-hidden="true" size={14} className="text-status-warning" />
- <span>Clarify</span>
- </Button>
-
- <Button
- type="button"
- variant="secondary"
- size="sm"
- onClick={() => handleDecision('Accept risk')}
- className="h-9 px-4 text-xs font-bold gap-1.5 hover:bg-accent-muted hover:text-accent"
- >
- <AlertTriangle aria-hidden="true" size={14} className="text-accent" />
- <span>Accept Risk</span>
- </Button>
+ <span className="text-sm font-bold text-text-primary">{receipt.finding.title}</span>
+ <FindingBadge className={FINDING_STATUS_BADGE[receipt.finding.status]}>{receipt.finding.status}</FindingBadge>
  </div>
- </div>
-
- <div className="space-y-3 pt-4 border-t border-border-subtle">
- <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-text-tertiary m-0">
- <History aria-hidden="true" size={14} />
- <span>Audit History & Decision Trail</span>
- </h3>
- <div className="space-y-2">
- {currentItem.history.map((h, idx) => (
- <div key={idx} className="bg-base border border-border p-3 rounded-lg text-xs space-y-1">
- <div className="flex items-center justify-between text-text-tertiary font-mono text-[10px]">
- <span className="font-bold text-text-primary">{h.author}</span>
- <span>{h.timestamp}</span>
- </div>
- <div className="font-bold text-text-primary">{h.action}</div>
- <p className="text-text-secondary m-0">{h.details}</p>
- </div>
- ))}
- </div>
- </div>
-
+ <p className="text-[11px] text-text-tertiary">
+ Decided by {userLabel(receipt.finding.decidedByUserId)}
+ {receipt.finding.decidedAt && <> · {formatInstant(receipt.finding.decidedAt)}</>}
+ {receipt.finding.decisionReason && <> · Reason: {receipt.finding.decisionReason}</>}
+ </p>
  </CardContent>
  </Card>
+ ))}
  </div>
-
- </div>
+ )}
  </div>
  );
 }
