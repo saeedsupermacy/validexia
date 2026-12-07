@@ -9,17 +9,20 @@ import { normalizeApiError } from '../../shared/api/errorHandler';
  *
  * Like the internal-systems and assessments workspaces, the register has
  * no demo data and no fallback: the backend is the only source of truth, a
- * failed load surfaces as a retryable error state, and every server record
- * is validated field by field before the UI renders it — a malformed
- * record fails the load honestly instead of rendering as register data.
- * Vendor names come from the tenant's real vendor directory; a vendor the
- * directory no longer returns is shown by short id, never by an invented
- * name.
+ * failed arrangements load surfaces as a retryable error state, and every
+ * server record is validated field by field before the UI renders it — a
+ * malformed record fails the load honestly instead of rendering as
+ * register data. Vendor names come from the tenant's real vendor
+ * directory; if that lookup fails, the register still renders — vendors
+ * are shown by short id, never by an invented name, and the result flags
+ * the degradation so the UI can say so.
  */
 
 export interface ArrangementsResult {
  arrangements: ApiArrangement[];
  vendors: ApiVendor[];
+ /** True when the vendor directory could not be loaded; names fall back to short ids. */
+ vendorsUnavailable: boolean;
  tenant: TenantContext;
 }
 
@@ -79,17 +82,41 @@ export function parseArrangement(raw: unknown): ApiArrangement {
  };
 }
 
-/** Load the tenant's register and vendor directory from the real API. */
+/**
+ * Combines the two load results into the register's view of the world. A
+ * null vendor list means the directory lookup failed: the arrangements
+ * still render (with short-id vendor labels) and the result flags the
+ * degradation. The arrangements payload itself stays fail-closed — a
+ * non-list response or a malformed record throws, so failed arrangement
+ * data is never rendered as an empty register.
+ */
+export function combineLoad(rawArrangements: unknown, vendors: ApiVendor[] | null, tenant: TenantContext): ArrangementsResult {
+ if (!Array.isArray(rawArrangements)) {
+ throw new Error('arrangements response is not a list');
+ }
+ return {
+ arrangements: rawArrangements.map(parseArrangement),
+ vendors: vendors ?? [],
+ vendorsUnavailable: vendors === null,
+ tenant,
+ };
+}
+
+/**
+ * Load the tenant's register and vendor directory from the real API. The
+ * arrangements request decides success or failure; the vendor request may
+ * fail without failing the load (see {@link combineLoad}).
+ */
 export async function loadArrangements(signal?: AbortSignal): Promise<ArrangementsResult> {
  const tenant = await ensureTenantContext(signal);
  const [rawArrangements, vendors] = await Promise.all([
  arrangementsApi.list(signal),
- vendorsApi.list(signal),
+ vendorsApi.list(signal).then(
+ v => v,
+ () => null,
+ ),
  ]);
- if (!Array.isArray(rawArrangements)) {
- throw new Error('arrangements response is not a list');
- }
- return { arrangements: rawArrangements.map(parseArrangement), vendors, tenant };
+ return combineLoad(rawArrangements, vendors, tenant);
 }
 
 /** Create an arrangement on the real API; resolves with the parsed view. */

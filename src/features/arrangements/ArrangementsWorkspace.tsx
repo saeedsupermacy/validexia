@@ -40,6 +40,7 @@ export function ArrangementsWorkspace() {
  const [loading, setLoading] = useState(true);
  const [loadError, setLoadError] = useState<string | null>(null);
  const [staleError, setStaleError] = useState<string | null>(null);
+ const [vendorsUnavailable, setVendorsUnavailable] = useState(false);
  const [filters, setFilters] = useState<ArrangementFilters>({ search: '', materiality: 'all', status: 'all' });
  const [form, setForm] = useState<FormState | null>(null);
  const scopeRef = useRef<LatestRequestScope | null>(null);
@@ -54,6 +55,7 @@ export function ArrangementsWorkspace() {
  hasLoadedRef.current = true;
  setArrangements(result.arrangements);
  setVendors(result.vendors);
+ setVendorsUnavailable(result.vendorsUnavailable);
  setTenant(result.tenant);
  setLoadError(null);
  setStaleError(null);
@@ -117,6 +119,17 @@ export function ArrangementsWorkspace() {
  <Card className="p-4 mb-4 border-status-warning" role="alert">
  <p className="text-sm text-text-secondary m-0">
  The latest refresh failed ({staleError}). Showing the last successfully loaded data — it may be stale.
+ <Button type="button" variant="outline" size="sm" className="ml-3" onClick={() => load()}>
+ Retry
+ </Button>
+ </p>
+ </Card>
+ )}
+
+ {vendorsUnavailable && (
+ <Card className="p-4 mb-4 border-status-warning">
+ <p className="text-sm text-text-secondary m-0">
+ Vendor names could not be loaded, so vendors are shown by short ID for now. The arrangements themselves loaded normally.
  <Button type="button" variant="outline" size="sm" className="ml-3" onClick={() => load()}>
  Retry
  </Button>
@@ -264,7 +277,9 @@ function ArrangementFormDialog({
  const [serviceName, setServiceName] = useState(initial?.serviceName ?? '');
  const [businessFunction, setBusinessFunction] = useState(initial?.businessFunction ?? '');
  const [description, setDescription] = useState(initial?.description ?? '');
- const [materiality, setMateriality] = useState<ApiMateriality>(initial?.materiality ?? 'Material');
+ // A new arrangement starts with NO determination: materiality is the firm's own
+ // case-by-case call, so the form must not pre-select one. Editing keeps the saved value.
+ const [materiality, setMateriality] = useState<ApiMateriality | ''>(initial?.materiality ?? '');
  const [materialityBasis, setMaterialityBasis] = useState(initial?.materialityBasis ?? '');
  const [ownerUserId, setOwnerUserId] = useState(initial?.ownerUserId ?? '');
  const [status, setStatus] = useState<ApiArrangementStatus>(initial?.status ?? 'Active');
@@ -278,6 +293,7 @@ function ArrangementFormDialog({
  const errors: Record<string, string> = {};
  if (!vendorId) errors.vendorId = 'Choose the vendor this arrangement is with';
  if (!serviceName.trim()) errors.serviceName = 'Service is required';
+ if (!materiality) errors.materiality = 'Choose a determination — Material or Not Material';
  const trimmedOwner = ownerUserId.trim();
  if (trimmedOwner && !UUID_PATTERN.test(trimmedOwner)) errors.ownerUserId = 'Owner must be a user ID (UUID)';
  if (startDate && endDate && endDate < startDate) errors.endDate = 'End date must not be before the start date';
@@ -290,7 +306,8 @@ function ArrangementFormDialog({
  serviceName: serviceName.trim(),
  businessFunction: businessFunction.trim() || null,
  description: description.trim() || null,
- materiality,
+ // Validated non-empty above: the errors gate returns before this point otherwise.
+ materiality: materiality as ApiMateriality,
  materialityBasis: materialityBasis.trim() || null,
  ownerUserId: trimmedOwner || null,
  startDate: startDate || null,
@@ -335,10 +352,12 @@ function ArrangementFormDialog({
  </div>
  <div>
  <label htmlFor="arr-materiality" className="block text-sm font-medium text-text-primary mb-1.5">Materiality determination</label>
- <select id="arr-materiality" className={selectCls} value={materiality} onChange={e => setMateriality(e.target.value as ApiMateriality)}>
+ <select id="arr-materiality" className={selectCls} value={materiality} onChange={e => setMateriality(e.target.value as ApiMateriality | '')}>
+ <option value="">Choose a determination…</option>
  <option value="Material">Material</option>
  <option value="Not Material">Not Material</option>
  </select>
+ {fieldErrors.materiality && <p className="mt-1.5 text-xs text-risk-critical m-0">{fieldErrors.materiality}</p>}
  <p className="mt-1.5 text-xs text-text-tertiary m-0">
  Your firm&apos;s case-by-case determination: would this arrangement&apos;s disruption or failure cause intolerable harm to clients, risk the stability of the financial system, or cast serious doubt on meeting your obligations? This is separate from the vendor&apos;s criticality tier.
  </p>
