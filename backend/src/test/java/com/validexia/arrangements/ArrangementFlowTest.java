@@ -88,7 +88,7 @@ class ArrangementFlowTest {
                     .content(
                         "{\"name\":\"CloudScale Infrastructure\",\"code\":\""
                             + code
-                            + "\",\"criticality\":\"Tier 1\"}"))
+                            + "\",\"criticality\":\"Tier 1\",\"tieringComplete\":false}"))
             .andExpect(status().isOk())
             .andReturn();
     return UUID.fromString(
