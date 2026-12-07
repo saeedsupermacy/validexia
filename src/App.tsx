@@ -5,6 +5,7 @@ import { Toaster } from "./shared/ui/Toaster";
 import { VendorsTable } from "./components/VendorsTable";
 import { InternalSystemsWorkspace } from "./features/internal-systems/InternalSystemsWorkspace";
 import { AccessGrantsWorkspace } from "./features/access-grants/AccessGrantsWorkspace";
+import { ArrangementsWorkspace } from "./features/arrangements/ArrangementsWorkspace";
 import { CommandCenter } from "./features/command-center/CommandCenter";
 import { EvidenceWorkspace } from "./features/evidence/EvidenceWorkspace";
 import { EvidenceInbox } from "./features/evidence/EvidenceInbox";
@@ -30,7 +31,7 @@ type ViewKey = NavViewKey;
 
 const HIERARCHY = {
  'Risk Operations': ['command', 'risk-events', 'monitoring', 'remediation'],
- 'Vendor Portfolio': ['vendors', 'internal-systems', 'access-grants', 'dependencies', 'fourth-parties', 'vendor-portal'],
+ 'Vendor Portfolio': ['vendors', 'internal-systems', 'access-grants', 'arrangements', 'dependencies', 'fourth-parties', 'vendor-portal'],
  'Assurance & Audits': ['assessments', 'decisions', 'audit-log', 'reports'],
  'Evidence Engine': ['evidence', 'evidence-inbox', 'extracted-facts', 'confidence'],
  'System': ['integrations', 'team', 'settings', 'ai-playground']
@@ -72,6 +73,7 @@ export default function App() {
  'vendors': "Vendors",
  'internal-systems': "Internal Systems",
  'access-grants': "Access Grants",
+ 'arrangements': "Arrangements Register",
  'assessments': "Assessments",
  'evidence': "Evidence Repository",
  'evidence-inbox': "Intake & Processing",
@@ -165,6 +167,7 @@ export default function App() {
  {currentView === 'vendors' && <VendorsTable />}
  {currentView === 'internal-systems' && <InternalSystemsWorkspace />}
  {currentView === 'access-grants' && <AccessGrantsWorkspace />}
+ {currentView === 'arrangements' && <ArrangementsWorkspace />}
  {currentView === 'assessments' && <AssessmentsWorkspace />}
  {currentView === 'evidence' && <EvidenceWorkspace />}
  {currentView === 'evidence-inbox' && <EvidenceInbox />}
