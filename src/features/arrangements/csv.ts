@@ -10,9 +10,10 @@ import { vendorLabel } from './view';
  * register's fields is a data export, not a regulatory submission.
  *
  * Two safety rules are applied to every field, in this order:
- * 1. Formula-injection guard: a value whose first non-space character is
- *    one of = + - @ (or which starts with a tab/CR) is prefixed with a
- *    single quote, so a spreadsheet opens it as text, never as a formula.
+ * 1. Formula-injection guard: a value whose first meaningful character —
+ *    after any leading spaces or line feeds — is one of = + - @ (or which
+ *    starts with a tab/CR) is prefixed with a single quote, so a
+ *    spreadsheet opens it as text, never as a formula.
  * 2. RFC 4180 quoting: values containing a comma, quote, CR or LF are
  *    wrapped in double quotes, with internal quotes doubled.
  */
@@ -36,9 +37,12 @@ export const ARRANGEMENT_CSV_HEADERS: readonly string[] = [
 
 const FORMULA_LEAD_CHARS = new Set(['=', '+', '-', '@', '\t', '\r']);
 
-/** Neutralises spreadsheet formula injection in one user-controlled value. */
+/** Neutralises spreadsheet formula injection in one user-controlled value.
+ *  Leading spaces and line feeds are skipped when looking for the trigger
+ *  character: a value that begins with LF (or spaces, then LF) followed by
+ *  a formula marker is guarded exactly like a direct prefix. */
 export function guardFormula(value: string): string {
- const firstMeaningful = value.replace(/^ +/, '');
+ const firstMeaningful = value.replace(/^[ \n]+/, '');
  if (firstMeaningful.length > 0 && FORMULA_LEAD_CHARS.has(firstMeaningful[0])) {
  return `'${value}`;
  }
@@ -77,16 +81,19 @@ export function arrangementCsvRow(arrangement: ApiArrangement, names: Map<string
 }
 
 /**
- * The full CSV document: the stable header row plus one row per record,
- * CRLF line endings, and a trailing newline. An empty record list yields
- * the header row alone — a valid, honest empty export.
+ * The full CSV document: a UTF-8 byte-order mark (so Excel reads
+ * non-ASCII text correctly when the downloaded file is opened directly),
+ * then the stable header row plus one row per record, CRLF line endings,
+ * and a trailing newline. The BOM precedes the headers — it is not part
+ * of any header name. An empty record list yields the header row alone —
+ * a valid, honest empty export.
  */
 export function buildArrangementsCsv(arrangements: ApiArrangement[], names: Map<string, string>): string {
  const lines = [ARRANGEMENT_CSV_HEADERS.map(escapeCsvField).join(',')];
  for (const arrangement of arrangements) {
  lines.push(arrangementCsvRow(arrangement, names).map(escapeCsvField).join(','));
  }
- return lines.join('\r\n') + '\r\n';
+ return '\uFEFF' + lines.join('\r\n') + '\r\n';
 }
 
 /** Filename identifying the register and the export date — no tenant data. */
