@@ -1,6 +1,6 @@
 // src/features/arrangements/ArrangementsWorkspace.tsx
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ClipboardList, Pencil, Plus } from 'lucide-react';
+import { ClipboardList, Download, Pencil, Plus } from 'lucide-react';
 import { Button, Card, EmptyState, Eyebrow, StatusBadge } from '../../shared/ui/core';
 import { Input, Textarea } from '../../shared/ui/forms';
 import { Dialog } from '../../shared/ui/Dialog';
@@ -12,6 +12,7 @@ import type { ApiVendor } from '../vendors/api';
 import type { ApiArrangement, ApiArrangementStatus, ApiMateriality, ArrangementCreatePayload, ArrangementUpdatePayload } from './api';
 import { apiErrorMessage, createArrangement, loadArrangements, ownerLabel, updateArrangement } from './service';
 import { countByMateriality, filterArrangements, formatDate, formatInstant, vendorLabel, vendorNameMap, withCreatedArrangement, type ArrangementFilters } from './view';
+import { arrangementsExportFilename, buildArrangementsCsv } from './csv';
 
 /**
  * Arrangements Register (M3.4) — the tenant's persisted register of
@@ -81,6 +82,22 @@ export function ArrangementsWorkspace() {
  );
  const counts = useMemo(() => countByMateriality(arrangements ?? []), [arrangements]);
 
+ // Export exactly what is on screen: the loaded records after the active
+ // search/materiality/status filters, generated locally from that data.
+ const exportCsv = () => {
+ const filename = arrangementsExportFilename(new Date());
+ const blob = new Blob([buildArrangementsCsv(visible, names)], { type: 'text/csv;charset=utf-8' });
+ const url = URL.createObjectURL(blob);
+ const link = document.createElement('a');
+ link.href = url;
+ link.download = filename;
+ document.body.appendChild(link);
+ link.click();
+ link.remove();
+ URL.revokeObjectURL(url);
+ showToast(`Exported ${visible.length} arrangement${visible.length === 1 ? '' : 's'} to ${filename} — a data export, not a regulatory submission`, 'success');
+ };
+
  return (
  <div>
  <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
@@ -137,11 +154,16 @@ export function ArrangementsWorkspace() {
  </Card>
  )}
 
- <div className="flex flex-wrap gap-4 mb-4 text-sm text-text-secondary">
+ <div className="flex flex-wrap items-center gap-4 mb-4 text-sm text-text-secondary">
  <span><span className="font-semibold text-text-primary">{arrangements.length}</span> arrangements</span>
  <span><span className="font-semibold text-text-primary">{counts.material}</span> material</span>
  <span><span className="font-semibold text-text-primary">{counts.notMaterial}</span> not material</span>
  <span><span className="font-semibold text-text-primary">{counts.active}</span> active</span>
+ <span className="ml-auto">
+ <Button type="button" variant="outline" size="sm" onClick={exportCsv} disabled={visible.length === 0} aria-label="Export the visible arrangements as a CSV file">
+ <Download aria-hidden="true" size={14} strokeWidth={1.5} className="mr-1.5" /> Export CSV ({visible.length})
+ </Button>
+ </span>
  </div>
 
  <div className="flex flex-wrap gap-3 mb-4">
