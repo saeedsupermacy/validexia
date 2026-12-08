@@ -8,6 +8,8 @@ import com.validexia.assessments.application.AssessmentData.ClaimInput;
 import com.validexia.assessments.application.AssessmentData.EvidenceRequest;
 import com.validexia.assessments.application.AssessmentData.FindingInput;
 import com.validexia.assessments.application.AssessmentData.FindingType;
+import com.validexia.assessments.application.AssessmentData.ProposedCitation;
+import com.validexia.assessments.application.AssessmentData.ProposedFinding;
 import com.validexia.platform.tenancy.TenantContext;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,11 +32,15 @@ import tools.jackson.databind.node.ObjectNode;
  * parameter — it is the run's tenant, published onto the tool thread by {@code ToolRun}. A tool
  * that finds no tenant context fails rather than guessing one.
  *
- * <p><b>Risk classes.</b> {@code extract_claims} and {@code compare_claims} are {@link
- * RiskClass#READ}: they read tenant data and call a model, but change nothing the caller did not
- * already ask the service to change. {@code create_finding} is {@link RiskClass#SENSITIVE_WRITE}:
- * it creates a consequential record, so ModeGate always requires a human decision before it runs.
- * The created finding is {@code Pending Approval} — the tool cannot approve anything.
+ * <p><b>Risk classes — proposal/apply split.</b> {@code extract_claims} and {@code compare_claims}
+ * are {@link RiskClass#READ} because they are proposals: they read tenant data and call a model,
+ * but persist nothing — no claims, no findings, no evidence records, no audit events; the run's
+ * task output is the proposal. Persisting a proposal is a separate tool — {@code apply_extraction}
+ * and {@code apply_comparison}, both {@link RiskClass#SENSITIVE_WRITE} — so ModeGate parks the
+ * write for a human decision in every mode, and the apply step re-verifies every citation against
+ * stored text before recording it. {@code create_finding} is {@link RiskClass#SENSITIVE_WRITE}: it
+ * creates a consequential record, so ModeGate always requires a human decision before it runs. The
+ * created finding is {@code Pending Approval} — the tool cannot approve anything.
  *
  * <p><b>Evidence provenance.</b> The tool input carries document references only. An agent cannot
  * supply page text, a hash or an evidence record id; the service resolves the stored text and
@@ -55,7 +61,10 @@ public class AssessmentTools {
     this.json = json;
   }
 
-  /** Extracts discrete, checkable claims from questionnaire answers. */
+  /**
+   * Proposes discrete, checkable claims from questionnaire answers. READ: a proposal — nothing is
+   * persisted. The output is exactly the input {@code assessment.apply_extraction} accepts.
+   */
   @Bean
   ToolHandler assessmentExtractClaims() {
     return new DefinedTool(
@@ -65,7 +74,45 @@ public class AssessmentTools {
           JsonNode root = parse(input);
           UUID assessmentId = requireId(root, "assessmentId");
           List<ClaimInput> answers = readClaims(root.get("answers"));
-          var result = assessments.extractClaims(tenant(), userId(), assessmentId, answers);
+          var proposal =
+              assessments.proposeExtractClaims(tenant(), userId(), assessmentId, answers);
+          ObjectNode out = json.createObjectNode();
+          out.put("assessmentId", proposal.assessmentId().toString());
+          out.put("claimCount", proposal.claims().size());
+          out.put("provider", proposal.provider());
+          out.put("model", proposal.model());
+          ArrayNode claims = out.putArray("claims");
+          for (ClaimInput claim : proposal.claims()) {
+            ObjectNode item = claims.addObject();
+            item.put("questionText", claim.questionText());
+            item.put("answerText", claim.answerText());
+          }
+          return out.toString();
+        });
+  }
+
+  /**
+   * Persists an extraction proposal as the assessment's claim set. SENSITIVE_WRITE: ModeGate
+   * requires a human decision in every autonomy mode, so a proposal never becomes the record
+   * unattended.
+   */
+  @Bean
+  ToolHandler assessmentApplyExtraction() {
+    return new DefinedTool(
+        "assessment.apply_extraction",
+        RiskClass.SENSITIVE_WRITE,
+        input -> {
+          JsonNode root = parse(input);
+          UUID assessmentId = requireId(root, "assessmentId");
+          List<ClaimInput> claims = readClaims(root.get("claims"));
+          var result =
+              assessments.applyExtractedClaims(
+                  tenant(),
+                  userId(),
+                  assessmentId,
+                  claims,
+                  optionalText(root, "provider"),
+                  optionalText(root, "model"));
           ObjectNode out = json.createObjectNode();
           out.put("assessmentId", result.assessmentId().toString());
           out.put("claimCount", result.claimCount());
@@ -76,8 +123,11 @@ public class AssessmentTools {
   }
 
   /**
-   * Compares the assessment's claims against the supplied document references. The input is a list
-   * of {@code documentId} + {@code pageNumber}; the stored text is resolved server-side.
+   * Proposes findings by comparing the assessment's claims against the supplied document
+   * references. READ: a proposal — citations are verified against stored text, but no finding or
+   * evidence record is persisted. The input is a list of {@code documentId} + {@code pageNumber};
+   * the stored text is resolved server-side. The output is exactly the input {@code
+   * assessment.apply_comparison} accepts.
    */
   @Bean
   ToolHandler assessmentCompareClaims() {
@@ -88,7 +138,56 @@ public class AssessmentTools {
           JsonNode root = parse(input);
           UUID assessmentId = requireId(root, "assessmentId");
           List<EvidenceRequest> passages = readPassages(root.get("passages"));
-          var result = assessments.compareClaims(tenant(), userId(), assessmentId, passages);
+          var proposal =
+              assessments.proposeCompareClaims(tenant(), userId(), assessmentId, passages);
+          ObjectNode out = json.createObjectNode();
+          out.put("assessmentId", proposal.assessmentId().toString());
+          out.put("proposalCount", proposal.findings().size());
+          out.put("provider", proposal.provider());
+          out.put("model", proposal.model());
+          ArrayNode proposals = out.putArray("proposals");
+          for (ProposedFinding finding : proposal.findings()) {
+            ObjectNode item = proposals.addObject();
+            item.put("claimId", finding.claimId().toString());
+            item.put("findingType", finding.findingType().text());
+            item.put("title", finding.title());
+            item.put("explanation", finding.explanation());
+            if (finding.citation() == null) {
+              item.putNull("citation");
+            } else {
+              ObjectNode citation = item.putObject("citation");
+              citation.put("documentId", finding.citation().documentId().toString());
+              citation.put("pageNumber", finding.citation().pageNumber());
+              citation.put("quote", finding.citation().quote());
+              citation.put("quoteSha256", finding.citation().quoteSha256());
+            }
+          }
+          return out.toString();
+        });
+  }
+
+  /**
+   * Persists a comparison proposal as findings. SENSITIVE_WRITE: ModeGate requires a human decision
+   * in every autonomy mode. Every citation is re-verified against the stored text at apply time
+   * before any evidence is recorded.
+   */
+  @Bean
+  ToolHandler assessmentApplyComparison() {
+    return new DefinedTool(
+        "assessment.apply_comparison",
+        RiskClass.SENSITIVE_WRITE,
+        input -> {
+          JsonNode root = parse(input);
+          UUID assessmentId = requireId(root, "assessmentId");
+          List<ProposedFinding> proposals = readProposals(root.get("proposals"));
+          var result =
+              assessments.applyComparison(
+                  tenant(),
+                  userId(),
+                  assessmentId,
+                  proposals,
+                  optionalText(root, "provider"),
+                  optionalText(root, "model"));
           ObjectNode out = json.createObjectNode();
           out.put("assessmentId", result.assessmentId().toString());
           out.put("findingCount", result.findingCount());
@@ -195,6 +294,40 @@ public class AssessmentTools {
           new EvidenceRequest(requireId(item, "documentId"), requireInt(item, "pageNumber")));
     }
     return passages;
+  }
+
+  /** Reads a comparison proposal payload (the shape {@code compare_claims} proposes). */
+  private List<ProposedFinding> readProposals(@Nullable JsonNode node) {
+    if (node == null || !node.isArray()) {
+      throw new IllegalArgumentException("proposals must be an array");
+    }
+    List<ProposedFinding> proposals = new ArrayList<>();
+    for (JsonNode item : node) {
+      ProposedCitation citation = null;
+      JsonNode citationNode = item.get("citation");
+      if (citationNode != null && !citationNode.isNull()) {
+        citation =
+            new ProposedCitation(
+                requireId(citationNode, "documentId"),
+                requireInt(citationNode, "pageNumber"),
+                requireField(citationNode, "quote"),
+                requireField(citationNode, "quoteSha256"));
+      }
+      proposals.add(
+          new ProposedFinding(
+              requireId(item, "claimId"),
+              readFindingType(item.get("findingType")),
+              requireText(item, "title"),
+              requireText(item, "explanation"),
+              citation));
+    }
+    return proposals;
+  }
+
+  /** An optional free-text field (model provenance on an apply payload); absent means "". */
+  private static String optionalText(JsonNode node, String field) {
+    JsonNode value = node.get(field);
+    return value == null || value.isNull() ? "" : value.asText("");
   }
 
   private static @Nullable CitationRequest readEvidence(@Nullable JsonNode node) {
