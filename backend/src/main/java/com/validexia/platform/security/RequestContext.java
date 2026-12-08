@@ -16,7 +16,14 @@ public final class RequestContext {
       UUID userId,
       String sessionId,
       java.time.Instant tokenExpiresAt,
-      @Nullable UUID tenantId) {}
+      @Nullable UUID tenantId,
+      /**
+       * The caller's role in the selected tenant ({@code owner} / {@code admin} / {@code member}),
+       * from the same membership row the filter verified as active. Null when no tenant is selected
+       * or the membership is not active — authorization checks that need a role treat null as "no
+       * role" and fail closed.
+       */
+      @Nullable String tenantRole) {}
 
   private static final ThreadLocal<Context> CURRENT = new ThreadLocal<>();
 

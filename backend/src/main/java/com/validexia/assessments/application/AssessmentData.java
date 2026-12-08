@@ -240,4 +240,32 @@ public final class AssessmentData {
 
   public record CreateFindingResult(
       UUID findingId, FindingStatus status, FindingType findingType, Severity severity) {}
+
+  /**
+   * A citation carried by a comparison proposal: the page reference and quotation that were
+   * verified against stored text at proposal time, with the hash computed then. It is a proposal,
+   * not evidence — no {@code evidence_records} row exists until an apply step re-verifies the
+   * quotation against the stored text as it stands at apply time and records it.
+   */
+  public record ProposedCitation(
+      UUID documentId, int pageNumber, String quote, String quoteSha256) {}
+
+  /**
+   * One would-be finding from a comparison proposal: the verdict and its (single, first) citation
+   * exactly as deterministic verification left them at proposal time. Nothing here is persisted.
+   */
+  public record ProposedFinding(
+      UUID claimId,
+      FindingType findingType,
+      String title,
+      String explanation,
+      @Nullable ProposedCitation citation) {}
+
+  /** The output of a proposal extraction: claims a model produced, persisted nowhere yet. */
+  public record ExtractionProposal(
+      UUID assessmentId, List<ClaimInput> claims, String provider, String model) {}
+
+  /** The output of a proposal comparison: would-be findings, persisted nowhere yet. */
+  public record ComparisonProposal(
+      UUID assessmentId, List<ProposedFinding> findings, String provider, String model) {}
 }

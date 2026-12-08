@@ -119,6 +119,7 @@ public class ClerkAuthenticationFilter extends OncePerRequestFilter {
     }
 
     UUID tenantId = null;
+    String tenantRole = null;
     String tenantHeader = request.getHeader("X-Tenant-Id");
     if (tenantHeader != null && !tenantHeader.isBlank()) {
       try {
@@ -129,10 +130,11 @@ public class ClerkAuthenticationFilter extends OncePerRequestFilter {
         return;
       }
       UUID selected = tenantId;
-      boolean member =
+      var membership =
           directory.listMemberships(subject).stream()
-              .anyMatch(m -> m.tenantId().equals(selected) && "active".equals(m.status()));
-      if (!member) {
+              .filter(m -> m.tenantId().equals(selected) && "active".equals(m.status()))
+              .findFirst();
+      if (membership.isEmpty()) {
         writeError(
             response,
             HttpStatus.FORBIDDEN,
@@ -140,11 +142,19 @@ public class ClerkAuthenticationFilter extends OncePerRequestFilter {
             "Not an active member of the selected tenant");
         return;
       }
+      // The role rides along in the request context: reviewer authorization reads it from the
+      // membership row that was just verified active, never from a caller-supplied value.
+      tenantRole = membership.get().role();
     }
 
     RequestContext.set(
         new RequestContext.Context(
-            subject, user.userId(), identity.sessionId(), identity.expiresAt(), tenantId));
+            subject,
+            user.userId(),
+            identity.sessionId(),
+            identity.expiresAt(),
+            tenantId,
+            tenantRole));
     try {
       chain.doFilter(request, response);
     } finally {
