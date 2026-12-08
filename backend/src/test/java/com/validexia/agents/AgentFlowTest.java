@@ -181,6 +181,37 @@ class AgentFlowTest {
     return json.readTree(result.getResponse().getContentAsString());
   }
 
+  /** A decision attempt without a status expectation, for authorization-denial cases. */
+  private MvcResult decideRaw(String token, UUID tenantId, UUID approvalId, String decision)
+      throws Exception {
+    return mvc.perform(
+            post("/api/v1/agents/approvals/" + approvalId + "/decision")
+                .header("Authorization", "Bearer " + token)
+                .header("X-Tenant-Id", tenantId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"decision\":\"" + decision + "\"}"))
+        .andReturn();
+  }
+
+  /**
+   * Provisions an additional user with the given role in the tenant and returns their token.
+   * Decisions in these tests are made by someone other than the run's initiator: the initiator may
+   * never decide their own run's approvals.
+   */
+  private String memberToken(UUID tenantId, String role) throws Exception {
+    String subject = "agent-member-" + UUID.randomUUID();
+    String token = token(subject);
+    mvc.perform(get("/api/v1/session").header("Authorization", "Bearer " + token))
+        .andExpect(status().isOk());
+    UUID userId = directory.findUser(subject).orElseThrow().userId();
+    admin.update(
+        "INSERT INTO public.memberships (user_id, tenant_id, role) VALUES (?, ?, ?)",
+        userId,
+        tenantId,
+        role);
+    return token;
+  }
+
   @Test
   void runsFilterByVendorAndAgentWithoutExposingContext() throws Exception {
     String subject = "agent-discoverability-" + UUID.randomUUID();
@@ -300,9 +331,9 @@ class AgentFlowTest {
     assertFalse(resumedBody.contains(sentinel), "resume response leaks the context");
     assertFalse(json.readTree(resumedBody).has("context"));
 
-    // Approval-decision response.
+    // Approval-decision response (decided by a second admin — never the run's initiator).
     UUID approvalId = pendingApprovalId(token, tenantId);
-    JsonNode decided = decide(token, tenantId, approvalId, "APPROVED");
+    JsonNode decided = decide(memberToken(tenantId, "admin"), tenantId, approvalId, "APPROVED");
     assertFalse(decided.toString().contains(sentinel), "decision response leaks the context");
     assertFalse(decided.has("context"));
   }
@@ -315,20 +346,21 @@ class AgentFlowTest {
     registerEcho(token, tenantId);
 
     JsonNode run = createRun(token, tenantId, "APPROVAL", "k-approval");
+    String decider = memberToken(tenantId, "admin");
     assertEquals("WAITING_APPROVAL", run.get("state").asText());
     assertEquals("SUCCEEDED", run.get("tasks").get(0).get("state").asText());
     assertEquals("WAITING_APPROVAL", run.get("tasks").get(1).get("state").asText());
     assertEquals(0, invocationLog.count(FoundationEchoAgent.WRITE_TOOL));
     assertEquals(0, invocationLog.count(FoundationEchoAgent.SENSITIVE_TOOL));
 
-    JsonNode afterFirst = decide(token, tenantId, pendingApprovalId(token, tenantId), "APPROVED");
+    JsonNode afterFirst = decide(decider, tenantId, pendingApprovalId(token, tenantId), "APPROVED");
     assertEquals("WAITING_APPROVAL", afterFirst.get("state").asText());
     assertEquals("SUCCEEDED", afterFirst.get("tasks").get(1).get("state").asText());
     assertEquals("WAITING_APPROVAL", afterFirst.get("tasks").get(2).get("state").asText());
     assertEquals(1, invocationLog.count(FoundationEchoAgent.WRITE_TOOL));
     assertEquals(0, invocationLog.count(FoundationEchoAgent.SENSITIVE_TOOL));
 
-    JsonNode done = decide(token, tenantId, pendingApprovalId(token, tenantId), "APPROVED");
+    JsonNode done = decide(decider, tenantId, pendingApprovalId(token, tenantId), "APPROVED");
     assertEquals("SUCCEEDED", done.get("state").asText());
     assertEquals("SUCCEEDED", done.get("tasks").get(2).get("state").asText());
     assertEquals(1, invocationLog.count(FoundationEchoAgent.SENSITIVE_TOOL));
@@ -342,12 +374,13 @@ class AgentFlowTest {
     registerEcho(token, tenantId);
 
     JsonNode run = createRun(token, tenantId, "AUTONOMOUS", "k-auto");
+    String decider = memberToken(tenantId, "admin");
     assertEquals("WAITING_APPROVAL", run.get("state").asText());
     assertEquals("SUCCEEDED", run.get("tasks").get(1).get("state").asText());
     assertEquals(1, invocationLog.count(FoundationEchoAgent.WRITE_TOOL));
     assertEquals(0, invocationLog.count(FoundationEchoAgent.SENSITIVE_TOOL));
 
-    JsonNode done = decide(token, tenantId, pendingApprovalId(token, tenantId), "APPROVED");
+    JsonNode done = decide(decider, tenantId, pendingApprovalId(token, tenantId), "APPROVED");
     assertEquals("SUCCEEDED", done.get("state").asText());
   }
 
@@ -360,10 +393,75 @@ class AgentFlowTest {
 
     JsonNode run = createRun(token, tenantId, "AUTONOMOUS", "k-reject");
     assertEquals("WAITING_APPROVAL", run.get("state").asText());
-    JsonNode failed = decide(token, tenantId, pendingApprovalId(token, tenantId), "REJECTED");
+    JsonNode failed =
+        decide(
+            memberToken(tenantId, "admin"),
+            tenantId,
+            pendingApprovalId(token, tenantId),
+            "REJECTED");
     assertEquals("FAILED", failed.get("state").asText());
     assertEquals("FAILED", failed.get("tasks").get(2).get("state").asText());
     assertEquals(0, invocationLog.count(FoundationEchoAgent.SENSITIVE_TOOL));
+  }
+
+  @Test
+  void initiatorCannotDecideTheirOwnRunsApprovals() throws Exception {
+    String subject = "agent-self-approval-" + UUID.randomUUID();
+    UUID tenantId = tenantWithMember(subject);
+    String token = token(subject);
+    registerEcho(token, tenantId);
+
+    JsonNode run = createRun(token, tenantId, "APPROVAL", "k-self");
+    assertEquals("WAITING_APPROVAL", run.get("state").asText());
+    UUID approvalId = pendingApprovalId(token, tenantId);
+
+    // The initiator is an admin, so the reviewer role is satisfied — but self-approval is not:
+    // the user who started a run may never decide its approvals, at any risk class.
+    MvcResult refused = decideRaw(token, tenantId, approvalId, "APPROVED");
+    assertEquals(403, refused.getResponse().getStatus());
+    assertEquals(
+        "SELF_APPROVAL_NOT_ALLOWED",
+        json.readTree(refused.getResponse().getContentAsString()).get("code").asText());
+    // Nothing was decided: the same approval is still pending.
+    assertEquals(approvalId, pendingApprovalId(token, tenantId));
+
+    // A reviewer who did not start the run (here, an owner) can decide it.
+    JsonNode after = decide(memberToken(tenantId, "owner"), tenantId, approvalId, "APPROVED");
+    assertEquals("WAITING_APPROVAL", after.get("state").asText());
+  }
+
+  @Test
+  void memberDecidesRoutineApprovalsButNotSensitiveOnes() throws Exception {
+    String subject = "agent-roles-" + UUID.randomUUID();
+    UUID tenantId = tenantWithMember(subject);
+    String token = token(subject);
+    registerEcho(token, tenantId);
+    String member = memberToken(tenantId, "member");
+    String admin = memberToken(tenantId, "admin");
+
+    JsonNode run = createRun(token, tenantId, "APPROVAL", "k-roles");
+    assertEquals("WAITING_APPROVAL", run.get("state").asText());
+
+    // The first parked task is the ROUTINE_WRITE: any active member may decide it.
+    JsonNode afterRoutine =
+        decide(member, tenantId, pendingApprovalId(token, tenantId), "APPROVED");
+    assertEquals("WAITING_APPROVAL", afterRoutine.get("state").asText());
+    assertEquals(1, invocationLog.count(FoundationEchoAgent.WRITE_TOOL));
+
+    // The second parked task is the SENSITIVE_WRITE: a plain member is not a reviewer.
+    UUID sensitiveApproval = pendingApprovalId(token, tenantId);
+    MvcResult refused = decideRaw(member, tenantId, sensitiveApproval, "APPROVED");
+    assertEquals(403, refused.getResponse().getStatus());
+    assertEquals(
+        "REVIEWER_ROLE_REQUIRED",
+        json.readTree(refused.getResponse().getContentAsString()).get("code").asText());
+    assertEquals(0, invocationLog.count(FoundationEchoAgent.SENSITIVE_TOOL));
+    assertEquals(sensitiveApproval, pendingApprovalId(token, tenantId));
+
+    // An admin who did not start the run decides it, and the run completes.
+    JsonNode done = decide(admin, tenantId, sensitiveApproval, "APPROVED");
+    assertEquals("SUCCEEDED", done.get("state").asText());
+    assertEquals(1, invocationLog.count(FoundationEchoAgent.SENSITIVE_TOOL));
   }
 
   @Test
@@ -415,7 +513,8 @@ class AgentFlowTest {
     String token = token(subject);
     registerEcho(token, tenantId);
     JsonNode run = createRun(token, tenantId, "AUTONOMOUS", "k-audit");
-    decide(token, tenantId, pendingApprovalId(token, tenantId), "APPROVED");
+    decide(
+        memberToken(tenantId, "admin"), tenantId, pendingApprovalId(token, tenantId), "APPROVED");
 
     Integer events =
         admin.queryForObject(

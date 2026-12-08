@@ -11,6 +11,9 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.validexia.ai.ModelProvider;
 import com.validexia.ai.ModelRequest;
 import com.validexia.ai.ModelResponse;
+import com.validexia.assessments.application.AssessmentData.ClaimInput;
+import com.validexia.assessments.application.AssessmentData.EvidenceRequest;
+import com.validexia.assessments.application.AssessmentService;
 import com.validexia.identity.infrastructure.DirectoryRepository;
 import com.validexia.support.TestClerkConfig;
 import com.validexia.support.TestDatabase;
@@ -110,6 +113,7 @@ class AssessmentsFlowTest {
   @Autowired MockMvc mvc;
   @Autowired DirectoryRepository directory;
   @Autowired StubModelProvider stub;
+  @Autowired AssessmentService assessmentService;
 
   private final JdbcTemplate admin = TestDatabase.adminJdbc();
   private final ObjectMapper json = new ObjectMapper();
@@ -338,6 +342,55 @@ class AssessmentsFlowTest {
         .getStatus();
   }
 
+  /** Provisions an additional user with the given role in the tenant; returns their token. */
+  private String userTokenWithRole(UUID tenantId, String role) throws Exception {
+    String subject = "asm-user-" + UUID.randomUUID();
+    String memberToken = token(subject);
+    mvc.perform(get("/api/v1/session").header("Authorization", "Bearer " + memberToken))
+        .andExpect(status().isOk());
+    UUID userId = directory.findUser(subject).orElseThrow().userId();
+    admin.update(
+        "INSERT INTO public.memberships (user_id, tenant_id, role) VALUES (?, ?, ?)",
+        userId,
+        tenantId,
+        role);
+    return memberToken;
+  }
+
+  /** A finding-decision attempt without a status expectation, for denial cases. */
+  private MvcResult decideFindingRaw(
+      String token, UUID tenantId, String assessmentId, String findingId, String decision)
+      throws Exception {
+    return mvc.perform(
+            post("/api/v1/assessments/" + assessmentId + "/findings/" + findingId + "/decision")
+                .header("Authorization", "Bearer " + token)
+                .header("X-Tenant-Id", tenantId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"decision\":\"" + decision + "\",\"reason\":\"reviewed\"}"))
+        .andReturn();
+  }
+
+  private int auditCount(UUID tenantId, String action) {
+    Integer count =
+        admin.queryForObject(
+            "SELECT count(*) FROM public.audit_events WHERE tenant_key = ? AND action = ?",
+            Integer.class,
+            tenantId.toString(),
+            action);
+    return count == null ? 0 : count;
+  }
+
+  /** Programs the stub to answer an extraction with one fixed claim. */
+  private void extractAnswer(String question, String claim) {
+    stub.handler.set(
+        request -> {
+          ObjectNode structured = json.createObjectNode();
+          structured.putArray("questions").add(question);
+          structured.putArray("answers").add(claim);
+          return new ModelResponse("stub", "stub-model", null, structured, 1, 1, 1);
+        });
+  }
+
   private JsonNode findings(String token, UUID tenantId, String assessmentId) throws Exception {
     MvcResult result =
         mvc.perform(
@@ -405,6 +458,171 @@ class AssessmentsFlowTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"decision\":\"Rejected\",\"reason\":\"overruled\"}"))
         .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void memberRoleCannotDecideFindingsButOwnerCan() throws Exception {
+    String subject = "asm-decide-roles-" + UUID.randomUUID();
+    String token = token(subject);
+    UUID tenantId = tenantWithMember(subject);
+    String vendorId = vendor(token, tenantId, "VND-R1");
+    String assessmentId = assessment(token, tenantId, vendorId);
+    org.junit.jupiter.api.Assertions.assertEquals(
+        200,
+        findingStatus(
+            token,
+            tenantId,
+            assessmentId,
+            "{\"findingType\":\"Unsupported\",\"title\":\"No SOC 2 on file\","
+                + "\"explanation\":\"The vendor provided no SOC 2 report.\"}"));
+    String findingId = findings(token, tenantId, assessmentId).get(0).get("id").asText();
+
+    // A plain member is not a reviewer: 403 with the reviewer-role code, nothing decided.
+    String member = userTokenWithRole(tenantId, "member");
+    MvcResult refused = decideFindingRaw(member, tenantId, assessmentId, findingId, "Approved");
+    org.junit.jupiter.api.Assertions.assertEquals(403, refused.getResponse().getStatus());
+    org.junit.jupiter.api.Assertions.assertEquals(
+        "REVIEWER_ROLE_REQUIRED",
+        mapper.readTree(refused.getResponse().getContentAsString()).get("code").asText());
+    org.junit.jupiter.api.Assertions.assertEquals(
+        "Pending Approval", findings(token, tenantId, assessmentId).get(0).get("status").asText());
+
+    // The decider's role lands in the audit event when an owner decides.
+    String owner = userTokenWithRole(tenantId, "owner");
+    MvcResult decided = decideFindingRaw(owner, tenantId, assessmentId, findingId, "Approved");
+    org.junit.jupiter.api.Assertions.assertEquals(200, decided.getResponse().getStatus());
+    org.junit.jupiter.api.Assertions.assertEquals(
+        "Approved", findings(token, tenantId, assessmentId).get(0).get("status").asText());
+    String details =
+        admin.queryForObject(
+            "SELECT details::text FROM public.audit_events WHERE tenant_key = ? AND action ="
+                + " 'ASSESSMENT_FINDING_DECIDED'",
+            String.class,
+            tenantId.toString());
+    org.junit.jupiter.api.Assertions.assertTrue(
+        details != null && details.contains("\"deciderRole\": \"owner\""),
+        "the audit event records the decider's role: " + details);
+  }
+
+  @Test
+  void anotherTenantsFindingIsInvisibleNotAReviewerError() throws Exception {
+    String subjectA = "asm-x-a-" + UUID.randomUUID();
+    String tokenA = token(subjectA);
+    UUID tenantA = tenantWithMember(subjectA);
+    String vendorA = vendor(tokenA, tenantA, "VND-X1");
+    String assessmentA = assessment(tokenA, tenantA, vendorA);
+    org.junit.jupiter.api.Assertions.assertEquals(
+        200,
+        findingStatus(
+            tokenA,
+            tenantA,
+            assessmentA,
+            "{\"findingType\":\"Unsupported\",\"title\":\"No SOC 2 on file\","
+                + "\"explanation\":\"The vendor provided no SOC 2 report.\"}"));
+    String findingId = findings(tokenA, tenantA, assessmentA).get(0).get("id").asText();
+
+    // An admin of another tenant, acting in their own tenant, gets the ordinary not-found
+    // outcome — never a reviewer-role error that would confirm the finding exists.
+    String subjectB = "asm-x-b-" + UUID.randomUUID();
+    String tokenB = token(subjectB);
+    UUID tenantB = tenantWithMember(subjectB);
+    MvcResult result = decideFindingRaw(tokenB, tenantB, assessmentA, findingId, "Approved");
+    org.junit.jupiter.api.Assertions.assertEquals(400, result.getResponse().getStatus());
+    org.junit.jupiter.api.Assertions.assertEquals(
+        "Pending Approval", findings(tokenA, tenantA, assessmentA).get(0).get("status").asText());
+  }
+
+  @Test
+  void proposalsPersistNothingUntilApplied() throws Exception {
+    String subject = "asm-proposal-" + UUID.randomUUID();
+    String token = token(subject);
+    UUID tenantId = tenantWithMember(subject);
+    UUID userId = directory.findUser(subject).orElseThrow().userId();
+    String vendorId = vendor(token, tenantId, "VND-P1");
+    String documentId = document(token, tenantId, vendorId, 2, "policy.pdf");
+    String assessmentId = assessment(token, tenantId, vendorId);
+    claims(token, tenantId, assessmentId);
+    UUID assessmentUuid = UUID.fromString(assessmentId);
+
+    // Comparison proposal: citations are verified, but no finding, evidence record or audit
+    // event is persisted.
+    compareAnswer(documentId, 1, "Validexia test page 1", "Supported");
+    var proposal =
+        assessmentService.proposeCompareClaims(
+            tenantId,
+            userId,
+            assessmentUuid,
+            List.of(new EvidenceRequest(UUID.fromString(documentId), 1)));
+    org.junit.jupiter.api.Assertions.assertEquals(1, proposal.findings().size());
+    org.junit.jupiter.api.Assertions.assertNotNull(proposal.findings().get(0).citation());
+    org.junit.jupiter.api.Assertions.assertEquals(
+        0, findings(token, tenantId, assessmentId).size());
+    org.junit.jupiter.api.Assertions.assertEquals(
+        0, auditCount(tenantId, "ASSESSMENT_FINDING_CREATED"));
+
+    // Apply persists exactly the proposal, recording the re-verified citation as evidence.
+    var applied =
+        assessmentService.applyComparison(
+            tenantId,
+            userId,
+            assessmentUuid,
+            proposal.findings(),
+            proposal.provider(),
+            proposal.model());
+    org.junit.jupiter.api.Assertions.assertEquals(1, applied.findingCount());
+    JsonNode stored = findings(token, tenantId, assessmentId);
+    org.junit.jupiter.api.Assertions.assertEquals(1, stored.size());
+    org.junit.jupiter.api.Assertions.assertFalse(
+        stored.get(0).get("evidenceRecordId").isNull(), "apply records the verified evidence");
+    org.junit.jupiter.api.Assertions.assertEquals(
+        1, auditCount(tenantId, "ASSESSMENT_FINDING_CREATED"));
+
+    // Applying the same proposal again creates no second finding for the claim.
+    var reapplied =
+        assessmentService.applyComparison(
+            tenantId,
+            userId,
+            assessmentUuid,
+            proposal.findings(),
+            proposal.provider(),
+            proposal.model());
+    org.junit.jupiter.api.Assertions.assertEquals(1, reapplied.findingCount());
+    org.junit.jupiter.api.Assertions.assertEquals(
+        1, findings(token, tenantId, assessmentId).size());
+
+    // Extraction proposal: the claim set is untouched until the apply step replaces it.
+    extractAnswer("Is ISO 27001 certified?", "ISO 27001 certified across all regions.");
+    var extraction =
+        assessmentService.proposeExtractClaims(
+            tenantId,
+            userId,
+            assessmentUuid,
+            List.of(
+                new ClaimInput("Is ISO 27001 certified?", "Yes, across all production regions.")));
+    org.junit.jupiter.api.Assertions.assertEquals(1, extraction.claims().size());
+    org.junit.jupiter.api.Assertions.assertEquals(
+        "Yes, across all production regions.",
+        assessmentService
+            .listAssessmentClaims(tenantId, userId, assessmentUuid)
+            .get(0)
+            .answerText());
+    org.junit.jupiter.api.Assertions.assertEquals(
+        0, auditCount(tenantId, "ASSESSMENT_CLAIMS_EXTRACTED"));
+    assessmentService.applyExtractedClaims(
+        tenantId,
+        userId,
+        assessmentUuid,
+        extraction.claims(),
+        extraction.provider(),
+        extraction.model());
+    org.junit.jupiter.api.Assertions.assertEquals(
+        "ISO 27001 certified across all regions.",
+        assessmentService
+            .listAssessmentClaims(tenantId, userId, assessmentUuid)
+            .get(0)
+            .answerText());
+    org.junit.jupiter.api.Assertions.assertEquals(
+        1, auditCount(tenantId, "ASSESSMENT_CLAIMS_EXTRACTED"));
   }
 
   @Test
