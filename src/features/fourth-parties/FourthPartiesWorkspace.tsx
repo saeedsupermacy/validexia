@@ -29,7 +29,7 @@ import {
 } from './service';
 import { ClaimActions } from './ClaimActions';
 import { LatestRequestScope } from '../access-grants/latestRequest';
-import { getNavParams } from '../../shared/navigation';
+import { clearNavParams, getNavParams } from '../../shared/navigation';
 
 /**
  * Fourth-Party Relationship Intelligence (M3.7) — real records from
@@ -66,6 +66,7 @@ export function FourthPartiesWorkspace() {
  // relationships load filtered to that vendor until the filter is cleared.
  const [vendorNameFilter, setVendorNameFilter] = useState<string | null>(() => {
  const params = getNavParams();
+ clearNavParams();
  return typeof params.vendorName === 'string' ? params.vendorName : null;
  });
  const [entityOffset, setEntityOffset] = useState(0);
@@ -83,7 +84,11 @@ export function FourthPartiesWorkspace() {
  const detailIdRef = useRef<string | null>(null);
 
  const fetchScoped = useCallback(async (signal: AbortSignal) => {
- const vendorList = await vendorsApi.list(signal).catch(() => [] as ApiVendor[]);
+ // A failed vendor lookup must not silently drop an active vendor
+ // filter and load tenant-wide claims under the filter chip.
+ const vendorList = vendorNameFilter
+ ? await vendorsApi.list(signal)
+ : await vendorsApi.list(signal).catch(() => [] as ApiVendor[]);
  const scopedVendor = vendorNameFilter
  ? vendorList.find(vendor => vendor.name === vendorNameFilter)
  : undefined;
@@ -277,9 +282,11 @@ export function FourthPartiesWorkspace() {
  <Button variant="secondary" size="sm" onClick={() => void openDetail(entity.id)}>
  Detail
  </Button>
+ {entity.status !== 'REVOKED' && entity.status !== 'ENDED' && (
  <Button variant="secondary" size="sm" onClick={() => setEntityForm({ mode: 'edit', entity })}>
  Edit
  </Button>
+ )}
  </div>
  <div className="w-full">
  <ClaimActions
