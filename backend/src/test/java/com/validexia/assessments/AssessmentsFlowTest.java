@@ -778,6 +778,26 @@ class AssessmentsFlowTest {
             .answerText(),
         "the intervening edit survives");
     assertEquals(0, auditCount(tenantId, "ASSESSMENT_CLAIMS_EXTRACTED"));
+
+    // A fresh proposal against the edited set applies — and applying it again (the agent
+    // retry after a lost lease) reconciles to success with no second audit event.
+    var fresh =
+        assessmentService.proposeExtractClaims(
+            tenantId,
+            userId,
+            assessmentUuid,
+            List.of(new ClaimInput("Edited question?", "Edited answer.")));
+    for (int attempt = 0; attempt < 2; attempt++) {
+      assessmentService.applyExtractedClaims(
+          tenantId,
+          userId,
+          assessmentUuid,
+          fresh.claims(),
+          fresh.provider(),
+          fresh.model(),
+          fresh.baseClaimSetHash());
+    }
+    assertEquals(1, auditCount(tenantId, "ASSESSMENT_CLAIMS_EXTRACTED"));
   }
 
   @Test

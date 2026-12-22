@@ -327,7 +327,14 @@ public class AssessmentService {
     if (baseClaimSetHash == null || baseClaimSetHash.isBlank()) {
       throw new IllegalArgumentException("baseClaimSetHash is required to apply an extraction");
     }
-    String currentHash = claimSetHash(store.listAssessmentClaims(tenantId, userId, assessmentId));
+    List<Claim> current = store.listAssessmentClaims(tenantId, userId, assessmentId);
+    String currentHash = claimSetHash(current);
+    if (currentHash.equals(claimInputHash(claims))) {
+      // Already applied: a retry after the write landed but its outcome was not recorded
+      // (lease lost, crash) reconciles to success instead of failing as stale. No second
+      // replace, no second audit event.
+      return new ExtractClaimsResult(assessmentId, current.size(), current, provider, model);
+    }
     if (!currentHash.equals(baseClaimSetHash)) {
       throw new IllegalArgumentException(
           "stale extraction proposal: the claim set changed after the proposal was made; "
@@ -357,9 +364,14 @@ public class AssessmentService {
    * fingerprint is about content, so re-storing identical content is not a change.
    */
   private static String claimSetHash(List<Claim> claims) {
+    return claimInputHash(
+        claims.stream().map(c -> new ClaimInput(c.questionText(), c.answerText())).toList());
+  }
+
+  private static String claimInputHash(List<ClaimInput> claims) {
     try {
       MessageDigest digest = MessageDigest.getInstance("SHA-256");
-      for (Claim claim : claims) {
+      for (ClaimInput claim : claims) {
         for (String field : List.of(claim.questionText(), claim.answerText())) {
           byte[] bytes = field.getBytes(StandardCharsets.UTF_8);
           digest.update((bytes.length + ":").getBytes(StandardCharsets.UTF_8));
