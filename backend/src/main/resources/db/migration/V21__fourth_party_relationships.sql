@@ -1593,3 +1593,6 @@ BEGIN
     GET DIAGNOSTICS v_rows = ROW_COUNT;
     RETURN v_rows = 1;
 END $$;
+REVOKE ALL ON FUNCTION public.terminate_vendor(uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.terminate_vendor(uuid, uuid) TO validexia_app;
+ALTER FUNCTION public.terminate_vendor(uuid, uuid) OWNER TO validexia_vendors_owner;
