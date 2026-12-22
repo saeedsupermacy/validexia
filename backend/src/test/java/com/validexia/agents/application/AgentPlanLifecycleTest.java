@@ -1738,8 +1738,15 @@ class AgentPlanLifecycleTest {
     assertEquals("{\"$taskOutput\":1}", tasks.get(1).inputJson().replace(" ", ""));
 
     UUID approvalId = repository.listApprovals(tenantId, initiator, "PENDING").get(0).id();
+    UUID decider = UUID.randomUUID();
+    admin.update(
+        "INSERT INTO public.users (id, external_subject) VALUES (?, ?)", decider, "sub-" + decider);
+    admin.update(
+        "INSERT INTO public.memberships (user_id, tenant_id, role) VALUES (?, ?, 'owner')",
+        decider,
+        tenantId);
     AgentData.Run finished =
-        engine.decideApproval(tenantId, UUID.randomUUID(), "owner", approvalId, "APPROVED", "ok");
+        engine.decideApproval(tenantId, decider, "owner", approvalId, "APPROVED", "ok");
     assertEquals("SUCCEEDED", finished.state());
     assertEquals(1, tools.applyEntries.get());
     assertEquals(
