@@ -197,7 +197,13 @@ public class AssessmentController {
     return call(
         () ->
             assessments.decideFinding(
-                tenantId, context.userId(), assessmentId, findingId, decision, request.reason()));
+                tenantId,
+                context.userId(),
+                context.tenantRole(),
+                assessmentId,
+                findingId,
+                decision,
+                request.reason()));
   }
 
   private static UUID requireTenant(RequestContext.Context context) {

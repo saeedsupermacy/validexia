@@ -14,6 +14,8 @@ import com.validexia.agents.infrastructure.AgentsRepository.ClaimOutcome;
 import com.validexia.agents.infrastructure.AgentsRepository.CreateRunResult;
 import com.validexia.agents.infrastructure.AgentsRepository.PlanTask;
 import com.validexia.audit.AuditService;
+import com.validexia.platform.errors.ApiException;
+import com.validexia.platform.security.ReviewerRole;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -205,8 +207,13 @@ public class AgentEngine {
     AgentPlanner planner = agents.require(agentKey);
     List<AgentPlanner.PlannedTask> planned = planner.plan(objective, contextJson);
     List<PlanTask> plan = new ArrayList<>(planned.size());
-    for (AgentPlanner.PlannedTask task : planned) {
+    for (int i = 0; i < planned.size(); i++) {
+      AgentPlanner.PlannedTask task = planned.get(i);
       ToolHandler tool = tools.require(task.toolKey());
+      // Task-output references are validated before anything is persisted: a malformed or
+      // forward/self reference fails the plan here, leaving no run behind (same contract as a
+      // planner failure). Sequence numbers are 1-based in plan order (migration V8).
+      TaskOutputBinding.validatePlanInput(task.inputJson(), i + 1);
       plan.add(new PlanTask(task.toolKey(), tool.riskClass().name(), task.inputJson()));
     }
     CreateRunResult created =
@@ -549,7 +556,19 @@ public class AgentEngine {
       int attempt = claim.attempt();
       String output;
       try {
-        output = invokeOnToolThread(tenantId, userId, run, task, executorId, attempt, tool);
+        // Resolve a task-output reference under the fresh claim, from this run's persisted
+        // tasks read through the tenant-guarded repository — the read itself is the run/tenant
+        // scoping, and the syntax cannot name another run or tenant. A failed resolution fails
+        // this task closed below; the tool is never invoked with a substitute input. Approval
+        // gating is untouched: a sensitive apply task was already parked and decided before
+        // this point, with the proposal visible as the predecessor's persisted output.
+        String inputJson =
+            TaskOutputBinding.isReference(task.inputJson())
+                ? TaskOutputBinding.resolve(
+                    task.inputJson(), task.seq(), repository.listTasks(tenantId, userId, run.id()))
+                : task.inputJson();
+        output =
+            invokeOnToolThread(tenantId, userId, run, task, inputJson, executorId, attempt, tool);
       } catch (RuntimeException e) {
         String message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
         if (repository.completeTask(
@@ -668,12 +687,13 @@ public class AgentEngine {
       UUID userId,
       AgentRunRow run,
       AgentTaskRow task,
+      String inputJson,
       String executorId,
       int attempt,
       ToolHandler tool) {
     ToolInvocation invocation =
         new ToolInvocation(run.id(), task.id(), task.idempotencyKey(), attempt, tenantId, userId);
-    ToolRun call = new ToolRun(tool, invocation, task.inputJson(), tenantId, userId);
+    ToolRun call = new ToolRun(tool, invocation, inputJson, tenantId, userId);
     try (TaskClaimHeartbeat heartbeat =
         TaskClaimHeartbeat.start(
             heartbeatScheduler,
@@ -741,10 +761,27 @@ public class AgentEngine {
     }
   }
 
-  /** Records a human decision; an approval resumes the run. Returns the run afterwards. */
+  /**
+   * Records a human decision; an approval resumes the run. Returns the run afterwards.
+   *
+   * <p><b>Decision authorization.</b> Two gates run before anything is recorded:
+   *
+   * <ul>
+   *   <li><b>No self-approval.</b> The user who initiated the run may not decide its approvals —
+   *       the initiator is recorded exactly on the run, so the rule is exact. This applies at every
+   *       risk class.
+   *   <li><b>Reviewer role for sensitive writes.</b> When the parked task's tool is {@link
+   *       RiskClass#SENSITIVE_WRITE}, the decider must be an owner or admin of the tenant (the
+   *       reviewer role set). Approvals for lower-risk tasks may be decided by any active member —
+   *       the approval checkpoint itself is their control.
+   * </ul>
+   *
+   * The decider's role is recorded in the audit event.
+   */
   public AgentData.Run decideApproval(
       UUID tenantId,
       UUID deciderUserId,
+      @Nullable String deciderRole,
       UUID approvalId,
       String decision,
       @Nullable String reason) {
@@ -753,6 +790,19 @@ public class AgentEngine {
             .filter(a -> a.id().equals(approvalId))
             .findFirst()
             .orElseThrow(() -> new IllegalArgumentException("Approval not found: " + approvalId));
+    AgentRunRow run = requireRunRow(tenantId, deciderUserId, approval.runId());
+    if (deciderUserId.equals(run.initiatedBy())) {
+      throw ApiException.forbidden(
+          "SELF_APPROVAL_NOT_ALLOWED", "The user who started a run cannot decide its approvals.");
+    }
+    AgentTaskRow task =
+        repository.listTasks(tenantId, deciderUserId, approval.runId()).stream()
+            .filter(t -> t.id().equals(approval.taskId()))
+            .findFirst()
+            .orElseThrow(() -> new IllegalStateException("Task vanished: " + approval.taskId()));
+    if (RiskClass.SENSITIVE_WRITE.name().equals(task.riskClass())) {
+      ReviewerRole.require(deciderRole);
+    }
     boolean decided =
         repository.decideApproval(tenantId, deciderUserId, approvalId, decision, reason);
     if (!decided) {
@@ -764,8 +814,15 @@ public class AgentEngine {
         "AGENT_APPROVAL_DECIDED",
         "agent_approval",
         approvalId.toString(),
-        "{\"decision\":\"" + decision + "\"}");
-    AgentRunRow run = requireRunRow(tenantId, deciderUserId, approval.runId());
+        "{\"decision\":\""
+            + decision
+            + "\",\"deciderRole\":\""
+            + deciderRole
+            + "\",\"tool\":\""
+            + task.toolKey()
+            + "\",\"riskClass\":\""
+            + task.riskClass()
+            + "\"}");
     // Either way the run leaves WAITING_APPROVAL: an approval lets execution continue; a
     // rejection makes execute() observe the FAILED task and fail the run with its reason.
     return AgentData.Run.from(executeRow(tenantId, run.initiatedBy(), approval.runId()));

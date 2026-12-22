@@ -218,7 +218,12 @@ public class AgentController {
     try {
       AgentData.Run run =
           engine.decideApproval(
-              tenantId, context.userId(), approvalId, request.decision(), request.reason());
+              tenantId,
+              context.userId(),
+              context.tenantRole(),
+              approvalId,
+              request.decision(),
+              request.reason());
       return toView(tenantId, context.userId(), run);
     } catch (IllegalArgumentException e) {
       throw new ApiException(

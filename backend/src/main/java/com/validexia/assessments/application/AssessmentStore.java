@@ -49,6 +49,20 @@ public interface AssessmentStore {
   List<Claim> listAssessmentClaims(UUID tenantId, UUID userId, UUID assessmentId);
 
   /**
+   * Atomically replaces the claim set only if it still equals {@code baseClaims} (the snapshot an
+   * extraction proposal was made against). Returns {@code "applied"}, {@code "already_applied"}
+   * when the stored set already equals the proposal (a retry), or {@code "stale"} when it has
+   * changed since the proposal. The check and the replace happen under the assessment row lock in
+   * one database function (V19), so no concurrent edit can slip between them.
+   */
+  String replaceAssessmentClaimsIfUnchanged(
+      UUID tenantId,
+      UUID userId,
+      UUID assessmentId,
+      List<ClaimInput> claims,
+      List<ClaimInput> baseClaims);
+
+  /**
    * Creates a finding as {@code Pending Approval} and returns the stored record. The store never
    * accepts a decided status: approval is a human decision recorded through {@link #decideFinding}.
    */

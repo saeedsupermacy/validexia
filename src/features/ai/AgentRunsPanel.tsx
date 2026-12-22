@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { AlertTriangle, CheckCircle2, ListChecks, Loader2, Play, RefreshCw, XCircle } from 'lucide-react';
 import { Card, Button } from '../../shared/ui/core';
-import { agentsApi, type AgentApproval, type AgentRun } from './agentsApi';
+import { agentsApi, type AgentApproval, type AgentRun, type AgentTask } from './agentsApi';
 import { apiErrorMessage } from '../vendors/service';
 import { LatestRequestScope } from '../access-grants/latestRequest';
 
@@ -12,6 +12,29 @@ import { LatestRequestScope } from '../access-grants/latestRequest';
  * Decisions are sent to the engine and the lists are re-read from the
  * server afterwards — nothing is mutated locally or simulated.
  */
+
+/** Pretty-prints a task's JSON output for review; falls back to the raw string. */
+function prettyOutput(output: string): string {
+ try {
+ return JSON.stringify(JSON.parse(output), null, 2);
+ } catch {
+ return output;
+ }
+}
+
+/**
+ * The proposal a pending approval would authorize: the persisted outputs of
+ * the succeeded tasks before the parked one in the same run. A bound apply
+ * step consumes exactly those bytes, so the reviewer reads them here —
+ * before deciding, not after.
+ */
+function proposalTasks(approval: AgentApproval, runs: AgentRun[]): AgentTask[] {
+ const run = runs.find(r => r.id === approval.runId);
+ if (!run) return [];
+ const parked = run.tasks.find(t => t.id === approval.taskId);
+ if (!parked) return [];
+ return run.tasks.filter(t => t.seq < parked.seq && t.state === 'SUCCEEDED' && t.output);
+}
 
 function stateBadgeClass(state: string): string {
  if (state === 'SUCCEEDED') return 'bg-status-success/10 text-status-success border-status-success/20';
@@ -152,6 +175,14 @@ export function AgentRunsPanel() {
  <p className="text-xs text-text-tertiary m-0">
  Run <span className="font-mono">{approval.runId.slice(0, 8)}…</span>
  </p>
+ {proposalTasks(approval, runs).map(task => (
+ <details key={task.id} className="rounded-lg border border-border bg-surface px-3 py-2">
+ <summary className="text-xs font-semibold text-text-secondary cursor-pointer">
+ Proposal from {task.toolKey} — review before approving
+ </summary>
+ <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words text-[11px] leading-relaxed text-text-secondary m-0">{prettyOutput(task.output ?? '')}</pre>
+ </details>
+ ))}
  {rejectingId === approval.id ? (
  <div className="space-y-2">
  <label className="sr-only" htmlFor={`reject-reason-${approval.id}`}>Reason for rejection (optional)</label>
@@ -223,6 +254,12 @@ export function AgentRunsPanel() {
  <span className="text-text-tertiary">({task.riskClass})</span>
  <span className={`font-semibold ${task.state === 'SUCCEEDED' ? 'text-status-success' : task.state === 'FAILED' ? 'text-risk-critical' : 'text-text-secondary'}`}>{task.state}</span>
  {task.error && <span className="text-risk-critical">— {task.error}</span>}
+ {task.output && (
+ <details className="w-full rounded-lg border border-border bg-surface px-3 py-2">
+ <summary className="text-[11px] font-semibold text-text-secondary cursor-pointer">Task output</summary>
+ <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words text-[11px] leading-relaxed text-text-secondary m-0">{prettyOutput(task.output)}</pre>
+ </details>
+ )}
  </li>
  ))}
  </ol>

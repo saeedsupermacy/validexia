@@ -10,18 +10,26 @@ import com.validexia.assessments.application.AssessmentData.CitationRequest;
 import com.validexia.assessments.application.AssessmentData.Claim;
 import com.validexia.assessments.application.AssessmentData.ClaimInput;
 import com.validexia.assessments.application.AssessmentData.CompareClaimsResult;
+import com.validexia.assessments.application.AssessmentData.ComparisonProposal;
 import com.validexia.assessments.application.AssessmentData.CreateFindingResult;
 import com.validexia.assessments.application.AssessmentData.EvidenceRef;
 import com.validexia.assessments.application.AssessmentData.EvidenceRequest;
 import com.validexia.assessments.application.AssessmentData.ExtractClaimsResult;
+import com.validexia.assessments.application.AssessmentData.ExtractionProposal;
 import com.validexia.assessments.application.AssessmentData.Finding;
 import com.validexia.assessments.application.AssessmentData.FindingDraft;
 import com.validexia.assessments.application.AssessmentData.FindingInput;
 import com.validexia.assessments.application.AssessmentData.FindingStatus;
 import com.validexia.assessments.application.AssessmentData.FindingType;
+import com.validexia.assessments.application.AssessmentData.ProposedCitation;
+import com.validexia.assessments.application.AssessmentData.ProposedFinding;
 import com.validexia.audit.AuditService;
+import com.validexia.platform.errors.ApiException;
+import com.validexia.platform.security.ReviewerRole;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -236,15 +244,39 @@ public class AssessmentService {
   }
 
   /**
-   * Model-driven extraction: chunks the answers, calls the model once per chunk with a structured
-   * schema, zips the parallel arrays it returns, and persists the result as the assessment's whole
-   * claim set. A provider failure or a schema violation propagates — no partial claim set is stored
-   * when a later chunk fails, because the replace happens only after every chunk answered.
+   * Model-driven extraction as a single human-initiated operation: propose, then apply. The REST
+   * endpoint calls this; agent runs use the two steps separately, so the persisting step can sit
+   * behind a human approval.
    */
   public ExtractClaimsResult extractClaims(
       UUID tenantId, UUID userId, UUID assessmentId, List<ClaimInput> answers) {
+    ExtractionProposal proposal = proposeExtractClaims(tenantId, userId, assessmentId, answers);
+    return applyExtractedClaims(
+        tenantId,
+        userId,
+        assessmentId,
+        proposal.claims(),
+        proposal.provider(),
+        proposal.model(),
+        proposal.baseClaims());
+  }
+
+  /**
+   * Proposal extraction: chunks the answers, calls the model once per chunk with a structured
+   * schema, and zips the parallel arrays it returns. Persists nothing and appends no audit event —
+   * the result is a proposal an apply step may later persist. A provider failure or a schema
+   * violation propagates.
+   */
+  public ExtractionProposal proposeExtractClaims(
+      UUID tenantId, UUID userId, UUID assessmentId, List<ClaimInput> answers) {
     requireAssessment(tenantId, userId, assessmentId);
     validateClaimInputs(answers);
+    // Snapshot the stored claim set BEFORE the model calls: any edit from this moment on —
+    // during generation or while the proposal waits for approval — makes the proposal stale.
+    List<ClaimInput> baseClaims =
+        store.listAssessmentClaims(tenantId, userId, assessmentId).stream()
+            .map(c -> new ClaimInput(c.questionText(), c.answerText()))
+            .toList();
     List<ClaimInput> extracted = new ArrayList<>();
     String provider = null;
     String model = null;
@@ -265,7 +297,53 @@ public class AssessmentService {
     if (provider == null || model == null) {
       throw new IllegalStateException("extraction produced no model provenance");
     }
-    store.replaceAssessmentClaims(tenantId, userId, assessmentId, extracted);
+    return new ExtractionProposal(assessmentId, extracted, provider, model, baseClaims);
+  }
+
+  /**
+   * Applies an extraction proposal: persists the proposed claims as the assessment's whole claim
+   * set and records the extraction audit event. The replace is a single store call, so a failed
+   * apply leaves the previous claim set intact.
+   *
+   * <p><b>Stale-proposal guard.</b> {@code baseClaims} must snapshot the claim set as it stood when
+   * the proposal was made; if the stored set has changed since — another member edited or replaced
+   * it while this proposal waited — the apply is rejected whole and the newer set survives.
+   * Re-proposing against the current set is the way forward. Comparison and replace are one atomic
+   * database function under the assessment row lock (V19). A retry whose write already landed
+   * reconciles to success without a second audit event; the one indistinguishable case is a
+   * proposal identical to its base set, whose retry re-applies and re-audits. An empty proposal is
+   * legitimate and applies as an empty claim set.
+   */
+  public ExtractClaimsResult applyExtractedClaims(
+      UUID tenantId,
+      UUID userId,
+      UUID assessmentId,
+      List<ClaimInput> claims,
+      String provider,
+      String model,
+      List<ClaimInput> baseClaims) {
+    requireAssessment(tenantId, userId, assessmentId);
+    // An extraction may legitimately propose zero claims; only the questionnaire answers and
+    // manual entry require a non-empty list.
+    validateClaimInputs(claims, true);
+    if (baseClaims == null) {
+      throw new IllegalArgumentException("baseClaims is required to apply an extraction");
+    }
+    validateClaimInputs(baseClaims, true);
+    String outcome =
+        store.replaceAssessmentClaimsIfUnchanged(
+            tenantId, userId, assessmentId, claims, baseClaims);
+    if ("stale".equals(outcome)) {
+      throw new IllegalArgumentException(
+          "stale extraction proposal: the claim set changed after the proposal was made; "
+              + "re-propose against the current claim set");
+    }
+    List<Claim> stored = store.listAssessmentClaims(tenantId, userId, assessmentId);
+    if ("already_applied".equals(outcome)) {
+      // A retry after the write landed but its outcome was not recorded: reconcile to
+      // success with no second replace and no second audit event.
+      return new ExtractClaimsResult(assessmentId, stored.size(), stored, provider, model);
+    }
     audit.appendForTenant(
         tenantId,
         userId,
@@ -273,14 +351,13 @@ public class AssessmentService {
         "assessment",
         assessmentId.toString(),
         "{\"claimCount\":"
-            + extracted.size()
+            + claims.size()
             + ",\"provider\":\""
             + provider
             + "\",\"model\":\""
             + model
             + "\"}");
-    List<Claim> claims = store.listAssessmentClaims(tenantId, userId, assessmentId);
-    return new ExtractClaimsResult(assessmentId, claims.size(), claims, provider, model);
+    return new ExtractClaimsResult(assessmentId, stored.size(), stored, provider, model);
   }
 
   private String extractUserPrompt(List<ClaimInput> chunk) {
@@ -333,17 +410,30 @@ public class AssessmentService {
   // -- Comparison ----------------------------------------------------------------
 
   /**
-   * Model-driven comparison: the caller supplies document references, the server resolves each to
-   * stored page text, and every citation the model returns is verified against that stored text
-   * before it is stored. A claim that already has a finding is not compared again (the tool may run
-   * more than once; the engine is at-least-once, so this is the reconciliation that keeps one
-   * finding per claim).
+   * Model-driven comparison as a single human-initiated operation: propose, then apply. The REST
+   * endpoint calls this; agent runs use the two steps separately, so the persisting step can sit
+   * behind a human approval.
+   */
+  public CompareClaimsResult compareClaims(
+      UUID tenantId, UUID userId, UUID assessmentId, List<EvidenceRequest> passages) {
+    ComparisonProposal proposal = proposeCompareClaims(tenantId, userId, assessmentId, passages);
+    return applyComparison(
+        tenantId, userId, assessmentId, proposal.findings(), proposal.provider(), proposal.model());
+  }
+
+  /**
+   * Proposal comparison: the caller supplies document references, the server resolves each to
+   * stored page text, and every citation the model returns is verified against that stored text —
+   * but nothing is persisted: no findings, no evidence records, no audit events. The result is the
+   * list of would-be findings an apply step may later persist. A claim that already has a finding
+   * is not compared again (the engine is at-least-once, so this is the reconciliation that keeps
+   * one finding per claim).
    *
    * <p>Fail closed: an unresolvable reference (foreign document, not Ready, no vendor, vendor
    * mismatch, unknown page) rejects the whole request rather than silently narrowing the evidence
    * set — a narrowed set could change a verdict.
    */
-  public CompareClaimsResult compareClaims(
+  public ComparisonProposal proposeCompareClaims(
       UUID tenantId, UUID userId, UUID assessmentId, List<EvidenceRequest> passages) {
     Assessment assessment = requireAssessment(tenantId, userId, assessmentId);
     if (passages == null || passages.isEmpty()) {
@@ -352,7 +442,7 @@ public class AssessmentService {
     List<ResolvedPage> resolved = resolvePassages(tenantId, userId, assessment, passages);
     List<Claim> claims = store.listAssessmentClaims(tenantId, userId, assessmentId);
     if (claims.isEmpty()) {
-      return new CompareClaimsResult(assessmentId, 0, List.of(), "", "");
+      return new ComparisonProposal(assessmentId, List.of(), "", "");
     }
     List<UUID> claimed =
         store.listFindings(tenantId, userId, assessmentId).stream()
@@ -361,7 +451,7 @@ public class AssessmentService {
             .toList();
     String provider = "";
     String model = "";
-    int created = 0;
+    List<ProposedFinding> proposed = new ArrayList<>();
     for (Claim claim : claims) {
       if (claimed.contains(claim.id())) {
         continue; // already compared; the finding is the reconciliation point
@@ -376,20 +466,113 @@ public class AssessmentService {
       provider = response.provider();
       model = response.model();
       VerifiedCitation citation = toCitation(claim, response, resolved);
-      EvidenceRef evidenceRef =
-          citation.page() == null
-              ? null
-              : evidence.recordFor(
-                  tenantId, userId, citation.page(), citation.quote(), citation.quoteSha256());
-      FindingDraft draft =
-          new FindingDraft(
-              claim.assessmentId(),
+      ProposedCitation proposedCitation = null;
+      if (citation.page() != null && citation.quote() != null && citation.quoteSha256() != null) {
+        proposedCitation =
+            new ProposedCitation(
+                citation.page().documentId(),
+                citation.page().pageNumber(),
+                citation.quote(),
+                citation.quoteSha256());
+      }
+      proposed.add(
+          new ProposedFinding(
               claim.id(),
               citation.type(),
               citation.title(),
               citation.explanation(),
-              evidenceRef);
+              proposedCitation));
+    }
+    return new ComparisonProposal(assessmentId, proposed, provider, model);
+  }
+
+  /**
+   * Applies a comparison proposal: persists one finding per proposed claim that still exists and
+   * still has no finding. Every proposed citation is re-verified against the stored text as it
+   * stands now — stored text can change between proposal and approval, and an unverifiable citation
+   * is never recorded: the finding is downgraded to {@code Unsupported} with the failure recorded
+   * in its explanation, exactly as a proposal-time verification failure is handled.
+   */
+  public CompareClaimsResult applyComparison(
+      UUID tenantId,
+      UUID userId,
+      UUID assessmentId,
+      List<ProposedFinding> proposals,
+      String provider,
+      String model) {
+    Assessment assessment = requireAssessment(tenantId, userId, assessmentId);
+    validateProposals(proposals);
+    String providerName = provider == null ? "" : provider;
+    String modelName = model == null ? "" : model;
+    List<Claim> claims = store.listAssessmentClaims(tenantId, userId, assessmentId);
+    List<UUID> claimIds = claims.stream().map(Claim::id).toList();
+    Set<UUID> claimed = new HashSet<>();
+    store
+        .listFindings(tenantId, userId, assessmentId)
+        .forEach(
+            finding -> {
+              if (finding.claimId() != null) {
+                claimed.add(finding.claimId());
+              }
+            });
+    int created = 0;
+    for (ProposedFinding proposal : proposals) {
+      if (!claimIds.contains(proposal.claimId()) || claimed.contains(proposal.claimId())) {
+        continue; // the claim is gone or already has its finding; the finding reconciles
+      }
+      FindingType type = proposal.findingType();
+      String explanation = proposal.explanation();
+      EvidenceRef evidenceRef = null;
+      ProposedCitation citation = proposal.citation();
+      if (citation == null) {
+        if (type == FindingType.SUPPORTED || type == FindingType.CONTRADICTORY) {
+          VerifiedCitation downgrade =
+              downgraded(
+                  proposal.title(),
+                  explanation,
+                  "the verdict was " + type.text() + " but cited no evidence");
+          type = downgrade.type();
+          explanation = downgrade.explanation();
+        }
+      } else {
+        String failure = null;
+        ResolvedPage page = null;
+        try {
+          page =
+              evidence.resolve(
+                  tenantId, userId, assessment, citation.documentId(), citation.pageNumber());
+        } catch (IllegalArgumentException | ApiException e) {
+          // Expected citation-resolution failures (missing/foreign/not-Ready document,
+          // vendor mismatch, unknown page) downgrade the verdict. Anything else — above
+          // all an evidence persistence failure below — propagates, so the apply fails
+          // and can be retried instead of persisting an inaccurate Unsupported finding.
+          failure = "the cited page could not be resolved: " + e.getMessage();
+        }
+        if (page != null) {
+          CitationVerifier.Result verification = evidence.verifyCitation(page, citation.quote());
+          String computedSha = verification.computedQuoteSha256();
+          if (!verification.verified()) {
+            failure = verification.failure();
+          } else if (computedSha == null || !computedSha.equals(citation.quoteSha256())) {
+            failure = "the stored page text has changed since the proposal was made";
+          } else {
+            evidenceRef = evidence.recordFor(tenantId, userId, page, citation.quote(), computedSha);
+          }
+        }
+        if (failure != null) {
+          VerifiedCitation downgrade = downgraded(proposal.title(), explanation, failure);
+          type = downgrade.type();
+          explanation = downgrade.explanation();
+          evidenceRef = null;
+        }
+      }
+      FindingDraft draft =
+          new FindingDraft(
+              assessmentId, proposal.claimId(), type, proposal.title(), explanation, evidenceRef);
       Finding finding = store.createFinding(tenantId, userId, draft);
+      // Defence in depth behind validateProposals: the claimed set is live state, updated the
+      // moment a finding exists, so no later proposal in this call can create a second one.
+      claimed.add(proposal.claimId());
       created++;
       audit.appendForTenant(
           tenantId,
@@ -398,7 +581,7 @@ public class AssessmentService {
           "assessment_finding",
           finding.id().toString(),
           "{\"claimId\":\""
-              + claim.id()
+              + proposal.claimId()
               + "\",\"findingType\":\""
               + finding.findingType().text()
               + "\",\"severity\":\""
@@ -419,13 +602,57 @@ public class AssessmentService {
               + ",\"findingsCreated\":"
               + created
               + ",\"provider\":\""
-              + provider
+              + providerName
               + "\",\"model\":\""
-              + model
+              + modelName
               + "\"}");
     }
     List<Finding> findings = store.listFindings(tenantId, userId, assessmentId);
-    return new CompareClaimsResult(assessmentId, findings.size(), findings, provider, model);
+    return new CompareClaimsResult(
+        assessmentId, findings.size(), findings, providerName, modelName);
+  }
+
+  /** Structural validation for an apply payload: proposals are agent-supplied, so fail closed. */
+  private void validateProposals(List<ProposedFinding> proposals) {
+    if (proposals == null) {
+      throw new IllegalArgumentException("proposals are required");
+    }
+    Set<UUID> seenClaimIds = new HashSet<>();
+    for (ProposedFinding proposal : proposals) {
+      if (proposal.claimId() == null) {
+        throw new IllegalArgumentException("proposal claimId is required");
+      }
+      if (!seenClaimIds.add(proposal.claimId())) {
+        // One finding per claim is the invariant; a proposal that names a claim twice is
+        // malformed input, rejected whole before anything is persisted — never partially
+        // applied with the duplicate silently dropped.
+        throw new IllegalArgumentException("duplicate proposal for claimId: " + proposal.claimId());
+      }
+      if (proposal.findingType() == null) {
+        throw new IllegalArgumentException("proposal findingType is required");
+      }
+      if (proposal.title() == null || proposal.title().isBlank()) {
+        throw new IllegalArgumentException("proposal title is required");
+      }
+      if (proposal.explanation() == null || proposal.explanation().isBlank()) {
+        throw new IllegalArgumentException("proposal explanation is required");
+      }
+      ProposedCitation citation = proposal.citation();
+      if (citation != null) {
+        if (citation.documentId() == null) {
+          throw new IllegalArgumentException("proposal citation documentId is required");
+        }
+        if (citation.pageNumber() <= 0) {
+          throw new IllegalArgumentException("proposal citation pageNumber must be positive");
+        }
+        if (citation.quote() == null || citation.quote().isBlank()) {
+          throw new IllegalArgumentException("proposal citation quote is required");
+        }
+        if (citation.quoteSha256() == null || citation.quoteSha256().isBlank()) {
+          throw new IllegalArgumentException("proposal citation quoteSha256 is required");
+        }
+      }
+    }
   }
 
   /** Resolves every requested reference, deduplicates, and applies the comparison cap. */
@@ -690,10 +917,19 @@ public class AssessmentService {
    * A human decision, and the only path to Approved/Rejected. The decider and the reason are
    * recorded by the database; a second decision on the same finding returns an error rather than
    * overwriting the first.
+   *
+   * <p><b>Reviewer authorization.</b> Only an owner or admin of the tenant may decide a finding —
+   * the same role set the M1 access module uses for grant confirm/reject. The check runs after the
+   * tenant-scoped existence check, so a finding in another tenant stays invisible (the caller gets
+   * the ordinary not-found error, never a role error that would confirm the finding exists). The
+   * decider's role is recorded in the audit event. Self-decisions are permitted: a finding carries
+   * no creator, so there is no exact self-approval rule to enforce here — the decision, the decider
+   * and their role are all in the audit trail.
    */
   public Finding decideFinding(
       UUID tenantId,
       UUID userId,
+      @Nullable String deciderRole,
       UUID assessmentId,
       UUID findingId,
       FindingStatus decision,
@@ -702,6 +938,7 @@ public class AssessmentService {
       throw new IllegalArgumentException("decision must be Approved or Rejected");
     }
     findFinding(tenantId, userId, assessmentId, findingId);
+    ReviewerRole.require(deciderRole);
     Finding updated =
         store.decideFinding(tenantId, userId, assessmentId, findingId, decision, reason);
     if (updated == null) {
@@ -713,7 +950,13 @@ public class AssessmentService {
         "ASSESSMENT_FINDING_DECIDED",
         "assessment_finding",
         findingId.toString(),
-        "{\"assessmentId\":\"" + assessmentId + "\",\"decision\":\"" + decision.text() + "\"}");
+        "{\"assessmentId\":\""
+            + assessmentId
+            + "\",\"decision\":\""
+            + decision.text()
+            + "\",\"deciderRole\":\""
+            + deciderRole
+            + "\"}");
     return updated;
   }
 
@@ -767,7 +1010,11 @@ public class AssessmentService {
   }
 
   private static void validateClaimInputs(List<ClaimInput> claims) {
-    if (claims == null || claims.isEmpty()) {
+    validateClaimInputs(claims, false);
+  }
+
+  private static void validateClaimInputs(List<ClaimInput> claims, boolean allowEmpty) {
+    if (claims == null || (claims.isEmpty() && !allowEmpty)) {
       throw new IllegalArgumentException("at least one questionnaire answer is required");
     }
     for (ClaimInput claim : claims) {
