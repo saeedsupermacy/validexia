@@ -496,6 +496,9 @@ BEGIN
     -- conditional on the vendor still being non-terminated, so a
     -- termination committing between check and insert cannot slip a
     -- live claim in.
+    PERFORM pg_catalog.pg_advisory_xact_lock(
+        pg_catalog.hashtextextended(
+            'vendor-fourth-parties:' || p_tenant_id::text || ':' || p_vendor_id::text, 0));
     PERFORM 1 FROM public.fourth_parties f
     WHERE f.id = p_fourth_party_id AND f.tenant_id = p_tenant_id
       AND f.status NOT IN ('REVOKED', 'ENDED')
@@ -629,6 +632,15 @@ BEGIN
     IF p_verification_note IS NULL OR pg_catalog.btrim(p_verification_note) = '' THEN
         RAISE EXCEPTION 'verification note is required';
     END IF;
+    -- Serialize with fourth-party identity changes: identity update
+    -- locks the entity row first, then relationships; confirm takes a
+    -- share lock on the entity before locking the relationship, so a
+    -- confirmation cannot commit after an identity reset skipped it.
+    PERFORM 1 FROM public.fourth_parties f
+    JOIN public.vendor_fourth_parties r
+      ON r.tenant_id = f.tenant_id AND r.fourth_party_id = f.id
+    WHERE r.id = p_relationship_id AND r.tenant_id = p_tenant_id
+    FOR SHARE OF f;
     SELECT r.status, r.created_by_user_id INTO v_status, v_proposer
     FROM public.vendor_fourth_parties r
     WHERE r.id = p_relationship_id AND r.tenant_id = p_tenant_id
@@ -1020,6 +1032,9 @@ BEGIN
         RETURN QUERY SELECT v_fp, v_rel, false;
         RETURN;
     END IF;
+    PERFORM pg_catalog.pg_advisory_xact_lock(
+        pg_catalog.hashtextextended(
+            'vendor-fourth-parties:' || p_tenant_id::text || ':' || v_vendor::text, 0));
     IF EXISTS (SELECT 1 FROM public.vendors v
                WHERE v.id = v_vendor AND v.tenant_id = p_tenant_id
                  AND v.status = 'Terminated') THEN
@@ -1534,3 +1549,25 @@ END $$;
 REVOKE ALL ON FUNCTION public.fourth_party_overview(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.fourth_party_overview(uuid) TO validexia_app;
 ALTER FUNCTION public.fourth_party_overview(uuid) OWNER TO validexia_fourth_parties_owner;
+
+-- Serialize vendor termination with fourth-party relationship inserts
+-- (create/promote take the same advisory lock): a termination can no
+-- longer commit between their vendor-status check and insert.
+CREATE OR REPLACE FUNCTION public.terminate_vendor(p_tenant_id uuid, p_vendor_id uuid)
+RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE v_rows int;
+BEGIN
+    IF pg_catalog.current_setting('app.tenant_id', true) IS DISTINCT FROM p_tenant_id::text THEN
+        RAISE EXCEPTION 'tenant context mismatch';
+    END IF;
+    PERFORM pg_catalog.pg_advisory_xact_lock(
+        pg_catalog.hashtextextended(
+            'vendor-fourth-parties:' || p_tenant_id::text || ':' || p_vendor_id::text, 0));
+    UPDATE public.vendors
+    SET status = 'Terminated', updated_at = pg_catalog.now()
+    WHERE id = p_vendor_id AND tenant_id = p_tenant_id AND status = 'Active';
+    GET DIAGNOSTICS v_rows = ROW_COUNT;
+    RETURN v_rows = 1;
+END $$;

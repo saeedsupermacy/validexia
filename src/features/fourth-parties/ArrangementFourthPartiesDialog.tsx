@@ -86,8 +86,15 @@ export function ArrangementFourthPartiesDialog({
  .catch(loadError => {
  if (request.isLatest()) setError(apiErrorMessage(loadError));
  });
- fourthPartiesApi
- .listRelationships({ vendorId, limit: 500 })
+ (async () => {
+ const all = [];
+ for (let offset = 0; ; offset += 500) {
+ const page = await fourthPartiesApi.listRelationships({ vendorId, limit: 500, offset });
+ all.push(...page);
+ if (page.length < 500) break;
+ }
+ return all;
+ })()
  .then(vendorRelationships => {
  setRelationships(
  vendorRelationships.filter(

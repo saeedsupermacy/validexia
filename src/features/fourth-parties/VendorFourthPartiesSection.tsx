@@ -22,6 +22,7 @@ import {
  statusLabel,
 } from './service';
 import { ClaimActions } from './ClaimActions';
+import { RelationshipFormDialog } from './FourthPartiesWorkspace';
 import { LatestRequestScope } from '../access-grants/latestRequest';
 
 /**
@@ -45,6 +46,7 @@ export function VendorFourthPartiesSection({ vendorId }: { vendorId: string }) {
  const scopeRef = useRef<LatestRequestScope | null>(null);
  if (scopeRef.current === null) scopeRef.current = new LatestRequestScope();
  const [promoting, setPromoting] = useState<ApiDependentSystem | null>(null);
+ const [editing, setEditing] = useState<ApiVendorFourthParty | null>(null);
 
  const load = useCallback(async () => {
  const request = scopeRef.current!.begin();
@@ -128,6 +130,12 @@ export function VendorFourthPartiesSection({ vendorId }: { vendorId: string }) {
  {' · '}Residency: {relationship.residency ?? '—'}
  {' · '}Source: {SOURCE_KIND_LABELS[relationship.sourceKind] ?? relationship.sourceKind}
  </p>
+ <div className="flex flex-wrap items-center gap-2">
+ {relationship.status !== 'REVOKED' && relationship.status !== 'ENDED' && (
+ <Button variant="secondary" size="sm" onClick={() => setEditing(relationship)}>
+ Edit
+ </Button>
+ )}
  <ClaimActions
  kind="relationship"
  id={relationship.id}
@@ -137,6 +145,7 @@ export function VendorFourthPartiesSection({ vendorId }: { vendorId: string }) {
  tenant={tenant}
  onChanged={() => void load()}
  />
+ </div>
  </div>
  ))}
  {dependentSystems.length > 0 && (
@@ -161,6 +170,18 @@ export function VendorFourthPartiesSection({ vendorId }: { vendorId: string }) {
  </div>
  ))}
  </div>
+ )}
+ {editing && (
+ <RelationshipFormDialog
+ vendors={[]}
+ entities={entities}
+ editing={editing}
+ onClose={() => setEditing(null)}
+ onSaved={() => {
+ setEditing(null);
+ void load();
+ }}
+ />
  )}
  {promoting && (
  <PromoteDialog

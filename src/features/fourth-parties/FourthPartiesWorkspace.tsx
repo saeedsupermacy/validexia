@@ -77,6 +77,7 @@ export function FourthPartiesWorkspace() {
  { mode: 'create' } | { mode: 'edit'; entity: ApiFourthParty } | null
  >(null);
  const [relationshipFormOpen, setRelationshipFormOpen] = useState(false);
+ const [editingRelationship, setEditingRelationship] = useState<ApiVendorFourthParty | null>(null);
  const [hasLoaded, setHasLoaded] = useState(false);
  const hasLoadedRef = useRef(false);
  const scopeRef = useRef<LatestRequestScope | null>(null);
@@ -379,6 +380,12 @@ export function FourthPartiesWorkspace() {
  {relationship.endReason && (
  <p className="text-xs text-text-secondary m-0">End reason: {relationship.endReason}</p>
  )}
+ <div className="flex flex-wrap items-center gap-2">
+ {relationship.status !== 'REVOKED' && relationship.status !== 'ENDED' && (
+ <Button variant="secondary" size="sm" onClick={() => setEditingRelationship(relationship)}>
+ Edit
+ </Button>
+ )}
  <ClaimActions
  kind="relationship"
  id={relationship.id}
@@ -388,6 +395,7 @@ export function FourthPartiesWorkspace() {
  tenant={tenant}
  onChanged={() => void refresh()}
  />
+ </div>
  </div>
  ))}
  <div className="flex items-center justify-between pt-2">
@@ -491,6 +499,18 @@ export function FourthPartiesWorkspace() {
  }}
  />
  )}
+ {editingRelationship && (
+ <RelationshipFormDialog
+ vendors={vendors}
+ entities={entities}
+ editing={editingRelationship}
+ onClose={() => setEditingRelationship(null)}
+ onSaved={() => {
+ setEditingRelationship(null);
+ void refresh();
+ }}
+ />
+ )}
  {relationshipFormOpen && (
  <RelationshipFormDialog
  vendors={vendors}
@@ -585,23 +605,27 @@ function EntityFormDialog({
  );
 }
 
-function RelationshipFormDialog({
+export function RelationshipFormDialog({
  vendors,
  entities,
+ editing,
  onClose,
  onSaved,
 }: {
  vendors: ApiVendor[];
  entities: ApiFourthParty[];
+ editing?: ApiVendorFourthParty;
  onClose: () => void;
  onSaved: () => void;
 }) {
- const [vendorId, setVendorId] = useState('');
- const [fourthPartyId, setFourthPartyId] = useState('');
- const [relationshipType, setRelationshipType] = useState<ApiRelationshipType>('SUBCONTRACTOR');
- const [explanation, setExplanation] = useState('');
- const [dataHandled, setDataHandled] = useState('');
- const [residency, setResidency] = useState('');
+ const [vendorId, setVendorId] = useState(editing?.vendorId ?? '');
+ const [fourthPartyId, setFourthPartyId] = useState(editing?.fourthPartyId ?? '');
+ const [relationshipType, setRelationshipType] = useState<ApiRelationshipType>(
+ editing?.relationshipType ?? 'SUBCONTRACTOR',
+ );
+ const [explanation, setExplanation] = useState(editing?.relationshipExplanation ?? '');
+ const [dataHandled, setDataHandled] = useState(editing?.dataHandled ?? '');
+ const [residency, setResidency] = useState(editing?.residency ?? '');
  const [sourceKind, setSourceKind] = useState<ApiSourceKind>('CUSTOMER_ENTERED');
  const [busy, setBusy] = useState(false);
  const [error, setError] = useState<string | null>(null);
@@ -610,6 +634,22 @@ function RelationshipFormDialog({
  setBusy(true);
  setError(null);
  try {
+ if (editing) {
+ await fourthPartiesApi.updateRelationship(editing.id, {
+ relationshipType,
+ relationshipExplanation: explanation.trim() || null,
+ dataHandled: dataHandled.trim() || null,
+ residency: residency.trim() || null,
+ });
+ showToast(
+ editing.status === 'CONFIRMED'
+ ? 'Relationship updated — material changes return it to unverified for re-confirmation'
+ : 'Relationship updated',
+ 'success',
+ );
+ onSaved();
+ return;
+ }
  await fourthPartiesApi.createRelationship({
  vendorId,
  fourthPartyId,
@@ -630,8 +670,10 @@ function RelationshipFormDialog({
  }
 
  return (
- <Dialog open onClose={onClose} title="Propose vendor relationship" maxWidth="max-w-md">
+ <Dialog open onClose={onClose} title={editing ? 'Edit vendor relationship' : 'Propose vendor relationship'} maxWidth="max-w-md">
  <div className="p-6 space-y-4">
+ {!editing && (
+ <>
  <div>
  <label className={labelCls} htmlFor="rel-vendor">Vendor</label>
  <select id="rel-vendor" className={inputCls} value={vendorId} onChange={event => setVendorId(event.target.value)}>
@@ -650,6 +692,8 @@ function RelationshipFormDialog({
  ))}
  </select>
  </div>
+ </>
+ )}
  <div>
  <label className={labelCls} htmlFor="rel-type">Relationship type</label>
  <select id="rel-type" className={inputCls} value={relationshipType} onChange={event => setRelationshipType(event.target.value as ApiRelationshipType)}>
@@ -674,6 +718,7 @@ function RelationshipFormDialog({
  <input id="rel-residency" className={inputCls} value={residency} onChange={event => setResidency(event.target.value)} />
  </div>
  </div>
+ {!editing && (
  <div>
  <label className={labelCls} htmlFor="rel-source">Source</label>
  <select id="rel-source" className={inputCls} value={sourceKind} onChange={event => setSourceKind(event.target.value as ApiSourceKind)}>
@@ -681,6 +726,7 @@ function RelationshipFormDialog({
  <option value="VENDOR_PROVIDED">Vendor provided</option>
  </select>
  </div>
+ )}
  {error && (
  <div role="alert" className="rounded-lg border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">
  {error}
@@ -694,7 +740,7 @@ function RelationshipFormDialog({
  disabled={busy || !vendorId || !fourthPartyId || (relationshipType === 'OTHER' && !explanation.trim())}
  onClick={() => void save()}
  >
- {busy ? 'Saving…' : 'Propose (unverified)'}
+ {busy ? 'Saving…' : editing ? 'Save changes' : 'Propose (unverified)'}
  </Button>
  </div>
  </div>
