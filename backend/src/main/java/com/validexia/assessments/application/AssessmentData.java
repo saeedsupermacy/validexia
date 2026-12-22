@@ -261,9 +261,18 @@ public final class AssessmentData {
       String explanation,
       @Nullable ProposedCitation citation) {}
 
-  /** The output of a proposal extraction: claims a model produced, persisted nowhere yet. */
+  /**
+   * The output of a proposal extraction: claims a model produced, persisted nowhere yet. {@code
+   * baseClaimSetHash} fingerprints the stored claim set as it stood when the proposal was made; the
+   * apply step refuses to replace a claim set that has changed since, so a proposal that waited for
+   * approval cannot silently overwrite intervening edits.
+   */
   public record ExtractionProposal(
-      UUID assessmentId, List<ClaimInput> claims, String provider, String model) {}
+      UUID assessmentId,
+      List<ClaimInput> claims,
+      String provider,
+      String model,
+      String baseClaimSetHash) {}
 
   /** The output of a proposal comparison: would-be findings, persisted nowhere yet. */
   public record ComparisonProposal(

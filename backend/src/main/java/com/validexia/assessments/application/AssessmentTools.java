@@ -81,6 +81,7 @@ public class AssessmentTools {
           out.put("claimCount", proposal.claims().size());
           out.put("provider", proposal.provider());
           out.put("model", proposal.model());
+          out.put("baseClaimSetHash", proposal.baseClaimSetHash());
           ArrayNode claims = out.putArray("claims");
           for (ClaimInput claim : proposal.claims()) {
             ObjectNode item = claims.addObject();
@@ -112,7 +113,8 @@ public class AssessmentTools {
                   assessmentId,
                   claims,
                   optionalText(root, "provider"),
-                  optionalText(root, "model"));
+                  optionalText(root, "model"),
+                  requireText(root, "baseClaimSetHash"));
           ObjectNode out = json.createObjectNode();
           out.put("assessmentId", result.assessmentId().toString());
           out.put("claimCount", result.claimCount());

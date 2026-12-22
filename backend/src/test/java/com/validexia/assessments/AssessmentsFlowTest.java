@@ -619,7 +619,8 @@ class AssessmentsFlowTest {
         assessmentUuid,
         extraction.claims(),
         extraction.provider(),
-        extraction.model());
+        extraction.model(),
+        extraction.baseClaimSetHash());
     org.junit.jupiter.api.Assertions.assertEquals(
         "ISO 27001 certified across all regions.",
         assessmentService
@@ -723,6 +724,60 @@ class AssessmentsFlowTest {
                 proposal.provider(),
                 proposal.model()));
     assertEquals(1, findings(token, tenantId, assessmentId).size());
+  }
+
+  /**
+   * Codex P2 regression: an extraction proposal that waited while the claim set was edited is stale
+   * — applying it is rejected whole and the intervening edit survives.
+   */
+  @Test
+  void staleExtractionProposalCannotOverwriteInterveningEdits() throws Exception {
+    String subject = "asm-stale-" + UUID.randomUUID();
+    String token = token(subject);
+    UUID tenantId = tenantWithMember(subject);
+    UUID userId = directory.findUser(subject).orElseThrow().userId();
+    String vendorId = vendor(token, tenantId, "VND-S1");
+    String assessmentId = assessment(token, tenantId, vendorId);
+    claims(token, tenantId, assessmentId);
+    UUID assessmentUuid = UUID.fromString(assessmentId);
+
+    extractAnswer("Is ISO 27001 certified?", "ISO 27001 certified across all regions.");
+    var proposal =
+        assessmentService.proposeExtractClaims(
+            tenantId,
+            userId,
+            assessmentUuid,
+            List.of(
+                new ClaimInput("Is ISO 27001 certified?", "Yes, across all production regions.")));
+
+    // Another member replaces the claim set while the proposal waits for approval.
+    assessmentService.replaceAssessmentClaims(
+        tenantId,
+        userId,
+        assessmentUuid,
+        List.of(new ClaimInput("Edited question?", "Edited answer.")));
+
+    IllegalArgumentException refused =
+        assertThrows(
+            IllegalArgumentException.class,
+            () ->
+                assessmentService.applyExtractedClaims(
+                    tenantId,
+                    userId,
+                    assessmentUuid,
+                    proposal.claims(),
+                    proposal.provider(),
+                    proposal.model(),
+                    proposal.baseClaimSetHash()));
+    assertTrue(refused.getMessage().contains("stale extraction proposal"));
+    assertEquals(
+        "Edited answer.",
+        assessmentService
+            .listAssessmentClaims(tenantId, userId, assessmentUuid)
+            .get(0)
+            .answerText(),
+        "the intervening edit survives");
+    assertEquals(0, auditCount(tenantId, "ASSESSMENT_CLAIMS_EXTRACTED"));
   }
 
   @Test
