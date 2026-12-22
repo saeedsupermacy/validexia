@@ -124,6 +124,27 @@ public class AssessmentsRepository implements AssessmentStore {
   }
 
   @Override
+  public String replaceAssessmentClaimsIfUnchanged(
+      UUID tenantId,
+      UUID userId,
+      UUID assessmentId,
+      List<ClaimInput> claims,
+      List<ClaimInput> baseClaims) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            jdbc.queryForObject(
+                "SELECT public.replace_assessment_claims_if_unchanged(?, ?, CAST(? AS jsonb),"
+                    + " CAST(? AS jsonb))",
+                String.class,
+                tenantId,
+                assessmentId,
+                claimsJson(claims),
+                claimsJson(baseClaims)));
+  }
+
+  @Override
   public List<Claim> listAssessmentClaims(UUID tenantId, UUID userId, UUID assessmentId) {
     return inTenant(
         tenantId,

@@ -263,8 +263,8 @@ public final class AssessmentData {
 
   /**
    * The output of a proposal extraction: claims a model produced, persisted nowhere yet. {@code
-   * baseClaimSetHash} fingerprints the stored claim set as it stood when the proposal was made; the
-   * apply step refuses to replace a claim set that has changed since, so a proposal that waited for
+   * baseClaims} snapshots the stored claim set as it stood when the proposal was made; the apply
+   * step refuses to replace a claim set that has changed since, so a proposal that waited for
    * approval cannot silently overwrite intervening edits.
    */
   public record ExtractionProposal(
@@ -272,7 +272,7 @@ public final class AssessmentData {
       List<ClaimInput> claims,
       String provider,
       String model,
-      String baseClaimSetHash) {}
+      List<ClaimInput> baseClaims) {}
 
   /** The output of a proposal comparison: would-be findings, persisted nowhere yet. */
   public record ComparisonProposal(

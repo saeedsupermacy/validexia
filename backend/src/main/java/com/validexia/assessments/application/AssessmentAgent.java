@@ -104,7 +104,10 @@ public class AssessmentAgent implements AgentPlanner {
       ObjectNode item = rebuilt.addObject();
       item.put("documentId", requireUuid(passage, "documentId").toString());
       JsonNode pageNumber = passage == null ? null : passage.get("pageNumber");
-      if (pageNumber == null || !pageNumber.isIntegralNumber() || pageNumber.asInt() <= 0) {
+      if (pageNumber == null
+          || !pageNumber.isIntegralNumber()
+          || !pageNumber.canConvertToInt()
+          || pageNumber.asInt() <= 0) {
         throw new IllegalArgumentException(
             "assessment.review passage pageNumber must be a positive integer");
       }

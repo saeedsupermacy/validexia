@@ -96,5 +96,16 @@ class AssessmentAgentTest {
                     + "\",\"passages\":[{\"documentId\":\""
                     + documentId
                     + "\",\"pageNumber\":0}]}"));
+    // Beyond the int range: rejected, never truncated to a valid page (4294967297 -> 1).
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            agent.plan(
+                "x",
+                "{\"operation\":\"compare\",\"assessmentId\":\""
+                    + assessmentId
+                    + "\",\"passages\":[{\"documentId\":\""
+                    + documentId
+                    + "\",\"pageNumber\":4294967297}]}"));
   }
 }

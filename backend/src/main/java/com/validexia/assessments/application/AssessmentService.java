@@ -25,12 +25,8 @@ import com.validexia.assessments.application.AssessmentData.ProposedCitation;
 import com.validexia.assessments.application.AssessmentData.ProposedFinding;
 import com.validexia.audit.AuditService;
 import com.validexia.platform.security.ReviewerRole;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -261,7 +257,7 @@ public class AssessmentService {
         proposal.claims(),
         proposal.provider(),
         proposal.model(),
-        proposal.baseClaimSetHash());
+        proposal.baseClaims());
   }
 
   /**
@@ -274,10 +270,12 @@ public class AssessmentService {
       UUID tenantId, UUID userId, UUID assessmentId, List<ClaimInput> answers) {
     requireAssessment(tenantId, userId, assessmentId);
     validateClaimInputs(answers);
-    // Fingerprint the stored claim set BEFORE the model calls: any edit from this moment on —
+    // Snapshot the stored claim set BEFORE the model calls: any edit from this moment on —
     // during generation or while the proposal waits for approval — makes the proposal stale.
-    String baseClaimSetHash =
-        claimSetHash(store.listAssessmentClaims(tenantId, userId, assessmentId));
+    List<ClaimInput> baseClaims =
+        store.listAssessmentClaims(tenantId, userId, assessmentId).stream()
+            .map(c -> new ClaimInput(c.questionText(), c.answerText()))
+            .toList();
     List<ClaimInput> extracted = new ArrayList<>();
     String provider = null;
     String model = null;
@@ -298,7 +296,7 @@ public class AssessmentService {
     if (provider == null || model == null) {
       throw new IllegalStateException("extraction produced no model provenance");
     }
-    return new ExtractionProposal(assessmentId, extracted, provider, model, baseClaimSetHash);
+    return new ExtractionProposal(assessmentId, extracted, provider, model, baseClaims);
   }
 
   /**
@@ -306,13 +304,14 @@ public class AssessmentService {
    * set and records the extraction audit event. The replace is a single store call, so a failed
    * apply leaves the previous claim set intact.
    *
-   * <p><b>Stale-proposal guard.</b> {@code baseClaimSetHash} must fingerprint the claim set as it
-   * stood when the proposal was made; if the stored set has changed since — another member edited
-   * or replaced it while this proposal waited — the apply is rejected whole and the newer set
-   * survives. Re-proposing against the current set is the way forward. The check and the replace
-   * are separate store calls, so a change landing in the instant between them is not excluded;
-   * closing that last race needs a guarded replace function (a migration), which stays a documented
-   * follow-up rather than a silent claim here.
+   * <p><b>Stale-proposal guard.</b> {@code baseClaims} must snapshot the claim set as it stood when
+   * the proposal was made; if the stored set has changed since — another member edited or replaced
+   * it while this proposal waited — the apply is rejected whole and the newer set survives.
+   * Re-proposing against the current set is the way forward. Comparison and replace are one atomic
+   * database function under the assessment row lock (V19). A retry whose write already landed
+   * reconciles to success without a second audit event; the one indistinguishable case is a
+   * proposal identical to its base set, whose retry re-applies and re-audits. An empty proposal is
+   * legitimate and applies as an empty claim set.
    */
   public ExtractClaimsResult applyExtractedClaims(
       UUID tenantId,
@@ -321,26 +320,29 @@ public class AssessmentService {
       List<ClaimInput> claims,
       String provider,
       String model,
-      String baseClaimSetHash) {
+      List<ClaimInput> baseClaims) {
     requireAssessment(tenantId, userId, assessmentId);
-    validateClaimInputs(claims);
-    if (baseClaimSetHash == null || baseClaimSetHash.isBlank()) {
-      throw new IllegalArgumentException("baseClaimSetHash is required to apply an extraction");
+    // An extraction may legitimately propose zero claims; only the questionnaire answers and
+    // manual entry require a non-empty list.
+    validateClaimInputs(claims, true);
+    if (baseClaims == null) {
+      throw new IllegalArgumentException("baseClaims is required to apply an extraction");
     }
-    List<Claim> current = store.listAssessmentClaims(tenantId, userId, assessmentId);
-    String currentHash = claimSetHash(current);
-    if (currentHash.equals(claimInputHash(claims))) {
-      // Already applied: a retry after the write landed but its outcome was not recorded
-      // (lease lost, crash) reconciles to success instead of failing as stale. No second
-      // replace, no second audit event.
-      return new ExtractClaimsResult(assessmentId, current.size(), current, provider, model);
-    }
-    if (!currentHash.equals(baseClaimSetHash)) {
+    validateClaimInputs(baseClaims, true);
+    String outcome =
+        store.replaceAssessmentClaimsIfUnchanged(
+            tenantId, userId, assessmentId, claims, baseClaims);
+    if ("stale".equals(outcome)) {
       throw new IllegalArgumentException(
           "stale extraction proposal: the claim set changed after the proposal was made; "
               + "re-propose against the current claim set");
     }
-    store.replaceAssessmentClaims(tenantId, userId, assessmentId, claims);
+    List<Claim> stored = store.listAssessmentClaims(tenantId, userId, assessmentId);
+    if ("already_applied".equals(outcome)) {
+      // A retry after the write landed but its outcome was not recorded: reconcile to
+      // success with no second replace and no second audit event.
+      return new ExtractClaimsResult(assessmentId, stored.size(), stored, provider, model);
+    }
     audit.appendForTenant(
         tenantId,
         userId,
@@ -354,34 +356,7 @@ public class AssessmentService {
             + "\",\"model\":\""
             + model
             + "\"}");
-    List<Claim> stored = store.listAssessmentClaims(tenantId, userId, assessmentId);
     return new ExtractClaimsResult(assessmentId, stored.size(), stored, provider, model);
-  }
-
-  /**
-   * SHA-256 over the stored claim set in listed order, length-prefixed per field so no two
-   * different sets can collide by concatenation. Claim ids and timestamps are excluded: the
-   * fingerprint is about content, so re-storing identical content is not a change.
-   */
-  private static String claimSetHash(List<Claim> claims) {
-    return claimInputHash(
-        claims.stream().map(c -> new ClaimInput(c.questionText(), c.answerText())).toList());
-  }
-
-  private static String claimInputHash(List<ClaimInput> claims) {
-    try {
-      MessageDigest digest = MessageDigest.getInstance("SHA-256");
-      for (ClaimInput claim : claims) {
-        for (String field : List.of(claim.questionText(), claim.answerText())) {
-          byte[] bytes = field.getBytes(StandardCharsets.UTF_8);
-          digest.update((bytes.length + ":").getBytes(StandardCharsets.UTF_8));
-          digest.update(bytes);
-        }
-      }
-      return HexFormat.of().formatHex(digest.digest());
-    } catch (NoSuchAlgorithmException e) {
-      throw new IllegalStateException("SHA-256 is not available", e);
-    }
   }
 
   private String extractUserPrompt(List<ClaimInput> chunk) {
@@ -1027,7 +1002,11 @@ public class AssessmentService {
   }
 
   private static void validateClaimInputs(List<ClaimInput> claims) {
-    if (claims == null || claims.isEmpty()) {
+    validateClaimInputs(claims, false);
+  }
+
+  private static void validateClaimInputs(List<ClaimInput> claims, boolean allowEmpty) {
+    if (claims == null || (claims.isEmpty() && !allowEmpty)) {
       throw new IllegalArgumentException("at least one questionnaire answer is required");
     }
     for (ClaimInput claim : claims) {

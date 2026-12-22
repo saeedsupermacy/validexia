@@ -620,7 +620,7 @@ class AssessmentsFlowTest {
         extraction.claims(),
         extraction.provider(),
         extraction.model(),
-        extraction.baseClaimSetHash());
+        extraction.baseClaims());
     org.junit.jupiter.api.Assertions.assertEquals(
         "ISO 27001 certified across all regions.",
         assessmentService
@@ -768,7 +768,7 @@ class AssessmentsFlowTest {
                     proposal.claims(),
                     proposal.provider(),
                     proposal.model(),
-                    proposal.baseClaimSetHash()));
+                    proposal.baseClaims()));
     assertTrue(refused.getMessage().contains("stale extraction proposal"));
     assertEquals(
         "Edited answer.",
@@ -795,8 +795,46 @@ class AssessmentsFlowTest {
           fresh.claims(),
           fresh.provider(),
           fresh.model(),
-          fresh.baseClaimSetHash());
+          fresh.baseClaims());
     }
+    assertEquals(1, auditCount(tenantId, "ASSESSMENT_CLAIMS_EXTRACTED"));
+  }
+
+  /** A model may legitimately extract zero claims; that proposal still applies. */
+  @Test
+  void emptyExtractionProposalApplies() throws Exception {
+    String subject = "asm-empty-" + UUID.randomUUID();
+    String token = token(subject);
+    UUID tenantId = tenantWithMember(subject);
+    UUID userId = directory.findUser(subject).orElseThrow().userId();
+    String vendorId = vendor(token, tenantId, "VND-E1");
+    String assessmentId = assessment(token, tenantId, vendorId);
+    claims(token, tenantId, assessmentId);
+    UUID assessmentUuid = UUID.fromString(assessmentId);
+    stub.handler.set(
+        request -> {
+          ObjectNode structured = json.createObjectNode();
+          structured.putArray("questions");
+          structured.putArray("answers");
+          return new ModelResponse("stub", "stub-model", null, structured, 1, 1, 1);
+        });
+    var proposal =
+        assessmentService.proposeExtractClaims(
+            tenantId,
+            userId,
+            assessmentUuid,
+            List.of(new ClaimInput("Anything checkable?", "Nothing checkable here.")));
+    assertEquals(0, proposal.claims().size());
+    var result =
+        assessmentService.applyExtractedClaims(
+            tenantId,
+            userId,
+            assessmentUuid,
+            proposal.claims(),
+            proposal.provider(),
+            proposal.model(),
+            proposal.baseClaims());
+    assertEquals(0, result.claimCount());
     assertEquals(1, auditCount(tenantId, "ASSESSMENT_CLAIMS_EXTRACTED"));
   }
 
