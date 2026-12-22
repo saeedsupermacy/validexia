@@ -1,5 +1,6 @@
 package com.validexia.access.application;
 
+import com.validexia.access.application.AccessData.ActiveEvidenceLink;
 import com.validexia.access.application.AccessData.Blocker;
 import com.validexia.access.application.AccessData.GrantData;
 import com.validexia.access.application.AccessData.LinkData;
@@ -393,6 +394,19 @@ public class AccessService {
                                   "access grant not found in tenant"));
                   return access.listEvidence(tenantId, grantId);
                 }));
+  }
+
+  /**
+   * Raw internal-system records without the active-grant count {@link #listSystems} computes, for
+   * projections that load grants themselves and must not pay for the grant query twice.
+   */
+  public List<SystemData> listSystemRecords(UUID tenantId, UUID userId) {
+    return call(() -> read(tenantId, userId, () -> access.listSystems(tenantId)));
+  }
+
+  /** Every active evidence link in the tenant (V20 bulk read for dependency projection). */
+  public List<ActiveEvidenceLink> listActiveEvidenceLinks(UUID tenantId, UUID userId) {
+    return call(() -> read(tenantId, userId, () -> access.listActiveEvidenceLinks(tenantId)));
   }
 
   // --- Internals ----------------------------------------------------------------

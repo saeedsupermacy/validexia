@@ -211,6 +211,21 @@ public class VendorsRepository {
                 vendorId));
   }
 
+  /** Every dependent-system name record in the tenant in one call (V20 bulk read). */
+  public List<VendorData.DependentSystemRecord> listAllDependentSystems(
+      UUID tenantId, UUID userId) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            jdbc.query(
+                "SELECT * FROM public.list_all_vendor_dependent_systems(?)",
+                (rs, row) ->
+                    new VendorData.DependentSystemRecord(
+                        rs.getObject("vendor_id", UUID.class), rs.getString("name")),
+                tenantId));
+  }
+
   private static VendorData mapVendor(ResultSet rs, int row) throws SQLException {
     return new VendorData(
         rs.getObject("id", UUID.class),

@@ -34,6 +34,9 @@ public record VendorData(
   public record DependentSystem(
       UUID id, String name, @Nullable String dataHandled, @Nullable String residency) {}
 
+  /** One dependent-system name record with its vendor (bulk-read shape for projections, V20). */
+  public record DependentSystemRecord(UUID vendorId, String name) {}
+
   /** A dependent system as supplied by a caller (no id yet). */
   public record DependentSystemInput(
       String name, @Nullable String dataHandled, @Nullable String residency) {}

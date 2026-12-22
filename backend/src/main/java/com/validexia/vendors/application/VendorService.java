@@ -116,4 +116,9 @@ public class VendorService {
       UUID tenantId, UUID userId, UUID vendorId) {
     return vendors.listDependentSystems(tenantId, userId, vendorId);
   }
+
+  public List<VendorData.DependentSystemRecord> listAllDependentSystems(
+      UUID tenantId, UUID userId) {
+    return vendors.listAllDependentSystems(tenantId, userId);
+  }
 }

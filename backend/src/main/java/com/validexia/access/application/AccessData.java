@@ -69,6 +69,9 @@ public final class AccessData {
     }
   }
 
+  /** One active evidence link (grant -> document), bulk-read shape for projections (V20). */
+  public record ActiveEvidenceLink(UUID grantId, UUID documentId) {}
+
   /** Why a transition was refused, when the row's own status does not explain it (freeze §9). */
   public enum Blocker {
     NONE,
