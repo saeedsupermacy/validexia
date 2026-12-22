@@ -37,7 +37,14 @@ export interface ApiFourthParty {
  name: string;
  partyType: ApiPartyType;
  description: string | null;
+ status: ApiClaimStatus;
  createdByUserId: string;
+ verifiedByUserId: string | null;
+ verifiedAt: string | null;
+ verificationNote: string | null;
+ endedByUserId: string | null;
+ endedAt: string | null;
+ endReason: string | null;
  createdAt: string;
  updatedAt: string;
 }
@@ -186,6 +193,12 @@ export const fourthPartiesApi = {
 
  update: (id: string, payload: EntityPayload) =>
  api.patch<ApiFourthParty>(`/fourth-parties/${id}`, payload),
+
+ confirmEntity: (id: string, verificationNote: string) =>
+ api.post<ApiFourthParty>(`/fourth-parties/${id}/confirm`, { verificationNote }),
+
+ endEntity: (id: string, kind: 'revoke' | 'end', reason: string) =>
+ api.post<ApiFourthParty>(`/fourth-parties/${id}/${kind}`, { reason }),
 
  promote: (payload: PromotePayload) =>
  api.post<ApiPromotion>('/fourth-parties/promote-dependent-system', payload),

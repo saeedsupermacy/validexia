@@ -24,6 +24,7 @@ import {
  apiErrorMessage,
  loadDetail,
  loadFourthParties,
+ PAGE_SIZE,
  statusLabel,
 } from './service';
 import { ClaimActions } from './ClaimActions';
@@ -60,6 +61,8 @@ export function FourthPartiesWorkspace() {
  const [loadError, setLoadError] = useState<string | null>(null);
  const [staleError, setStaleError] = useState<string | null>(null);
  const [statusFilter, setStatusFilter] = useState('all');
+ const [entityOffset, setEntityOffset] = useState(0);
+ const [relationshipOffset, setRelationshipOffset] = useState(0);
  const [detail, setDetail] = useState<ApiFourthPartyDetail | null>(null);
  const [detailError, setDetailError] = useState<string | null>(null);
  const [entityForm, setEntityForm] = useState<
@@ -76,7 +79,7 @@ export function FourthPartiesWorkspace() {
  const request = scopeRef.current!.begin();
  try {
  const [result, vendorList] = await Promise.all([
- loadFourthParties(request.signal),
+ loadFourthParties(request.signal, entityOffset, relationshipOffset),
  vendorsApi.list(request.signal).catch(() => [] as ApiVendor[]),
  ]);
  if (!request.isLatest()) return;
@@ -102,7 +105,7 @@ export function FourthPartiesWorkspace() {
  useEffect(() => {
  const request = scopeRef.current!.begin();
  Promise.all([
- loadFourthParties(request.signal),
+ loadFourthParties(request.signal, entityOffset, relationshipOffset),
  vendorsApi.list(request.signal).catch(() => [] as ApiVendor[]),
  ])
  .then(([result, vendorList]) => {
@@ -124,7 +127,7 @@ export function FourthPartiesWorkspace() {
  if (request.isLatest()) setLoading(false);
  });
  return () => scopeRef.current?.abort();
- }, []);
+ }, [entityOffset, relationshipOffset]);
 
  const openDetail = useCallback(async (entityId: string) => {
  detailIdRef.current = entityId;
@@ -254,6 +257,7 @@ export function FourthPartiesWorkspace() {
  <p className="text-sm font-bold text-text-primary m-0">{entity.name}</p>
  <p className="text-xs text-text-secondary m-0">
  {PARTY_TYPE_LABELS[entity.partyType] ?? entity.partyType}
+ {' · '}{statusLabel(entity.status)}
  {entity.description ? ` · ${entity.description}` : ''}
  </p>
  </div>
@@ -265,8 +269,36 @@ export function FourthPartiesWorkspace() {
  Edit
  </Button>
  </div>
+ <div className="w-full">
+ <ClaimActions
+ kind="entity"
+ id={entity.id}
+ vendorId=""
+ status={entity.status}
+ createdByUserId={entity.createdByUserId}
+ tenant={tenant}
+ onChanged={() => void refresh()}
+ />
+ </div>
  </div>
  ))}
+ <div className="flex items-center justify-between pt-2">
+ <Button variant="secondary" size="sm" disabled={entityOffset === 0} onClick={() => setEntityOffset(Math.max(0, entityOffset - PAGE_SIZE))}>
+ Previous
+ </Button>
+ <span className="text-xs text-text-tertiary">
+ {entities.length === 0 ? 0 : entityOffset + 1}–{entityOffset + entities.length}
+ {overview ? ` of ${overview.fourthParties}` : ''}
+ </span>
+ <Button
+ variant="secondary"
+ size="sm"
+ disabled={entities.length < PAGE_SIZE}
+ onClick={() => setEntityOffset(entityOffset + PAGE_SIZE)}
+ >
+ Next
+ </Button>
+ </div>
  </CardContent>
  </Card>
 
@@ -327,6 +359,22 @@ export function FourthPartiesWorkspace() {
  />
  </div>
  ))}
+ <div className="flex items-center justify-between pt-2">
+ <Button variant="secondary" size="sm" disabled={relationshipOffset === 0} onClick={() => setRelationshipOffset(Math.max(0, relationshipOffset - PAGE_SIZE))}>
+ Previous
+ </Button>
+ <span className="text-xs text-text-tertiary">
+ {relationships.length === 0 ? 0 : relationshipOffset + 1}–{relationshipOffset + relationships.length}
+ </span>
+ <Button
+ variant="secondary"
+ size="sm"
+ disabled={relationships.length < PAGE_SIZE}
+ onClick={() => setRelationshipOffset(relationshipOffset + PAGE_SIZE)}
+ >
+ Next
+ </Button>
+ </div>
  </CardContent>
  </Card>
 

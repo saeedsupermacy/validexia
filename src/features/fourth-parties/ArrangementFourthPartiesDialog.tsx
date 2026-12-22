@@ -44,6 +44,8 @@ export function ArrangementFourthPartiesDialog({
  const [selectedRelationship, setSelectedRelationship] = useState('');
  const [busy, setBusy] = useState(false);
  const [error, setError] = useState<string | null>(null);
+ const [candidatesError, setCandidatesError] = useState<string | null>(null);
+ const [candidatesLoaded, setCandidatesLoaded] = useState(false);
  const scopeRef = useRef<LatestRequestScope | null>(null);
  if (scopeRef.current === null) scopeRef.current = new LatestRequestScope();
 
@@ -52,9 +54,7 @@ export function ArrangementFourthPartiesDialog({
  try {
  const [result, vendorRelationships] = await Promise.all([
  loadArrangementAssociations(arrangementId),
- fourthPartiesApi
- .listRelationships({ vendorId, limit: 500 })
- .catch(() => [] as ApiVendorFourthParty[]),
+ fourthPartiesApi.listRelationships({ vendorId, limit: 500 }),
  ]);
  if (!request.isLatest()) return;
  setAssociations(result.associations);
@@ -64,6 +64,8 @@ export function ArrangementFourthPartiesDialog({
  relationship => relationship.status !== 'REVOKED' && relationship.status !== 'ENDED',
  ),
  );
+ setCandidatesLoaded(true);
+ setCandidatesError(null);
  setError(null);
  } catch (loadError) {
  if (request.isLatest()) setError(apiErrorMessage(loadError));
@@ -83,14 +85,15 @@ export function ArrangementFourthPartiesDialog({
  });
  fourthPartiesApi
  .listRelationships({ vendorId, limit: 500 })
- .then(vendorRelationships =>
+ .then(vendorRelationships => {
  setRelationships(
  vendorRelationships.filter(
  relationship => relationship.status !== 'REVOKED' && relationship.status !== 'ENDED',
  ),
- ),
- )
- .catch(() => {});
+ );
+ setCandidatesLoaded(true);
+ })
+ .catch(loadError => setCandidatesError(apiErrorMessage(loadError)));
  return () => scopeRef.current?.abort();
  }, [arrangementId, vendorId]);
 
@@ -178,7 +181,13 @@ export function ArrangementFourthPartiesDialog({
  {busy ? 'Saving…' : 'Propose'}
  </Button>
  </div>
- {relationships.length === 0 && (
+ {candidatesError && (
+ <div role="alert" className="rounded-lg border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">
+ Candidate relationships could not be loaded ({candidatesError}). This does not mean the
+ vendor has none.
+ </div>
+ )}
+ {candidatesLoaded && !candidatesError && relationships.length === 0 && (
  <p className="text-xs text-text-tertiary m-0">
  This vendor has no live fourth-party relationship to associate yet — record one from the
  vendor record or the Fourth Parties workspace first.

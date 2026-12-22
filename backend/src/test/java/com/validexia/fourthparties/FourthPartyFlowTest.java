@@ -192,6 +192,30 @@ class FourthPartyFlowTest {
         .andExpect(jsonPath("$.status").value("UNVERIFIED"))
         .andExpect(jsonPath("$.sourceKind").value("VENDOR_PROVIDED"));
 
+    // The entity claim has its own lifecycle: born UNVERIFIED, proposer
+    // cannot confirm, another owner/admin can.
+    mvc.perform(
+            get("/api/v1/fourth-parties/" + entity)
+                .header("Authorization", "Bearer " + proposer)
+                .header("X-Tenant-Id", tenantId))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.entity.status").value("UNVERIFIED"));
+    postJson(
+        proposer,
+        tenantId,
+        "/api/v1/fourth-parties/" + entity + "/confirm",
+        "{\"verificationNote\":\"self\"}",
+        403);
+    JsonNode entityConfirmed =
+        postJson(
+            confirmer,
+            tenantId,
+            "/api/v1/fourth-parties/" + entity + "/confirm",
+            "{\"verificationNote\":\"registry check\"}",
+            200);
+    assertEquals("CONFIRMED", entityConfirmed.get("status").asText());
+    assertEquals(1, auditCount(tenantId, "FOURTH_PARTY_CONFIRMED"));
+
     String confirmPath = "/api/v1/fourth-parties/vendor-relationships/" + relationship + "/confirm";
     // The proposer can never confirm their own record, even as admin.
     postJson(proposer, tenantId, confirmPath, "{\"verificationNote\":\"looks right\"}", 403);
@@ -343,6 +367,21 @@ class FourthPartyFlowTest {
             + arrangement
             + "\"}",
         409);
+
+    // Changing the arrangement's vendor would strand the live association
+    // on another vendor's relationship: refused.
+    MvcResult vendorChange =
+        perform(
+            put("/api/v1/arrangements/" + arrangement)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"vendorId\":\""
+                        + otherVendor
+                        + "\",\"serviceName\":\"Cloud hosting\",\"materiality\":\"Material\","
+                        + "\"status\":\"Active\"}"),
+            proposer,
+            tenantId);
+    assertEquals(400, vendorChange.getResponse().getStatus());
 
     // Confirming the association does not confirm the vendor relationship.
     JsonNode confirmedAssociation =

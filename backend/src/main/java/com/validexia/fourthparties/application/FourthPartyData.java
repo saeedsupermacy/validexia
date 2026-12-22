@@ -20,7 +20,14 @@ public final class FourthPartyData {
       String name,
       String partyType,
       @Nullable String description,
+      String status,
       UUID createdByUserId,
+      @Nullable UUID verifiedByUserId,
+      @Nullable Instant verifiedAt,
+      @Nullable String verificationNote,
+      @Nullable UUID endedByUserId,
+      @Nullable Instant endedAt,
+      @Nullable String endReason,
       Instant createdAt,
       Instant updatedAt) {}
 

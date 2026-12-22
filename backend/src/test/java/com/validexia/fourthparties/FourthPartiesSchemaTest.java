@@ -68,7 +68,7 @@ class FourthPartiesSchemaTest {
         admin.queryForObject(
             "SELECT count(*) FROM pg_proc p JOIN pg_roles r ON r.oid = p.proowner"
                 + " WHERE p.proname IN ('create_fourth_party', 'update_fourth_party',"
-                + " 'get_fourth_party', 'list_fourth_parties', 'create_vendor_fourth_party',"
+                + " 'get_fourth_party', 'list_fourth_parties', 'confirm_fourth_party', 'end_fourth_party', 'create_vendor_fourth_party',"
                 + " 'update_vendor_fourth_party', 'confirm_vendor_fourth_party',"
                 + " 'end_vendor_fourth_party', 'get_vendor_fourth_party',"
                 + " 'list_vendor_fourth_parties', 'create_arrangement_fourth_party',"
@@ -81,6 +81,6 @@ class FourthPartiesSchemaTest {
                 + " 'list_arrangement_fourth_party_evidence', 'fourth_party_overview')"
                 + " AND r.rolname = 'validexia_fourth_parties_owner'",
             Integer.class);
-    assertEquals(23, count);
+    assertEquals(25, count);
   }
 }

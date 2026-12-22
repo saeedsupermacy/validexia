@@ -57,7 +57,14 @@ public class FourthPartyController {
       String name,
       String partyType,
       @Nullable String description,
+      String status,
       UUID createdByUserId,
+      @Nullable UUID verifiedByUserId,
+      @Nullable Instant verifiedAt,
+      @Nullable String verificationNote,
+      @Nullable UUID endedByUserId,
+      @Nullable Instant endedAt,
+      @Nullable String endReason,
       Instant createdAt,
       Instant updatedAt) {}
 
@@ -252,6 +259,40 @@ public class FourthPartyController {
         request.name(),
         request.partyType(),
         request.description());
+    return toView(requireEntity(tenantId, context.userId(), fourthPartyId));
+  }
+
+  @PostMapping("/{fourthPartyId}/confirm")
+  public EntityView confirmEntity(
+      @PathVariable UUID fourthPartyId, @RequestBody ConfirmRequest request) {
+    RequestContext.Context context = RequestContext.require();
+    UUID tenantId = requireTenant(context);
+    fourthParties.confirmFourthParty(
+        tenantId,
+        context.userId(),
+        context.tenantRole(),
+        fourthPartyId,
+        requireNote(request.verificationNote()));
+    return toView(requireEntity(tenantId, context.userId(), fourthPartyId));
+  }
+
+  @PostMapping("/{fourthPartyId}/revoke")
+  public EntityView revokeEntity(
+      @PathVariable UUID fourthPartyId, @RequestBody EndRequest request) {
+    return endEntity(fourthPartyId, "REVOKED", request);
+  }
+
+  @PostMapping("/{fourthPartyId}/end")
+  public EntityView endEntityEndpoint(
+      @PathVariable UUID fourthPartyId, @RequestBody EndRequest request) {
+    return endEntity(fourthPartyId, "ENDED", request);
+  }
+
+  private EntityView endEntity(UUID fourthPartyId, String newStatus, EndRequest request) {
+    RequestContext.Context context = RequestContext.require();
+    UUID tenantId = requireTenant(context);
+    fourthParties.endFourthParty(
+        tenantId, context.userId(), fourthPartyId, newStatus, requireReason(request.reason()));
     return toView(requireEntity(tenantId, context.userId(), fourthPartyId));
   }
 
@@ -646,7 +687,14 @@ public class FourthPartyController {
         entity.name(),
         entity.partyType(),
         entity.description(),
+        entity.status(),
         entity.createdByUserId(),
+        entity.verifiedByUserId(),
+        entity.verifiedAt(),
+        entity.verificationNote(),
+        entity.endedByUserId(),
+        entity.endedAt(),
+        entity.endReason(),
         entity.createdAt(),
         entity.updatedAt());
   }

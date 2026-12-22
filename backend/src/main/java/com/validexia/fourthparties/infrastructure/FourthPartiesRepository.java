@@ -107,6 +107,39 @@ public class FourthPartiesRepository {
                 offset));
   }
 
+  public boolean confirmFourthParty(
+      UUID tenantId, UUID userId, UUID fourthPartyId, String verificationNote) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            Boolean.TRUE.equals(
+                jdbc.queryForObject(
+                    "SELECT public.confirm_fourth_party(?, ?, ?, ?)",
+                    Boolean.class,
+                    tenantId,
+                    fourthPartyId,
+                    verificationNote,
+                    userId)));
+  }
+
+  public boolean endFourthParty(
+      UUID tenantId, UUID userId, UUID fourthPartyId, String newStatus, String reason) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            Boolean.TRUE.equals(
+                jdbc.queryForObject(
+                    "SELECT public.end_fourth_party(?, ?, ?, ?, ?)",
+                    Boolean.class,
+                    tenantId,
+                    fourthPartyId,
+                    newStatus,
+                    reason,
+                    userId)));
+  }
+
   // -- Vendor relationships ---------------------------------------------------
 
   public UUID createVendorRelationship(
@@ -477,7 +510,14 @@ public class FourthPartiesRepository {
         rs.getString("name"),
         rs.getString("party_type"),
         rs.getString("description"),
+        rs.getString("status"),
         rs.getObject("created_by_user_id", UUID.class),
+        rs.getObject("verified_by_user_id", UUID.class),
+        toInstantOrNull(rs.getObject("verified_at", OffsetDateTime.class)),
+        rs.getString("verification_note"),
+        rs.getObject("ended_by_user_id", UUID.class),
+        toInstantOrNull(rs.getObject("ended_at", OffsetDateTime.class)),
+        rs.getString("end_reason"),
         toInstant(rs.getObject("created_at", OffsetDateTime.class)),
         toInstant(rs.getObject("updated_at", OffsetDateTime.class)));
   }

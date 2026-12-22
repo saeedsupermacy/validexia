@@ -83,6 +83,10 @@ export function VendorFourthPartiesSection({ vendorId }: { vendorId: string }) {
 
  const promotedIds = new Set(
  (relationships ?? [])
+ .filter(
+ relationship =>
+ relationship.status === 'UNVERIFIED' || relationship.status === 'CONFIRMED',
+ )
  .map(relationship => relationship.sourceDependentSystemId)
  .filter((id): id is string => id !== null),
  );

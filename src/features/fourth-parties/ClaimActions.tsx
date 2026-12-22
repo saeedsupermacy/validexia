@@ -26,7 +26,7 @@ const inputCls =
 const labelCls = 'block text-xs font-semibold text-text-secondary mb-1';
 
 export interface ClaimActionsProps {
- kind: 'relationship' | 'association';
+ kind: 'entity' | 'relationship' | 'association';
  id: string;
  vendorId: string;
  status: ApiClaimStatus;
@@ -83,8 +83,16 @@ export function ClaimActions({
  if (request.isLatest()) setError(apiErrorMessage(loadError));
  });
  documentsApi
- .list(vendorId)
- .then(docs => setDocuments(docs.filter(doc => doc.processingStatus === 'Ready')))
+ .list()
+ .then(docs =>
+ setDocuments(
+ docs.filter(
+ doc =>
+ doc.processingStatus === 'Ready' &&
+ (doc.vendorId === null || doc.vendorId === vendorId),
+ ),
+ ),
+ )
  .catch(() => setDocuments([]));
  }
  }, [evidenceOpen, evidence, id, kind, vendorId]);
@@ -97,11 +105,13 @@ export function ClaimActions({
  setError(null);
  try {
  if (dialog === 'confirm') {
- if (kind === 'relationship') await fourthPartiesApi.confirmRelationship(id, note.trim());
+ if (kind === 'entity') await fourthPartiesApi.confirmEntity(id, note.trim());
+ else if (kind === 'relationship') await fourthPartiesApi.confirmRelationship(id, note.trim());
  else await fourthPartiesApi.confirmAssociation(id, note.trim());
  showToast('Record confirmed', 'success');
  } else {
- if (kind === 'relationship') await fourthPartiesApi.endRelationship(id, dialog, note.trim());
+ if (kind === 'entity') await fourthPartiesApi.endEntity(id, dialog, note.trim());
+ else if (kind === 'relationship') await fourthPartiesApi.endRelationship(id, dialog, note.trim());
  else await fourthPartiesApi.endAssociation(id, dialog, note.trim());
  showToast(dialog === 'revoke' ? 'Record revoked' : 'Record ended', 'success');
  }
@@ -172,9 +182,11 @@ export function ClaimActions({
  </Button>
  </>
  )}
+ {kind !== 'entity' && (
  <Button variant="secondary" size="sm" onClick={() => setEvidenceOpen(open => !open)}>
  Evidence{activeEvidence !== null ? ` (${activeEvidence})` : ''}
  </Button>
+ )}
  </div>
  {error && (
  <div role="alert" className="rounded-lg border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">

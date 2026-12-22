@@ -49,10 +49,31 @@ CREATE TABLE public.fourth_parties (
     name text NOT NULL,
     party_type text NOT NULL,
     description text,
+    status text NOT NULL DEFAULT 'UNVERIFIED',
     created_by_user_id uuid NOT NULL REFERENCES public.users(id),
+    verified_by_user_id uuid REFERENCES public.users(id),
+    verified_at timestamptz,
+    verification_note text,
+    ended_by_user_id uuid REFERENCES public.users(id),
+    ended_at timestamptz,
+    end_reason text,
     created_at timestamptz NOT NULL DEFAULT pg_catalog.now(),
     updated_at timestamptz NOT NULL DEFAULT pg_catalog.now(),
     UNIQUE (tenant_id, id),
+    CONSTRAINT chk_fourth_parties_status
+        CHECK (status IN ('UNVERIFIED', 'CONFIRMED', 'REVOKED', 'ENDED')),
+    CONSTRAINT chk_fourth_parties_verification_metadata
+        CHECK ((status = 'CONFIRMED' AND verified_by_user_id IS NOT NULL AND verified_at IS NOT NULL
+                AND verification_note IS NOT NULL
+                AND pg_catalog.char_length(pg_catalog.btrim(verification_note)) > 0
+                AND verified_by_user_id <> created_by_user_id)
+            OR (status <> 'CONFIRMED')),
+    CONSTRAINT chk_fourth_parties_ended_metadata
+        CHECK ((status IN ('REVOKED', 'ENDED') AND ended_by_user_id IS NOT NULL
+                AND ended_at IS NOT NULL AND end_reason IS NOT NULL
+                AND pg_catalog.char_length(pg_catalog.btrim(end_reason)) > 0)
+            OR (status NOT IN ('REVOKED', 'ENDED') AND ended_by_user_id IS NULL
+                AND ended_at IS NULL AND end_reason IS NULL)),
     CONSTRAINT chk_fourth_parties_name_nonempty
         CHECK (pg_catalog.char_length(pg_catalog.btrim(name)) > 0),
     CONSTRAINT chk_fourth_parties_party_type
@@ -318,6 +339,7 @@ DECLARE
     v_actor uuid;
     v_old_name text;
     v_old_type text;
+    v_old_status text;
 BEGIN
     IF pg_catalog.current_setting('app.tenant_id', true) IS DISTINCT FROM p_tenant_id::text THEN
         RAISE EXCEPTION 'tenant context mismatch';
@@ -336,15 +358,34 @@ BEGIN
                      AND m.status = 'active') THEN
         RAISE EXCEPTION 'actor is not an active member of the tenant';
     END IF;
-    SELECT f.name, f.party_type INTO v_old_name, v_old_type
+    SELECT f.name, f.party_type, f.status INTO v_old_name, v_old_type, v_old_status
     FROM public.fourth_parties f
     WHERE f.id = p_fourth_party_id AND f.tenant_id = p_tenant_id
     FOR UPDATE;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'fourth party not found in tenant';
     END IF;
+    IF v_old_status IN ('REVOKED', 'ENDED') THEN
+        RAISE EXCEPTION 'record is terminal';
+    END IF;
     UPDATE public.fourth_parties f
     SET name = p_name, party_type = p_party_type, description = p_description,
+        status = CASE WHEN v_old_status = 'CONFIRMED'
+                        AND (v_old_name IS DISTINCT FROM p_name
+                             OR v_old_type IS DISTINCT FROM p_party_type)
+                      THEN 'UNVERIFIED' ELSE f.status END,
+        verified_by_user_id = CASE WHEN v_old_status = 'CONFIRMED'
+                        AND (v_old_name IS DISTINCT FROM p_name
+                             OR v_old_type IS DISTINCT FROM p_party_type)
+                      THEN NULL ELSE f.verified_by_user_id END,
+        verified_at = CASE WHEN v_old_status = 'CONFIRMED'
+                        AND (v_old_name IS DISTINCT FROM p_name
+                             OR v_old_type IS DISTINCT FROM p_party_type)
+                      THEN NULL ELSE f.verified_at END,
+        verification_note = CASE WHEN v_old_status = 'CONFIRMED'
+                        AND (v_old_name IS DISTINCT FROM p_name
+                             OR v_old_type IS DISTINCT FROM p_party_type)
+                      THEN NULL ELSE f.verification_note END,
         updated_at = pg_catalog.now()
     WHERE f.id = p_fourth_party_id AND f.tenant_id = p_tenant_id;
     -- A material identity change (name or type) invalidates prior
@@ -366,7 +407,7 @@ GRANT EXECUTE ON FUNCTION public.update_fourth_party(uuid, uuid, text, text, tex
 ALTER FUNCTION public.update_fourth_party(uuid, uuid, text, text, text, uuid) OWNER TO validexia_fourth_parties_owner;
 
 CREATE FUNCTION public.get_fourth_party(p_tenant_id uuid, p_fourth_party_id uuid)
-RETURNS TABLE (id uuid, name text, party_type text, description text, created_by_user_id uuid, created_at timestamptz, updated_at timestamptz)
+RETURNS TABLE (id uuid, name text, party_type text, description text, status text, created_by_user_id uuid, verified_by_user_id uuid, verified_at timestamptz, verification_note text, ended_by_user_id uuid, ended_at timestamptz, end_reason text, created_at timestamptz, updated_at timestamptz)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
@@ -374,7 +415,7 @@ BEGIN
         RAISE EXCEPTION 'tenant context mismatch';
     END IF;
     RETURN QUERY
-    SELECT f.id, f.name, f.party_type, f.description, f.created_by_user_id, f.created_at, f.updated_at
+    SELECT f.id, f.name, f.party_type, f.description, f.status, f.created_by_user_id, f.verified_by_user_id, f.verified_at, f.verification_note, f.ended_by_user_id, f.ended_at, f.end_reason, f.created_at, f.updated_at
     FROM public.fourth_parties f
     WHERE f.id = p_fourth_party_id AND f.tenant_id = p_tenant_id;
 END $$;
@@ -383,7 +424,7 @@ GRANT EXECUTE ON FUNCTION public.get_fourth_party(uuid, uuid) TO validexia_app;
 ALTER FUNCTION public.get_fourth_party(uuid, uuid) OWNER TO validexia_fourth_parties_owner;
 
 CREATE FUNCTION public.list_fourth_parties(p_tenant_id uuid, p_party_type text, p_limit int, p_offset int)
-RETURNS TABLE (id uuid, name text, party_type text, description text, created_by_user_id uuid, created_at timestamptz, updated_at timestamptz)
+RETURNS TABLE (id uuid, name text, party_type text, description text, status text, created_by_user_id uuid, verified_by_user_id uuid, verified_at timestamptz, verification_note text, ended_by_user_id uuid, ended_at timestamptz, end_reason text, created_at timestamptz, updated_at timestamptz)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
@@ -391,7 +432,7 @@ BEGIN
         RAISE EXCEPTION 'tenant context mismatch';
     END IF;
     RETURN QUERY
-    SELECT f.id, f.name, f.party_type, f.description, f.created_by_user_id, f.created_at, f.updated_at
+    SELECT f.id, f.name, f.party_type, f.description, f.status, f.created_by_user_id, f.verified_by_user_id, f.verified_at, f.verification_note, f.ended_by_user_id, f.ended_at, f.end_reason, f.created_at, f.updated_at
     FROM public.fourth_parties f
     WHERE f.tenant_id = p_tenant_id
       AND (p_party_type IS NULL OR f.party_type = p_party_type)
@@ -1195,6 +1236,172 @@ END $$;
 REVOKE ALL ON FUNCTION public.list_arrangement_fourth_party_evidence(uuid, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.list_arrangement_fourth_party_evidence(uuid, uuid) TO validexia_app;
 ALTER FUNCTION public.list_arrangement_fourth_party_evidence(uuid, uuid) OWNER TO validexia_fourth_parties_owner;
+
+CREATE FUNCTION public.confirm_fourth_party(p_tenant_id uuid, p_fourth_party_id uuid, p_verification_note text, p_actor_id uuid)
+RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+    v_actor uuid;
+    v_status text;
+    v_proposer uuid;
+BEGIN
+    IF pg_catalog.current_setting('app.tenant_id', true) IS DISTINCT FROM p_tenant_id::text THEN
+        RAISE EXCEPTION 'tenant context mismatch';
+    END IF;
+    IF pg_catalog.current_setting('app.user_id', true) IS NULL
+        OR pg_catalog.btrim(pg_catalog.current_setting('app.user_id', true)) = ''
+        OR NOT pg_catalog.pg_input_is_valid(pg_catalog.current_setting('app.user_id', true), 'uuid') THEN
+        RAISE EXCEPTION 'actor context mismatch';
+    END IF;
+    v_actor := pg_catalog.current_setting('app.user_id', true)::uuid;
+    IF p_actor_id IS DISTINCT FROM v_actor THEN
+        RAISE EXCEPTION 'actor context mismatch';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.memberships m
+                   WHERE m.user_id = v_actor AND m.tenant_id = p_tenant_id
+                     AND m.status = 'active') THEN
+        RAISE EXCEPTION 'actor is not an active member of the tenant';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.memberships m
+                   WHERE m.user_id = v_actor AND m.tenant_id = p_tenant_id
+                     AND m.status = 'active' AND m.role IN ('owner', 'admin')) THEN
+        RAISE EXCEPTION 'actor is not permitted to confirm fourth-party records';
+    END IF;
+    IF p_verification_note IS NULL OR pg_catalog.btrim(p_verification_note) = '' THEN
+        RAISE EXCEPTION 'verification note is required';
+    END IF;
+    SELECT f.status, f.created_by_user_id INTO v_status, v_proposer
+    FROM public.fourth_parties f
+    WHERE f.id = p_fourth_party_id AND f.tenant_id = p_tenant_id
+    FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'fourth party not found in tenant';
+    END IF;
+    IF v_status = 'CONFIRMED' THEN
+        RETURN false;
+    END IF;
+    IF v_status IN ('REVOKED', 'ENDED') THEN
+        RAISE EXCEPTION 'record is terminal and cannot be confirmed';
+    END IF;
+    IF v_proposer = v_actor THEN
+        RAISE EXCEPTION 'proposer cannot confirm their own record';
+    END IF;
+    UPDATE public.fourth_parties f
+    SET status = 'CONFIRMED', verified_by_user_id = v_actor,
+        verified_at = pg_catalog.now(), verification_note = p_verification_note,
+        updated_at = pg_catalog.now()
+    WHERE f.id = p_fourth_party_id AND f.tenant_id = p_tenant_id;
+    RETURN true;
+END $$;
+REVOKE ALL ON FUNCTION public.confirm_fourth_party(uuid, uuid, text, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.confirm_fourth_party(uuid, uuid, text, uuid) TO validexia_app;
+ALTER FUNCTION public.confirm_fourth_party(uuid, uuid, text, uuid) OWNER TO validexia_fourth_parties_owner;
+
+CREATE FUNCTION public.end_fourth_party(p_tenant_id uuid, p_fourth_party_id uuid, p_new_status text, p_reason text, p_actor_id uuid)
+RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+    v_actor uuid;
+    v_status text;
+    v_proposer uuid;
+BEGIN
+    IF pg_catalog.current_setting('app.tenant_id', true) IS DISTINCT FROM p_tenant_id::text THEN
+        RAISE EXCEPTION 'tenant context mismatch';
+    END IF;
+    IF pg_catalog.current_setting('app.user_id', true) IS NULL
+        OR pg_catalog.btrim(pg_catalog.current_setting('app.user_id', true)) = ''
+        OR NOT pg_catalog.pg_input_is_valid(pg_catalog.current_setting('app.user_id', true), 'uuid') THEN
+        RAISE EXCEPTION 'actor context mismatch';
+    END IF;
+    v_actor := pg_catalog.current_setting('app.user_id', true)::uuid;
+    IF p_actor_id IS DISTINCT FROM v_actor THEN
+        RAISE EXCEPTION 'actor context mismatch';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.memberships m
+                   WHERE m.user_id = v_actor AND m.tenant_id = p_tenant_id
+                     AND m.status = 'active') THEN
+        RAISE EXCEPTION 'actor is not an active member of the tenant';
+    END IF;
+    IF p_new_status NOT IN ('REVOKED', 'ENDED') THEN
+        RAISE EXCEPTION 'new status must be REVOKED or ENDED';
+    END IF;
+    IF p_reason IS NULL OR pg_catalog.btrim(p_reason) = '' THEN
+        RAISE EXCEPTION 'end reason is required';
+    END IF;
+    SELECT f.status INTO v_status
+    FROM public.fourth_parties f
+    WHERE f.id = p_fourth_party_id AND f.tenant_id = p_tenant_id
+    FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'fourth party not found in tenant';
+    END IF;
+    IF v_status IN ('REVOKED', 'ENDED') THEN
+        RETURN false;
+    END IF;
+    UPDATE public.fourth_parties f
+    SET status = p_new_status, ended_by_user_id = v_actor,
+        ended_at = pg_catalog.now(), end_reason = p_reason,
+        updated_at = pg_catalog.now()
+    WHERE f.id = p_fourth_party_id AND f.tenant_id = p_tenant_id;
+    RETURN true;
+END $$;
+REVOKE ALL ON FUNCTION public.end_fourth_party(uuid, uuid, text, text, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.end_fourth_party(uuid, uuid, text, text, uuid) TO validexia_app;
+ALTER FUNCTION public.end_fourth_party(uuid, uuid, text, text, uuid) OWNER TO validexia_fourth_parties_owner;
+
+-- Vendor consistency must survive arrangement updates, not just
+-- association creation: replacing update_arrangement (V18) with the same
+-- body plus a guard that refuses a vendor change which would strand a
+-- live association on a relationship of a different vendor. The
+-- arrangements owner gets SELECT on the two fourth-party tables for this
+-- check only (FORCE RLS keeps it tenant-bound).
+GRANT SELECT ON public.arrangement_fourth_parties TO validexia_arrangements_owner;
+GRANT SELECT ON public.vendor_fourth_parties TO validexia_arrangements_owner;
+
+CREATE OR REPLACE FUNCTION public.update_arrangement(
+    p_tenant_id uuid, p_arrangement_id uuid, p_vendor_id uuid, p_service_name text,
+    p_business_function text, p_description text, p_materiality text,
+    p_materiality_basis text, p_owner_user_id uuid, p_status text,
+    p_start_date date, p_end_date date)
+RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE v_rows int;
+BEGIN
+    IF pg_catalog.current_setting('app.tenant_id', true) IS DISTINCT FROM p_tenant_id::text THEN
+        RAISE EXCEPTION 'tenant context mismatch';
+    END IF;
+    IF p_owner_user_id IS NOT NULL
+        AND EXISTS (SELECT 1 FROM public.users u WHERE u.id = p_owner_user_id)
+        AND NOT EXISTS (
+            SELECT 1 FROM public.memberships m
+            WHERE m.user_id = p_owner_user_id AND m.tenant_id = p_tenant_id) THEN
+        RAISE EXCEPTION 'owner is not a member of the tenant'
+            USING ERRCODE = 'foreign_key_violation';
+    END IF;
+    IF EXISTS (
+        SELECT 1
+        FROM public.arrangement_fourth_parties a
+        JOIN public.vendor_fourth_parties r
+          ON r.tenant_id = a.tenant_id AND r.id = a.vendor_fourth_party_id
+        WHERE a.tenant_id = p_tenant_id AND a.arrangement_id = p_arrangement_id
+          AND a.status IN ('UNVERIFIED', 'CONFIRMED')
+          AND r.vendor_id IS DISTINCT FROM p_vendor_id) THEN
+        RAISE EXCEPTION 'arrangement has fourth-party associations for a different vendor';
+    END IF;
+    UPDATE public.third_party_arrangements
+    SET vendor_id = p_vendor_id, service_name = p_service_name,
+        business_function = p_business_function, description = p_description,
+        materiality = p_materiality, materiality_basis = p_materiality_basis,
+        owner_user_id = p_owner_user_id, status = p_status,
+        start_date = p_start_date, end_date = p_end_date,
+        updated_at = pg_catalog.now()
+    WHERE id = p_arrangement_id AND tenant_id = p_tenant_id;
+    GET DIAGNOSTICS v_rows = ROW_COUNT;
+    RETURN v_rows = 1;
+END $$;
 
 CREATE FUNCTION public.fourth_party_overview(p_tenant_id uuid)
 RETURNS TABLE (fourth_parties bigint, relationships_unverified bigint, relationships_confirmed bigint, relationships_revoked bigint, relationships_ended bigint, associations_unverified bigint, associations_confirmed bigint, associations_revoked bigint, associations_ended bigint, evidence_links bigint, promotions bigint, dependent_system_names bigint)

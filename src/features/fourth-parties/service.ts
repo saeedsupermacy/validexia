@@ -45,6 +45,7 @@ function parseEntity(raw: unknown): ApiFourthParty {
  requireString(record, 'id', 'fourth party');
  requireString(record, 'name', 'fourth party');
  requireString(record, 'partyType', 'fourth party');
+ requireStatus(record, 'fourth party');
  return raw as ApiFourthParty;
 }
 
@@ -77,12 +78,18 @@ export interface FourthPartiesLoad {
  tenant: TenantContext;
 }
 
-export async function loadFourthParties(signal?: AbortSignal): Promise<FourthPartiesLoad> {
+export const PAGE_SIZE = 100;
+
+export async function loadFourthParties(
+ signal?: AbortSignal,
+ entityOffset = 0,
+ relationshipOffset = 0,
+): Promise<FourthPartiesLoad> {
  const tenant = await ensureTenantContext();
  const [overview, entities, relationships] = await Promise.all([
  fourthPartiesApi.overview(signal),
- fourthPartiesApi.list(undefined, 500, 0, signal),
- fourthPartiesApi.listRelationships({ limit: 500 }, signal),
+ fourthPartiesApi.list(undefined, PAGE_SIZE, entityOffset, signal),
+ fourthPartiesApi.listRelationships({ limit: PAGE_SIZE, offset: relationshipOffset }, signal),
  ]);
  const overviewRecord = asRecord(overview, 'fourth-party overview');
  for (const field of ['fourthParties', 'relationshipsUnverified', 'relationshipsConfirmed']) {

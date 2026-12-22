@@ -127,16 +127,70 @@ public class FourthPartyService {
     }
     List<FourthPartyData.VendorRelationship> relationships =
         fourthParties.listVendorRelationships(tenantId, userId, null, fourthPartyId, null, 500, 0);
-    List<FourthPartyData.ArrangementAssociation> associations =
-        relationships.stream()
-            .flatMap(
-                relationship ->
-                    fourthParties
-                        .listArrangementAssociations(
-                            tenantId, userId, null, relationship.id(), null, 500, 0)
-                        .stream())
-            .toList();
+    // Global cap across the whole detail response (not per relationship),
+    // and stop querying once it is reached.
+    List<FourthPartyData.ArrangementAssociation> associations = new java.util.ArrayList<>();
+    for (FourthPartyData.VendorRelationship relationship : relationships) {
+      if (associations.size() >= 500) {
+        break;
+      }
+      associations.addAll(
+          fourthParties.listArrangementAssociations(
+              tenantId, userId, null, relationship.id(), null, 500 - associations.size(), 0));
+    }
     return Optional.of(new FourthPartyData.Detail(entity.get(), relationships, associations));
+  }
+
+  public boolean confirmFourthParty(
+      UUID tenantId,
+      UUID userId,
+      @Nullable String tenantRole,
+      UUID fourthPartyId,
+      String verificationNote) {
+    ReviewerRole.require(tenantRole);
+    FourthPartyData.Entity current =
+        fourthParties
+            .getFourthParty(tenantId, userId, fourthPartyId)
+            .orElseThrow(() -> notFound("fourth_party_not_found", fourthPartyId));
+    requireNotProposer(current.createdByUserId(), userId);
+    return inTransaction(
+        tenantId,
+        userId,
+        () -> {
+          boolean applied =
+              fourthParties.confirmFourthParty(tenantId, userId, fourthPartyId, verificationNote);
+          if (applied) {
+            audit.appendForTenant(
+                tenantId,
+                userId,
+                "FOURTH_PARTY_CONFIRMED",
+                "fourth_party",
+                fourthPartyId.toString(),
+                details("previousStatus", "UNVERIFIED", "newStatus", "CONFIRMED"));
+          }
+          return applied;
+        });
+  }
+
+  public boolean endFourthParty(
+      UUID tenantId, UUID userId, UUID fourthPartyId, String newStatus, String reason) {
+    return inTransaction(
+        tenantId,
+        userId,
+        () -> {
+          boolean applied =
+              fourthParties.endFourthParty(tenantId, userId, fourthPartyId, newStatus, reason);
+          if (applied) {
+            audit.appendForTenant(
+                tenantId,
+                userId,
+                "REVOKED".equals(newStatus) ? "FOURTH_PARTY_REVOKED" : "FOURTH_PARTY_ENDED",
+                "fourth_party",
+                fourthPartyId.toString(),
+                details("newStatus", newStatus));
+          }
+          return applied;
+        });
   }
 
   // -- Vendor relationships ---------------------------------------------------

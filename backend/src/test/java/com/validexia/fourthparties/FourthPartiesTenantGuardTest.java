@@ -59,6 +59,8 @@ class FourthPartiesTenantGuardTest {
       "SELECT public.update_fourth_party(?, ?, 'X', 'SUBPROCESSOR', null, ?)",
       "SELECT * FROM public.get_fourth_party(?, ?)",
       "SELECT * FROM public.list_fourth_parties(?, null, 10, 0)",
+      "SELECT public.confirm_fourth_party(?, ?, 'note', ?)",
+      "SELECT public.end_fourth_party(?, ?, 'ENDED', 'reason', ?)",
       "SELECT public.create_vendor_fourth_party(?, ?, ?, 'SUBCONTRACTOR', null, null, null,"
           + " 'CUSTOMER_ENTERED', null, ?)",
       "SELECT public.update_vendor_fourth_party(?, ?, 'SUBCONTRACTOR', null, null, null, ?)",
