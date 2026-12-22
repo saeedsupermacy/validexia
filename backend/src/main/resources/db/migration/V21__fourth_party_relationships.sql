@@ -749,10 +749,16 @@ BEGIN
     IF v_rel_status IN ('REVOKED', 'ENDED') THEN
         RAISE EXCEPTION 'relationship is terminal';
     END IF;
+    -- Serialize against arrangement vendor changes (update_arrangement
+    -- takes the same advisory lock): the fourth-parties owner holds
+    -- SELECT only on arrangements, so a row lock is not available here.
+    PERFORM pg_catalog.pg_advisory_xact_lock(
+        pg_catalog.hashtextextended(
+            'arrangement-fourth-parties:' || p_tenant_id::text || ':' || p_arrangement_id::text,
+            0));
     SELECT ar.vendor_id INTO v_arr_vendor
     FROM public.third_party_arrangements ar
-    WHERE ar.id = p_arrangement_id AND ar.tenant_id = p_tenant_id
-    FOR SHARE;
+    WHERE ar.id = p_arrangement_id AND ar.tenant_id = p_tenant_id;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'arrangement not found in tenant';
     END IF;
@@ -1391,6 +1397,10 @@ BEGIN
         RAISE EXCEPTION 'owner is not a member of the tenant'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
+    PERFORM pg_catalog.pg_advisory_xact_lock(
+        pg_catalog.hashtextextended(
+            'arrangement-fourth-parties:' || p_tenant_id::text || ':' || p_arrangement_id::text,
+            0));
     PERFORM 1 FROM public.third_party_arrangements ar
     WHERE ar.id = p_arrangement_id AND ar.tenant_id = p_tenant_id
     FOR UPDATE;
