@@ -358,6 +358,20 @@ public class FourthPartiesRepository {
                 offset));
   }
 
+  public List<FourthPartyData.ArrangementAssociation> listAssociationsForEntity(
+      UUID tenantId, UUID userId, UUID fourthPartyId, int limit) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            jdbc.query(
+                "SELECT * FROM public.list_arrangement_fourth_parties_for_entity(?, ?, ?)",
+                FourthPartiesRepository::mapArrangementAssociation,
+                tenantId,
+                fourthPartyId,
+                limit));
+  }
+
   // -- Promotion + overview ----------------------------------------------------
 
   public FourthPartyData.Promotion promoteDependentSystem(

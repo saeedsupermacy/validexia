@@ -78,9 +78,9 @@ class FourthPartiesSchemaTest {
                 + " 'unlink_vendor_fourth_party_evidence', 'list_vendor_fourth_party_evidence',"
                 + " 'link_arrangement_fourth_party_evidence',"
                 + " 'unlink_arrangement_fourth_party_evidence',"
-                + " 'list_arrangement_fourth_party_evidence', 'fourth_party_overview')"
+                + " 'list_arrangement_fourth_party_evidence', 'fourth_party_overview', 'list_arrangement_fourth_parties_for_entity')"
                 + " AND r.rolname = 'validexia_fourth_parties_owner'",
             Integer.class);
-    assertEquals(25, count);
+    assertEquals(26, count);
   }
 }

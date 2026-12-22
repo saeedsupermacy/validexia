@@ -1427,6 +1427,34 @@ BEGIN
     RETURN v_rows = 1;
 END $$;
 
+CREATE FUNCTION public.list_arrangement_fourth_parties_for_entity(
+    p_tenant_id uuid, p_fourth_party_id uuid, p_limit int)
+RETURNS TABLE (id uuid, vendor_fourth_party_id uuid, arrangement_id uuid, arrangement_service_name text, arrangement_materiality text, vendor_id uuid, fourth_party_id uuid, fourth_party_name text, relationship_status text, status text, created_by_user_id uuid, verified_by_user_id uuid, verified_at timestamptz, verification_note text, ended_by_user_id uuid, ended_at timestamptz, end_reason text, created_at timestamptz, updated_at timestamptz)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+    IF pg_catalog.current_setting('app.tenant_id', true) IS DISTINCT FROM p_tenant_id::text THEN
+        RAISE EXCEPTION 'tenant context mismatch';
+    END IF;
+    RETURN QUERY
+    SELECT a.id, a.vendor_fourth_party_id, a.arrangement_id, ar.service_name, ar.materiality,
+           r.vendor_id, r.fourth_party_id, f.name, r.status, a.status, a.created_by_user_id,
+           a.verified_by_user_id, a.verified_at, a.verification_note, a.ended_by_user_id,
+           a.ended_at, a.end_reason, a.created_at, a.updated_at
+    FROM public.arrangement_fourth_parties a
+    JOIN public.vendor_fourth_parties r
+      ON r.tenant_id = a.tenant_id AND r.id = a.vendor_fourth_party_id
+    JOIN public.fourth_parties f ON f.tenant_id = a.tenant_id AND f.id = r.fourth_party_id
+    JOIN public.third_party_arrangements ar
+      ON ar.tenant_id = a.tenant_id AND ar.id = a.arrangement_id
+    WHERE a.tenant_id = p_tenant_id AND r.fourth_party_id = p_fourth_party_id
+    ORDER BY a.updated_at DESC, a.id
+    LIMIT p_limit;
+END $$;
+REVOKE ALL ON FUNCTION public.list_arrangement_fourth_parties_for_entity(uuid, uuid, int) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.list_arrangement_fourth_parties_for_entity(uuid, uuid, int) TO validexia_app;
+ALTER FUNCTION public.list_arrangement_fourth_parties_for_entity(uuid, uuid, int) OWNER TO validexia_fourth_parties_owner;
+
 CREATE FUNCTION public.fourth_party_overview(p_tenant_id uuid)
 RETURNS TABLE (fourth_parties bigint, relationships_unverified bigint, relationships_confirmed bigint, relationships_revoked bigint, relationships_ended bigint, associations_unverified bigint, associations_confirmed bigint, associations_revoked bigint, associations_ended bigint, evidence_links bigint, promotions bigint, dependent_system_names bigint)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp

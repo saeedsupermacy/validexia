@@ -88,10 +88,16 @@ public class FourthPartyService {
           FourthPartyData.Entity before =
               fourthParties.getFourthParty(tenantId, userId, fourthPartyId).orElse(null);
           Map<UUID, FourthPartyData.VendorRelationship> confirmedBefore = new LinkedHashMap<>();
-          for (FourthPartyData.VendorRelationship relationship :
-              fourthParties.listVendorRelationships(
-                  tenantId, userId, null, fourthPartyId, "CONFIRMED", 500, 0)) {
-            confirmedBefore.put(relationship.id(), relationship);
+          for (int offset = 0; ; offset += 500) {
+            List<FourthPartyData.VendorRelationship> page =
+                fourthParties.listVendorRelationships(
+                    tenantId, userId, null, fourthPartyId, "CONFIRMED", 500, offset);
+            for (FourthPartyData.VendorRelationship relationship : page) {
+              confirmedBefore.put(relationship.id(), relationship);
+            }
+            if (page.size() < 500) {
+              break;
+            }
           }
           List<UUID> reverted =
               fourthParties.updateFourthParty(
@@ -164,13 +170,9 @@ public class FourthPartyService {
     }
     List<FourthPartyData.VendorRelationship> relationships =
         fourthParties.listVendorRelationships(tenantId, userId, null, fourthPartyId, null, 500, 0);
-    // Global cap across the whole detail response (not per relationship),
-    // and stop querying once it is reached.
-    List<FourthPartyData.ArrangementAssociation> associations = new java.util.ArrayList<>();
-    for (FourthPartyData.VendorRelationship relationship : relationships) {
-      if (associations.size() >= 500) {
-        break;
-      }
+    // One bounded query for the whole detail response (global cap 500).
+    List<FourthPartyData.ArrangementAssociation> associations =
+        fourthParties.listAssociationsForEntity(tenantId, userId, fourthPartyId, 500);
       associations.addAll(
           fourthParties.listArrangementAssociations(
               tenantId, userId, null, relationship.id(), null, 500 - associations.size(), 0));
@@ -762,6 +764,9 @@ public class FourthPartyService {
               byConstraint);
         }
         String message = serverError.getMessage() == null ? "" : serverError.getMessage();
+        if (message.contains("terminal")) {
+          return new ApiException(HttpStatus.CONFLICT, "transition_not_allowed", message);
+        }
         if (message.contains("not found in tenant")) {
           return new ApiException(HttpStatus.NOT_FOUND, "not_found", message);
         }
@@ -773,7 +778,7 @@ public class FourthPartyService {
             || message.contains("actor context mismatch")) {
           return ApiException.forbidden("FORBIDDEN", message);
         }
-        if (message.contains("terminal") || message.contains("already linked")) {
+        if (message.contains("already linked")) {
           return new ApiException(HttpStatus.CONFLICT, "transition_not_allowed", message);
         }
         if (message.contains("different vendor")

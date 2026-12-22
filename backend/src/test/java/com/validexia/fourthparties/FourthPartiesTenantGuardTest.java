@@ -81,7 +81,8 @@ class FourthPartiesTenantGuardTest {
       "SELECT public.link_arrangement_fourth_party_evidence(?, ?, ?, ?)",
       "SELECT public.unlink_arrangement_fourth_party_evidence(?, ?, ?)",
       "SELECT * FROM public.list_arrangement_fourth_party_evidence(?, ?)",
-      "SELECT * FROM public.fourth_party_overview(?)"
+      "SELECT * FROM public.fourth_party_overview(?)",
+      "SELECT * FROM public.list_arrangement_fourth_parties_for_entity(?, ?, 10)"
     };
     JdbcTemplate session = appSession();
     try {
