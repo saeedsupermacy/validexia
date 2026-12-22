@@ -1,5 +1,6 @@
 package com.validexia.access.application;
 
+import com.validexia.access.application.AccessData.ActiveEvidenceLink;
 import com.validexia.access.application.AccessData.Blocker;
 import com.validexia.access.application.AccessData.GrantData;
 import com.validexia.access.application.AccessData.LinkData;
@@ -393,6 +394,11 @@ public class AccessService {
                                   "access grant not found in tenant"));
                   return access.listEvidence(tenantId, grantId);
                 }));
+  }
+
+  /** Every active evidence link in the tenant (V20 bulk read for dependency projection). */
+  public List<ActiveEvidenceLink> listActiveEvidenceLinks(UUID tenantId, UUID userId) {
+    return call(() -> read(tenantId, userId, () -> access.listActiveEvidenceLinks(tenantId)));
   }
 
   // --- Internals ----------------------------------------------------------------

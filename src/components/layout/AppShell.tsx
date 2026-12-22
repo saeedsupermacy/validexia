@@ -124,7 +124,7 @@ function SidebarContent({ isDesktopCollapsed, isMobileMenuOpen, setIsDesktopColl
  <NavSection title="Intelligence" isOpen={isExpanded}>
  <NavItem 
  icon={<Network size={18} strokeWidth={1.5} />} 
- label="Dependencies" 
+ label="Dependency Intelligence" 
  isOpen={isExpanded} 
  active={currentView === 'dependencies'} 
  onClick={() => { onSelectView?.('dependencies'); setIsMobileMenuOpen(false); }}

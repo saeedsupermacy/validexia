@@ -256,6 +256,19 @@ public class AccessRepository {
         grantId);
   }
 
+  /**
+   * Every active evidence link in the tenant in one call (V20), so portfolio projections never
+   * issue one evidence query per grant.
+   */
+  public List<AccessData.ActiveEvidenceLink> listActiveEvidenceLinks(UUID tenantId) {
+    return jdbc.query(
+        "SELECT * FROM public.list_active_access_grant_evidence(?)",
+        (rs, row) ->
+            new AccessData.ActiveEvidenceLink(
+                rs.getObject("grant_id", UUID.class), rs.getObject("document_id", UUID.class)),
+        tenantId);
+  }
+
   // --- Row mappers --------------------------------------------------------------
 
   private static AccessData.SystemData mapSystem(ResultSet rs, int row) throws SQLException {

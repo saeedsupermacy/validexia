@@ -83,7 +83,7 @@ export default function App() {
  'monitoring': "Continuous Monitoring",
  'ai-playground': "AI Assistant",
  'remediation': "Remediation",
- 'dependencies': "Dependencies",
+ 'dependencies': "Dependency Intelligence",
  'fourth-parties': "Fourth Parties",
  'decisions': "Decisions",
  'audit-log': "Audit Log",
