@@ -40,17 +40,15 @@ public class FourthPartyService {
 
   private final FourthPartiesRepository fourthParties;
   private final AuditService audit;
-  private final ObjectMapper json;
+  private static final ObjectMapper JSON = new ObjectMapper();
   private final TransactionTemplate transactions;
 
   public FourthPartyService(
       FourthPartiesRepository fourthParties,
       AuditService audit,
-      ObjectMapper json,
       PlatformTransactionManager transactionManager) {
     this.fourthParties = fourthParties;
     this.audit = audit;
-    this.json = json;
     this.transactions = new TransactionTemplate(transactionManager);
   }
 
@@ -596,7 +594,7 @@ public class FourthPartyService {
       map.put(String.valueOf(keyValues[i]), keyValues[i + 1]);
     }
     try {
-      return json.writeValueAsString(map);
+      return JSON.writeValueAsString(map);
     } catch (JsonProcessingException e) {
       throw new IllegalStateException("audit details are not serializable", e);
     }
