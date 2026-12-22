@@ -84,12 +84,16 @@ export async function loadFourthParties(
  signal?: AbortSignal,
  entityOffset = 0,
  relationshipOffset = 0,
+ relationshipStatus?: string,
 ): Promise<FourthPartiesLoad> {
  const tenant = await ensureTenantContext();
  const [overview, entities, relationships] = await Promise.all([
  fourthPartiesApi.overview(signal),
  fourthPartiesApi.list(undefined, PAGE_SIZE, entityOffset, signal),
- fourthPartiesApi.listRelationships({ limit: PAGE_SIZE, offset: relationshipOffset }, signal),
+ fourthPartiesApi.listRelationships(
+ { limit: PAGE_SIZE, offset: relationshipOffset, status: relationshipStatus },
+ signal,
+ ),
  ]);
  const overviewRecord = asRecord(overview, 'fourth-party overview');
  for (const field of ['fourthParties', 'relationshipsUnverified', 'relationshipsConfirmed']) {

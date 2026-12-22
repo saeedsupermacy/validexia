@@ -1,5 +1,5 @@
 // src/features/fourth-parties/FourthPartiesWorkspace.tsx
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Network, Plus } from 'lucide-react';
 import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Eyebrow } from '../../shared/ui/core';
 import { Dialog } from '../../shared/ui/Dialog';
@@ -79,7 +79,7 @@ export function FourthPartiesWorkspace() {
  const request = scopeRef.current!.begin();
  try {
  const [result, vendorList] = await Promise.all([
- loadFourthParties(request.signal, entityOffset, relationshipOffset),
+ loadFourthParties(request.signal, entityOffset, relationshipOffset, statusFilter === 'all' ? undefined : statusFilter),
  vendorsApi.list(request.signal).catch(() => [] as ApiVendor[]),
  ]);
  if (!request.isLatest()) return;
@@ -100,12 +100,12 @@ export function FourthPartiesWorkspace() {
  } finally {
  if (request.isLatest()) setLoading(false);
  }
- }, []);
+ }, [entityOffset, relationshipOffset, statusFilter]);
 
  useEffect(() => {
  const request = scopeRef.current!.begin();
  Promise.all([
- loadFourthParties(request.signal, entityOffset, relationshipOffset),
+ loadFourthParties(request.signal, entityOffset, relationshipOffset, statusFilter === 'all' ? undefined : statusFilter),
  vendorsApi.list(request.signal).catch(() => [] as ApiVendor[]),
  ])
  .then(([result, vendorList]) => {
@@ -121,13 +121,15 @@ export function FourthPartiesWorkspace() {
  setStaleError(null);
  })
  .catch(error => {
- if (request.isLatest()) setLoadError(apiErrorMessage(error));
+ if (!request.isLatest()) return;
+ if (hasLoadedRef.current) setStaleError(apiErrorMessage(error));
+ else setLoadError(apiErrorMessage(error));
  })
  .finally(() => {
  if (request.isLatest()) setLoading(false);
  });
  return () => scopeRef.current?.abort();
- }, [entityOffset, relationshipOffset]);
+ }, [entityOffset, relationshipOffset, statusFilter]);
 
  const openDetail = useCallback(async (entityId: string) => {
  detailIdRef.current = entityId;
@@ -145,13 +147,7 @@ export function FourthPartiesWorkspace() {
  if (detailIdRef.current) await openDetail(detailIdRef.current);
  }, [load, openDetail]);
 
- const visibleRelationships = useMemo(
- () =>
- statusFilter === 'all'
- ? relationships
- : relationships.filter(relationship => relationship.status === statusFilter),
- [relationships, statusFilter],
- );
+ const visibleRelationships = relationships;
 
  if (loading && !hasLoaded) {
  return (
@@ -309,7 +305,7 @@ export function FourthPartiesWorkspace() {
  aria-label="Filter by status"
  className={inputCls + ' w-44'}
  value={statusFilter}
- onChange={event => setStatusFilter(event.target.value)}
+ onChange={event => { setStatusFilter(event.target.value); setRelationshipOffset(0); }}
  >
  <option value="all">All statuses</option>
  <option value="UNVERIFIED">Unverified</option>
@@ -463,7 +459,7 @@ export function FourthPartiesWorkspace() {
  {relationshipFormOpen && (
  <RelationshipFormDialog
  vendors={vendors}
- entities={entities}
+ entities={entities.filter(entity => entity.status !== 'REVOKED' && entity.status !== 'ENDED')}
  onClose={() => setRelationshipFormOpen(false)}
  onSaved={() => {
  setRelationshipFormOpen(false);

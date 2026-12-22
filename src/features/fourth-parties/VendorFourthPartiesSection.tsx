@@ -165,7 +165,7 @@ export function VendorFourthPartiesSection({ vendorId }: { vendorId: string }) {
  {promoting && (
  <PromoteDialog
  system={promoting}
- entities={entities}
+ entities={entities.filter(entity => entity.status !== 'REVOKED' && entity.status !== 'ENDED')}
  onClose={() => setPromoting(null)}
  onSaved={() => {
  setPromoting(null);

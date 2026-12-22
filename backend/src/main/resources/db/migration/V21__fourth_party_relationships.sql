@@ -470,6 +470,13 @@ BEGIN
     IF p_source_kind NOT IN ('CUSTOMER_ENTERED', 'VENDOR_PROVIDED') THEN
         RAISE EXCEPTION 'source kind is not an active capture path';
     END IF;
+    PERFORM 1 FROM public.fourth_parties f
+    WHERE f.id = p_fourth_party_id AND f.tenant_id = p_tenant_id
+      AND f.status NOT IN ('REVOKED', 'ENDED')
+    FOR SHARE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'fourth party is terminal or not found in tenant';
+    END IF;
     INSERT INTO public.vendor_fourth_parties (
         tenant_id, vendor_id, fourth_party_id, relationship_type, relationship_explanation,
         data_handled, residency, status, source_kind, source_reference, created_by_user_id)
@@ -744,7 +751,8 @@ BEGIN
     END IF;
     SELECT ar.vendor_id INTO v_arr_vendor
     FROM public.third_party_arrangements ar
-    WHERE ar.id = p_arrangement_id AND ar.tenant_id = p_tenant_id;
+    WHERE ar.id = p_arrangement_id AND ar.tenant_id = p_tenant_id
+    FOR SHARE;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'arrangement not found in tenant';
     END IF;
@@ -967,9 +975,11 @@ BEGIN
     IF p_existing_fourth_party_id IS NOT NULL THEN
         SELECT f.id INTO v_fp
         FROM public.fourth_parties f
-        WHERE f.id = p_existing_fourth_party_id AND f.tenant_id = p_tenant_id;
+        WHERE f.id = p_existing_fourth_party_id AND f.tenant_id = p_tenant_id
+          AND f.status NOT IN ('REVOKED', 'ENDED')
+        FOR SHARE;
         IF NOT FOUND THEN
-            RAISE EXCEPTION 'fourth party not found in tenant';
+            RAISE EXCEPTION 'fourth party is terminal or not found in tenant';
         END IF;
     ELSE
         INSERT INTO public.fourth_parties (tenant_id, name, party_type, description, created_by_user_id)
@@ -1381,6 +1391,9 @@ BEGIN
         RAISE EXCEPTION 'owner is not a member of the tenant'
             USING ERRCODE = 'foreign_key_violation';
     END IF;
+    PERFORM 1 FROM public.third_party_arrangements ar
+    WHERE ar.id = p_arrangement_id AND ar.tenant_id = p_tenant_id
+    FOR UPDATE;
     IF EXISTS (
         SELECT 1
         FROM public.arrangement_fourth_parties a
