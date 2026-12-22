@@ -1,5 +1,8 @@
 package com.validexia.assessments;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -13,6 +16,8 @@ import com.validexia.ai.ModelRequest;
 import com.validexia.ai.ModelResponse;
 import com.validexia.assessments.application.AssessmentData.ClaimInput;
 import com.validexia.assessments.application.AssessmentData.EvidenceRequest;
+import com.validexia.assessments.application.AssessmentData.FindingType;
+import com.validexia.assessments.application.AssessmentData.ProposedFinding;
 import com.validexia.assessments.application.AssessmentService;
 import com.validexia.identity.infrastructure.DirectoryRepository;
 import com.validexia.support.TestClerkConfig;
@@ -623,6 +628,101 @@ class AssessmentsFlowTest {
             .answerText());
     org.junit.jupiter.api.Assertions.assertEquals(
         1, auditCount(tenantId, "ASSESSMENT_CLAIMS_EXTRACTED"));
+  }
+
+  /**
+   * Codex P2 regression: a comparison proposal naming the same claim twice is rejected whole —
+   * before anything persists — instead of creating duplicate findings. Re-applying a valid proposal
+   * afterwards still creates exactly one finding, and another tenant cannot apply the proposal at
+   * all.
+   */
+  @Test
+  void duplicateClaimProposalsAreRejectedWhole() throws Exception {
+    String subject = "asm-duplicate-" + UUID.randomUUID();
+    String token = token(subject);
+    UUID tenantId = tenantWithMember(subject);
+    UUID userId = directory.findUser(subject).orElseThrow().userId();
+    String vendorId = vendor(token, tenantId, "VND-D1");
+    String documentId = document(token, tenantId, vendorId, 1, "policy.pdf");
+    String assessmentId = assessment(token, tenantId, vendorId);
+    claims(token, tenantId, assessmentId);
+    UUID assessmentUuid = UUID.fromString(assessmentId);
+
+    compareAnswer(documentId, 1, "Validexia test page 1", "Supported");
+    var proposal =
+        assessmentService.proposeCompareClaims(
+            tenantId,
+            userId,
+            assessmentUuid,
+            List.of(new EvidenceRequest(UUID.fromString(documentId), 1)));
+    assertEquals(1, proposal.findings().size());
+    ProposedFinding only = proposal.findings().get(0);
+    ProposedFinding duplicate =
+        new ProposedFinding(
+            only.claimId(), FindingType.UNSUPPORTED, "Second verdict", "Same claim again", null);
+    ProposedFinding unknownClaim =
+        new ProposedFinding(
+            UUID.randomUUID(), FindingType.MISSING, "Unknown", "No such claim", null);
+
+    // Duplicate alone, and mixed valid + duplicate + unknown: both rejected whole.
+    for (List<ProposedFinding> bad :
+        List.of(List.of(only, duplicate), List.of(only, unknownClaim, duplicate))) {
+      IllegalArgumentException refused =
+          assertThrows(
+              IllegalArgumentException.class,
+              () ->
+                  assessmentService.applyComparison(
+                      tenantId,
+                      userId,
+                      assessmentUuid,
+                      bad,
+                      proposal.provider(),
+                      proposal.model()));
+      assertTrue(refused.getMessage().contains("duplicate proposal"));
+      assertEquals(0, findings(token, tenantId, assessmentId).size(), "nothing persisted");
+      assertEquals(0, auditCount(tenantId, "ASSESSMENT_FINDING_CREATED"));
+    }
+
+    // The valid proposal applies exactly once; re-applying reconciles to the same finding.
+    assertEquals(
+        1,
+        assessmentService
+            .applyComparison(
+                tenantId,
+                userId,
+                assessmentUuid,
+                proposal.findings(),
+                proposal.provider(),
+                proposal.model())
+            .findingCount());
+    assertEquals(
+        1,
+        assessmentService
+            .applyComparison(
+                tenantId,
+                userId,
+                assessmentUuid,
+                proposal.findings(),
+                proposal.provider(),
+                proposal.model())
+            .findingCount());
+    assertEquals(1, findings(token, tenantId, assessmentId).size());
+
+    // Another tenant cannot apply this tenant's proposal.
+    String subjectB = "asm-duplicate-b-" + UUID.randomUUID();
+    UUID tenantB = tenantWithMember(subjectB);
+    UUID userB = directory.findUser(subjectB).orElseThrow().userId();
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            assessmentService.applyComparison(
+                tenantB,
+                userB,
+                assessmentUuid,
+                proposal.findings(),
+                proposal.provider(),
+                proposal.model()));
+    assertEquals(1, findings(token, tenantId, assessmentId).size());
   }
 
   @Test

@@ -26,7 +26,9 @@ import com.validexia.assessments.application.AssessmentData.ProposedFinding;
 import com.validexia.audit.AuditService;
 import com.validexia.platform.security.ReviewerRole;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -463,11 +465,15 @@ public class AssessmentService {
     String modelName = model == null ? "" : model;
     List<Claim> claims = store.listAssessmentClaims(tenantId, userId, assessmentId);
     List<UUID> claimIds = claims.stream().map(Claim::id).toList();
-    List<UUID> claimed =
-        store.listFindings(tenantId, userId, assessmentId).stream()
-            .map(Finding::claimId)
-            .filter(java.util.Objects::nonNull)
-            .toList();
+    Set<UUID> claimed = new HashSet<>();
+    store
+        .listFindings(tenantId, userId, assessmentId)
+        .forEach(
+            finding -> {
+              if (finding.claimId() != null) {
+                claimed.add(finding.claimId());
+              }
+            });
     int created = 0;
     for (ProposedFinding proposal : proposals) {
       if (!claimIds.contains(proposal.claimId()) || claimed.contains(proposal.claimId())) {
@@ -516,6 +522,9 @@ public class AssessmentService {
           new FindingDraft(
               assessmentId, proposal.claimId(), type, proposal.title(), explanation, evidenceRef);
       Finding finding = store.createFinding(tenantId, userId, draft);
+      // Defence in depth behind validateProposals: the claimed set is live state, updated the
+      // moment a finding exists, so no later proposal in this call can create a second one.
+      claimed.add(proposal.claimId());
       created++;
       audit.appendForTenant(
           tenantId,
@@ -560,9 +569,16 @@ public class AssessmentService {
     if (proposals == null) {
       throw new IllegalArgumentException("proposals are required");
     }
+    Set<UUID> seenClaimIds = new HashSet<>();
     for (ProposedFinding proposal : proposals) {
       if (proposal.claimId() == null) {
         throw new IllegalArgumentException("proposal claimId is required");
+      }
+      if (!seenClaimIds.add(proposal.claimId())) {
+        // One finding per claim is the invariant; a proposal that names a claim twice is
+        // malformed input, rejected whole before anything is persisted — never partially
+        // applied with the duplicate silently dropped.
+        throw new IllegalArgumentException("duplicate proposal for claimId: " + proposal.claimId());
       }
       if (proposal.findingType() == null) {
         throw new IllegalArgumentException("proposal findingType is required");

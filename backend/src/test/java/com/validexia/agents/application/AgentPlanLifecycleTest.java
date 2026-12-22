@@ -255,8 +255,12 @@ class AgentPlanLifecycleTest {
   // -- Helpers ----------------------------------------------------------------------
 
   private AgentEngine engineFor(AgentPlanner planner, ToolHandler tool) {
+    return engineFor(planner, List.of(tool));
+  }
+
+  private AgentEngine engineFor(AgentPlanner planner, List<ToolHandler> tools) {
     return new AgentEngine(
-        repository, new AgentRegistry(List.of(planner)), new ToolRegistry(List.of(tool)), audit);
+        repository, new AgentRegistry(List.of(planner)), new ToolRegistry(tools), audit);
   }
 
   /** Creates a bare tenant and user; returns [tenantId, userId]. */
@@ -1679,5 +1683,161 @@ class AgentPlanLifecycleTest {
     assertThrows(IllegalStateException.class, run::call);
     assertTrue(
         TenantContext.current().isEmpty(), "the context must be cleared even when the tool throws");
+  }
+
+  // -- Task-output binding ----------------------------------------------------------
+
+  /** A READ proposal tool and a SENSITIVE_WRITE apply tool recording what it received. */
+  static final class ProposalApplyTools {
+    final AtomicInteger applyEntries = new AtomicInteger();
+    final AtomicReference<String> applyInput = new AtomicReference<>();
+    final ToolHandler propose =
+        new DefinedTool(
+            "test.propose", RiskClass.READ, input -> "{\"proposal\":\"exact-bytes\",\"n\":7}");
+    final ToolHandler apply =
+        new DefinedTool(
+            "test.apply",
+            RiskClass.SENSITIVE_WRITE,
+            input -> {
+              applyEntries.incrementAndGet();
+              applyInput.set(input);
+              return "{\"applied\":true}";
+            });
+  }
+
+  /**
+   * The proposal -> apply chain: the READ proposal runs, the SENSITIVE_WRITE apply parks for a
+   * human decision with the proposal persisted in the run, and only after an owner (not the
+   * initiator) approves does the apply tool receive the proposal output verbatim. Re-executing the
+   * settled run repeats nothing.
+   */
+  @Test
+  void boundApplyReceivesTheProposalOutputOnlyAfterApproval() {
+    UUID[] fixture = tenantAndUser();
+    UUID tenantId = fixture[0];
+    UUID initiator = fixture[1];
+    register(tenantId, initiator, "test.binding");
+    ProposalApplyTools tools = new ProposalApplyTools();
+    AgentEngine engine =
+        engineFor(
+            immediatePlanner(
+                "test.binding",
+                List.of(
+                    new AgentPlanner.PlannedTask("test.propose", "{}"),
+                    AgentPlanner.PlannedTask.fromTaskOutput("test.apply", 1))),
+            List.of(tools.propose, tools.apply));
+
+    AgentData.Run parked =
+        engine.createAndStart(
+            tenantId, initiator, "test.binding", "obj", RunMode.AUTONOMOUS, "bind-key", "{}");
+    assertEquals("WAITING_APPROVAL", parked.state());
+    assertEquals(0, tools.applyEntries.get(), "sensitive apply must not run before approval");
+    List<AgentTaskRow> tasks = repository.listTasks(tenantId, initiator, parked.id());
+    assertEquals("SUCCEEDED", tasks.get(0).state());
+    assertEquals("WAITING_APPROVAL", tasks.get(1).state());
+    assertEquals("{\"$taskOutput\":1}", tasks.get(1).inputJson().replace(" ", ""));
+
+    UUID approvalId = repository.listApprovals(tenantId, initiator, "PENDING").get(0).id();
+    AgentData.Run finished =
+        engine.decideApproval(tenantId, UUID.randomUUID(), "owner", approvalId, "APPROVED", "ok");
+    assertEquals("SUCCEEDED", finished.state());
+    assertEquals(1, tools.applyEntries.get());
+    assertEquals(
+        "{\"proposal\":\"exact-bytes\",\"n\":7}",
+        tools.applyInput.get().replace(" ", ""),
+        "the apply tool receives the proposal output verbatim");
+
+    // Retry / repeated execution of the settled run re-invokes nothing.
+    assertEquals("SUCCEEDED", engine.execute(tenantId, initiator, parked.id()).state());
+    assertEquals(1, tools.applyEntries.get());
+  }
+
+  /** A malformed or forward reference fails at plan time: no run is persisted. */
+  @Test
+  void invalidTaskOutputReferenceLeavesNoRunBehind() {
+    UUID[] fixture = tenantAndUser();
+    UUID tenantId = fixture[0];
+    UUID userId = fixture[1];
+    register(tenantId, userId, "test.badbinding");
+    ProposalApplyTools tools = new ProposalApplyTools();
+    AgentEngine engine =
+        engineFor(
+            immediatePlanner(
+                "test.badbinding",
+                List.of(
+                    new AgentPlanner.PlannedTask("test.propose", "{}"),
+                    new AgentPlanner.PlannedTask(
+                        "test.apply", "{\"$taskOutput\":1,\"runId\":\"elsewhere\"}"))),
+            List.of(tools.propose, tools.apply));
+
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            engine.createAndStart(
+                tenantId, userId, "test.badbinding", "obj", RunMode.AUTONOMOUS, "bad-key", "{}"));
+    assertTrue(repository.listRuns(tenantId, userId).isEmpty());
+    assertEquals(0, tools.applyEntries.get());
+  }
+
+  /** A failed predecessor fails the run; the bound apply tool is never invoked. */
+  @Test
+  void failedPredecessorNeverReachesTheBoundApply() {
+    UUID[] fixture = tenantAndUser();
+    UUID tenantId = fixture[0];
+    UUID userId = fixture[1];
+    register(tenantId, userId, "test.failbinding");
+    ProposalApplyTools tools = new ProposalApplyTools();
+    ToolHandler failing =
+        new DefinedTool(
+            "test.propose",
+            RiskClass.READ,
+            input -> {
+              throw new IllegalStateException("proposal failed");
+            });
+    AgentEngine engine =
+        engineFor(
+            immediatePlanner(
+                "test.failbinding",
+                List.of(
+                    new AgentPlanner.PlannedTask("test.propose", "{}"),
+                    AgentPlanner.PlannedTask.fromTaskOutput("test.apply", 1))),
+            List.of(failing, tools.apply));
+
+    AgentData.Run run =
+        engine.createAndStart(
+            tenantId, userId, "test.failbinding", "obj", RunMode.AUTONOMOUS, "fail-bind", "{}");
+    assertEquals("FAILED", run.state());
+    assertEquals(0, tools.applyEntries.get());
+  }
+
+  /** Another tenant can neither see the run nor decide its approval. */
+  @Test
+  void boundRunIsInvisibleToAnotherTenant() {
+    UUID[] fixture = tenantAndUser();
+    UUID tenantId = fixture[0];
+    UUID initiator = fixture[1];
+    register(tenantId, initiator, "test.tenantbinding");
+    ProposalApplyTools tools = new ProposalApplyTools();
+    AgentEngine engine =
+        engineFor(
+            immediatePlanner(
+                "test.tenantbinding",
+                List.of(
+                    new AgentPlanner.PlannedTask("test.propose", "{}"),
+                    AgentPlanner.PlannedTask.fromTaskOutput("test.apply", 1))),
+            List.of(tools.propose, tools.apply));
+    AgentData.Run parked =
+        engine.createAndStart(
+            tenantId, initiator, "test.tenantbinding", "obj", RunMode.AUTONOMOUS, "tb-key", "{}");
+    assertEquals("WAITING_APPROVAL", parked.state());
+    UUID approvalId = repository.listApprovals(tenantId, initiator, "PENDING").get(0).id();
+
+    UUID[] other = tenantAndUser();
+    assertThrows(
+        IllegalArgumentException.class, () -> engine.execute(other[0], other[1], parked.id()));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> engine.decideApproval(other[0], other[1], "owner", approvalId, "APPROVED", "x"));
+    assertEquals(0, tools.applyEntries.get());
   }
 }

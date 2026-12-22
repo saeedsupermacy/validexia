@@ -207,8 +207,13 @@ public class AgentEngine {
     AgentPlanner planner = agents.require(agentKey);
     List<AgentPlanner.PlannedTask> planned = planner.plan(objective, contextJson);
     List<PlanTask> plan = new ArrayList<>(planned.size());
-    for (AgentPlanner.PlannedTask task : planned) {
+    for (int i = 0; i < planned.size(); i++) {
+      AgentPlanner.PlannedTask task = planned.get(i);
       ToolHandler tool = tools.require(task.toolKey());
+      // Task-output references are validated before anything is persisted: a malformed or
+      // forward/self reference fails the plan here, leaving no run behind (same contract as a
+      // planner failure). Sequence numbers are 1-based in plan order (migration V8).
+      TaskOutputBinding.validatePlanInput(task.inputJson(), i + 1);
       plan.add(new PlanTask(task.toolKey(), tool.riskClass().name(), task.inputJson()));
     }
     CreateRunResult created =
@@ -551,7 +556,19 @@ public class AgentEngine {
       int attempt = claim.attempt();
       String output;
       try {
-        output = invokeOnToolThread(tenantId, userId, run, task, executorId, attempt, tool);
+        // Resolve a task-output reference under the fresh claim, from this run's persisted
+        // tasks read through the tenant-guarded repository — the read itself is the run/tenant
+        // scoping, and the syntax cannot name another run or tenant. A failed resolution fails
+        // this task closed below; the tool is never invoked with a substitute input. Approval
+        // gating is untouched: a sensitive apply task was already parked and decided before
+        // this point, with the proposal visible as the predecessor's persisted output.
+        String inputJson =
+            TaskOutputBinding.isReference(task.inputJson())
+                ? TaskOutputBinding.resolve(
+                    task.inputJson(), task.seq(), repository.listTasks(tenantId, userId, run.id()))
+                : task.inputJson();
+        output =
+            invokeOnToolThread(tenantId, userId, run, task, inputJson, executorId, attempt, tool);
       } catch (RuntimeException e) {
         String message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
         if (repository.completeTask(
@@ -670,12 +687,13 @@ public class AgentEngine {
       UUID userId,
       AgentRunRow run,
       AgentTaskRow task,
+      String inputJson,
       String executorId,
       int attempt,
       ToolHandler tool) {
     ToolInvocation invocation =
         new ToolInvocation(run.id(), task.id(), task.idempotencyKey(), attempt, tenantId, userId);
-    ToolRun call = new ToolRun(tool, invocation, task.inputJson(), tenantId, userId);
+    ToolRun call = new ToolRun(tool, invocation, inputJson, tenantId, userId);
     try (TaskClaimHeartbeat heartbeat =
         TaskClaimHeartbeat.start(
             heartbeatScheduler,
