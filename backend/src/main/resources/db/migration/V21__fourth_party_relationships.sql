@@ -648,7 +648,12 @@ BEGIN
     JOIN public.vendor_fourth_parties r
       ON r.tenant_id = f.tenant_id AND r.fourth_party_id = f.id
     WHERE r.id = p_relationship_id AND r.tenant_id = p_tenant_id
+      AND f.status NOT IN ('REVOKED', 'ENDED')
     FOR SHARE OF f;
+    IF NOT FOUND AND EXISTS (SELECT 1 FROM public.vendor_fourth_parties r
+                             WHERE r.id = p_relationship_id AND r.tenant_id = p_tenant_id) THEN
+        RAISE EXCEPTION 'fourth party is terminal';
+    END IF;
     SELECT r.status, r.created_by_user_id INTO v_status, v_proposer
     FROM public.vendor_fourth_parties r
     WHERE r.id = p_relationship_id AND r.tenant_id = p_tenant_id
@@ -876,6 +881,19 @@ BEGIN
     END IF;
     IF p_verification_note IS NULL OR pg_catalog.btrim(p_verification_note) = '' THEN
         RAISE EXCEPTION 'verification note is required';
+    END IF;
+    PERFORM 1 FROM public.fourth_parties f
+    JOIN public.vendor_fourth_parties rel
+      ON rel.tenant_id = f.tenant_id AND rel.fourth_party_id = f.id
+    JOIN public.arrangement_fourth_parties a
+      ON a.tenant_id = rel.tenant_id AND a.vendor_fourth_party_id = rel.id
+    WHERE a.id = p_association_id AND a.tenant_id = p_tenant_id
+      AND f.status NOT IN ('REVOKED', 'ENDED')
+      AND rel.status NOT IN ('REVOKED', 'ENDED')
+    FOR SHARE OF f, rel;
+    IF NOT FOUND AND EXISTS (SELECT 1 FROM public.arrangement_fourth_parties a
+                             WHERE a.id = p_association_id AND a.tenant_id = p_tenant_id) THEN
+        RAISE EXCEPTION 'fourth party is terminal';
     END IF;
     SELECT r.status, r.created_by_user_id INTO v_status, v_proposer
     FROM public.arrangement_fourth_parties r

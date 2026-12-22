@@ -163,7 +163,7 @@ export function ClaimActions({
  {confirmationBasis(status, activeEvidence)}
  </span>
  {canConfirm(tenant, createdByUserId, status) && (
- <Button variant="primary" size="sm" onClick={() => setDialog('confirm')}>
+ <Button variant="primary" size="sm" onClick={() => { setNote(''); setDialog('confirm'); }}>
  Confirm
  </Button>
  )}
@@ -174,10 +174,10 @@ export function ClaimActions({
  )}
  {!isTerminal(status) && (
  <>
- <Button variant="secondary" size="sm" onClick={() => setDialog('revoke')}>
+ <Button variant="secondary" size="sm" onClick={() => { setNote(''); setDialog('revoke'); }}>
  Revoke
  </Button>
- <Button variant="secondary" size="sm" onClick={() => setDialog('end')}>
+ <Button variant="secondary" size="sm" onClick={() => { setNote(''); setDialog('end'); }}>
  End
  </Button>
  </>
@@ -241,7 +241,7 @@ export function ClaimActions({
  )}
  <Dialog
  open={dialog !== null}
- onClose={() => setDialog(null)}
+ onClose={() => { setDialog(null); setNote(''); }}
  title={dialog === 'confirm' ? 'Confirm record' : dialog === 'revoke' ? 'Revoke record' : 'End record'}
  maxWidth="max-w-md"
  >
@@ -269,7 +269,7 @@ export function ClaimActions({
  </div>
  )}
  <div className="flex justify-end gap-2">
- <Button variant="secondary" size="sm" onClick={() => setDialog(null)}>
+ <Button variant="secondary" size="sm" onClick={() => { setDialog(null); setNote(''); }}>
  Cancel
  </Button>
  <Button variant="primary" size="sm" disabled={busy || !note.trim()} onClick={() => void submitDialog()}>
