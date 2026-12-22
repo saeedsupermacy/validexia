@@ -116,7 +116,11 @@ class FourthPartyFlowTest {
         token,
         tenantId,
         "/api/v1/vendors",
-        "{\"name\":\"" + name + "\",\"code\":\"" + code + "\",\"criticality\":\"Tier 1\",\"tieringComplete\":false}");
+        "{\"name\":\""
+            + name
+            + "\",\"code\":\""
+            + code
+            + "\",\"criticality\":\"Tier 1\",\"tieringComplete\":false}");
   }
 
   private UUID createEntity(String token, UUID tenantId, String name) throws Exception {
