@@ -1583,10 +1583,6 @@ BEGIN
     PERFORM pg_catalog.pg_advisory_xact_lock(
         pg_catalog.hashtextextended(
             'vendor-fourth-parties:' || p_tenant_id::text || ':' || p_vendor_id::text, 0));
-    IF NOT EXISTS (SELECT 1 FROM public.vendors v
-                   WHERE v.id = p_vendor_id AND v.tenant_id = p_tenant_id) THEN
-        RAISE EXCEPTION 'vendor not found in tenant';
-    END IF;
     UPDATE public.vendors
     SET status = 'Terminated', updated_at = pg_catalog.now()
     WHERE id = p_vendor_id AND tenant_id = p_tenant_id AND status = 'Active';
