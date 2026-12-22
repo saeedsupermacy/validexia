@@ -109,6 +109,13 @@ public final class FourthPartyData {
 
   public record Promotion(UUID fourthPartyId, UUID relationshipId, boolean created) {}
 
+  /** Prior status + verification captured under the row lock during a relationship update. */
+  public record RelationshipUpdate(
+      String previousStatus,
+      @Nullable UUID verifiedByUserId,
+      @Nullable Instant verifiedAt,
+      @Nullable String verificationNote) {}
+
   /** Prior verification captured atomically with a material-change reset. */
   public record VerificationSnapshot(
       String kind,

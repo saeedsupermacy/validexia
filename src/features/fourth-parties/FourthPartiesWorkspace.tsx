@@ -29,6 +29,7 @@ import {
 } from './service';
 import { ClaimActions } from './ClaimActions';
 import { LatestRequestScope } from '../access-grants/latestRequest';
+import { getNavParams } from '../../shared/navigation';
 
 /**
  * Fourth-Party Relationship Intelligence (M3.7) — real records from
@@ -61,6 +62,12 @@ export function FourthPartiesWorkspace() {
  const [loadError, setLoadError] = useState<string | null>(null);
  const [staleError, setStaleError] = useState<string | null>(null);
  const [statusFilter, setStatusFilter] = useState('all');
+ // Vendor-scoped deep link (e.g. dependent-system click in vendor detail):
+ // relationships load filtered to that vendor until the filter is cleared.
+ const [vendorNameFilter, setVendorNameFilter] = useState<string | null>(() => {
+ const params = getNavParams();
+ return typeof params.vendorName === 'string' ? params.vendorName : null;
+ });
  const [entityOffset, setEntityOffset] = useState(0);
  const [relationshipOffset, setRelationshipOffset] = useState(0);
  const [detail, setDetail] = useState<ApiFourthPartyDetail | null>(null);
@@ -75,13 +82,25 @@ export function FourthPartiesWorkspace() {
  if (scopeRef.current === null) scopeRef.current = new LatestRequestScope();
  const detailIdRef = useRef<string | null>(null);
 
+ const fetchScoped = useCallback(async (signal: AbortSignal) => {
+ const vendorList = await vendorsApi.list(signal).catch(() => [] as ApiVendor[]);
+ const scopedVendor = vendorNameFilter
+ ? vendorList.find(vendor => vendor.name === vendorNameFilter)
+ : undefined;
+ const result = await loadFourthParties(
+ signal,
+ entityOffset,
+ relationshipOffset,
+ statusFilter === 'all' ? undefined : statusFilter,
+ scopedVendor?.id,
+ );
+ return { result, vendorList };
+ }, [entityOffset, relationshipOffset, statusFilter, vendorNameFilter]);
+
  const load = useCallback(async () => {
  const request = scopeRef.current!.begin();
  try {
- const [result, vendorList] = await Promise.all([
- loadFourthParties(request.signal, entityOffset, relationshipOffset, statusFilter === 'all' ? undefined : statusFilter),
- vendorsApi.list(request.signal).catch(() => [] as ApiVendor[]),
- ]);
+ const { result, vendorList } = await fetchScoped(request.signal);
  if (!request.isLatest()) return;
  hasLoadedRef.current = true;
  setHasLoaded(true);
@@ -100,15 +119,12 @@ export function FourthPartiesWorkspace() {
  } finally {
  if (request.isLatest()) setLoading(false);
  }
- }, [entityOffset, relationshipOffset, statusFilter]);
+ }, [fetchScoped]);
 
  useEffect(() => {
  const request = scopeRef.current!.begin();
- Promise.all([
- loadFourthParties(request.signal, entityOffset, relationshipOffset, statusFilter === 'all' ? undefined : statusFilter),
- vendorsApi.list(request.signal).catch(() => [] as ApiVendor[]),
- ])
- .then(([result, vendorList]) => {
+ fetchScoped(request.signal)
+ .then(({ result, vendorList }) => {
  if (!request.isLatest()) return;
  hasLoadedRef.current = true;
  setHasLoaded(true);
@@ -129,7 +145,7 @@ export function FourthPartiesWorkspace() {
  if (request.isLatest()) setLoading(false);
  });
  return () => scopeRef.current?.abort();
- }, [entityOffset, relationshipOffset, statusFilter]);
+ }, [fetchScoped]);
 
  const openDetail = useCallback(async (entityId: string) => {
  detailIdRef.current = entityId;
@@ -301,6 +317,18 @@ export function FourthPartiesWorkspace() {
  <Card>
  <CardHeader className="border-b border-border px-6 py-4 flex items-center justify-between">
  <CardTitle className="text-sm font-bold uppercase tracking-wider">Vendor relationships</CardTitle>
+ {vendorNameFilter && (
+ <span className="text-xs text-text-secondary">
+ Vendor = {vendorNameFilter}{' '}
+ <button
+ type="button"
+ className="underline cursor-pointer bg-transparent border-0 p-0 text-xs text-text-secondary"
+ onClick={() => { setVendorNameFilter(null); setRelationshipOffset(0); }}
+ >
+ clear
+ </button>
+ </span>
+ )}
  <select
  aria-label="Filter by status"
  className={inputCls + ' w-44'}

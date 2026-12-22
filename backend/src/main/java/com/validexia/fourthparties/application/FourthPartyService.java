@@ -285,9 +285,7 @@ public class FourthPartyService {
         tenantId,
         userId,
         () -> {
-          FourthPartyData.VendorRelationship before =
-              fourthParties.getVendorRelationship(tenantId, userId, relationshipId).orElse(null);
-          String previousStatus =
+          FourthPartyData.RelationshipUpdate before =
               fourthParties.updateVendorRelationship(
                   tenantId,
                   userId,
@@ -302,8 +300,9 @@ public class FourthPartyService {
               "VENDOR_FOURTH_PARTY_UPDATED",
               "vendor_fourth_party",
               relationshipId.toString(),
-              details("relationshipType", relationshipType, "previousStatus", previousStatus));
-          if ("CONFIRMED".equals(previousStatus)) {
+              details(
+                  "relationshipType", relationshipType, "previousStatus", before.previousStatus()));
+          if ("CONFIRMED".equals(before.previousStatus())) {
             FourthPartyData.VendorRelationship current =
                 fourthParties.getVendorRelationship(tenantId, userId, relationshipId).orElseThrow();
             if ("UNVERIFIED".equals(current.status())) {

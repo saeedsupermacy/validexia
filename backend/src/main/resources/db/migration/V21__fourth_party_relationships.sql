@@ -512,7 +512,7 @@ GRANT EXECUTE ON FUNCTION public.create_vendor_fourth_party(uuid, uuid, uuid, te
 ALTER FUNCTION public.create_vendor_fourth_party(uuid, uuid, uuid, text, text, text, text, text, text, uuid) OWNER TO validexia_fourth_parties_owner;
 
 CREATE FUNCTION public.update_vendor_fourth_party(p_tenant_id uuid, p_relationship_id uuid, p_relationship_type text, p_relationship_explanation text, p_data_handled text, p_residency text, p_actor_id uuid)
-RETURNS text
+RETURNS TABLE (previous_status text, verified_by_user_id uuid, verified_at timestamptz, verification_note text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE
@@ -522,6 +522,9 @@ DECLARE
     v_explanation text;
     v_data text;
     v_residency text;
+    v_verified_by uuid;
+    v_verified_at timestamptz;
+    v_note text;
 BEGIN
     IF pg_catalog.current_setting('app.tenant_id', true) IS DISTINCT FROM p_tenant_id::text THEN
         RAISE EXCEPTION 'tenant context mismatch';
@@ -540,8 +543,12 @@ BEGIN
                      AND m.status = 'active') THEN
         RAISE EXCEPTION 'actor is not an active member of the tenant';
     END IF;
-    SELECT r.status, r.relationship_type, r.relationship_explanation, r.data_handled, r.residency
-    INTO v_status, v_type, v_explanation, v_data, v_residency
+    -- Prior verification captured under the row lock, atomically with
+    -- any reset below (confirm takes the same lock).
+    SELECT r.status, r.relationship_type, r.relationship_explanation, r.data_handled, r.residency,
+           r.verified_by_user_id, r.verified_at, r.verification_note
+    INTO v_status, v_type, v_explanation, v_data, v_residency,
+         v_verified_by, v_verified_at, v_note
     FROM public.vendor_fourth_parties r
     WHERE r.id = p_relationship_id AND r.tenant_id = p_tenant_id
     FOR UPDATE;
@@ -571,7 +578,7 @@ BEGIN
             updated_at = pg_catalog.now()
         WHERE r.id = p_relationship_id AND r.tenant_id = p_tenant_id;
     END IF;
-    RETURN v_status;
+    RETURN QUERY SELECT v_status, v_verified_by, v_verified_at, v_note;
 END $$;
 REVOKE ALL ON FUNCTION public.update_vendor_fourth_party(uuid, uuid, text, text, text, text, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.update_vendor_fourth_party(uuid, uuid, text, text, text, text, uuid) TO validexia_app;

@@ -183,7 +183,7 @@ public class FourthPartiesRepository {
   }
 
   /** Returns the status before the update (a material change may revert CONFIRMED). */
-  public String updateVendorRelationship(
+  public FourthPartyData.RelationshipUpdate updateVendorRelationship(
       UUID tenantId,
       UUID userId,
       UUID relationshipId,
@@ -196,8 +196,13 @@ public class FourthPartiesRepository {
         userId,
         () ->
             jdbc.queryForObject(
-                "SELECT public.update_vendor_fourth_party(?, ?, ?, ?, ?, ?, ?)",
-                String.class,
+                "SELECT * FROM public.update_vendor_fourth_party(?, ?, ?, ?, ?, ?, ?)",
+                (rs, row) ->
+                    new FourthPartyData.RelationshipUpdate(
+                        rs.getString("previous_status"),
+                        rs.getObject("verified_by_user_id", UUID.class),
+                        toInstantOrNull(rs.getObject("verified_at", OffsetDateTime.class)),
+                        rs.getString("verification_note")),
                 tenantId,
                 relationshipId,
                 relationshipType,
