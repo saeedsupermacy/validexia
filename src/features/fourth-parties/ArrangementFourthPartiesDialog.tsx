@@ -25,6 +25,16 @@ const inputCls =
  'flex h-9 w-full rounded-md border border-border-strong bg-surface px-3 py-1 text-body shadow-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
 const labelCls = 'block text-xs font-semibold text-text-secondary mb-1';
 
+async function loadAllCandidates(vendorId: string) {
+ const all: ApiVendorFourthParty[] = [];
+ for (let offset = 0; ; offset += 500) {
+ const page = await fourthPartiesApi.listRelationships({ vendorId, limit: 500, offset });
+ all.push(...page);
+ if (page.length < 500) break;
+ }
+ return all;
+}
+
 export function ArrangementFourthPartiesDialog({
  arrangementId,
  arrangementServiceName,
@@ -54,7 +64,7 @@ export function ArrangementFourthPartiesDialog({
  try {
  const [result, vendorRelationships] = await Promise.all([
  loadArrangementAssociations(arrangementId),
- fourthPartiesApi.listRelationships({ vendorId, limit: 500 }),
+ loadAllCandidates(vendorId),
  ]);
  if (!request.isLatest()) return;
  setAssociations(result.associations);
@@ -86,15 +96,7 @@ export function ArrangementFourthPartiesDialog({
  .catch(loadError => {
  if (request.isLatest()) setError(apiErrorMessage(loadError));
  });
- (async () => {
- const all = [];
- for (let offset = 0; ; offset += 500) {
- const page = await fourthPartiesApi.listRelationships({ vendorId, limit: 500, offset });
- all.push(...page);
- if (page.length < 500) break;
- }
- return all;
- })()
+ loadAllCandidates(vendorId)
  .then(vendorRelationships => {
  setRelationships(
  vendorRelationships.filter(

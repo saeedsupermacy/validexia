@@ -501,10 +501,14 @@ BEGIN
             'vendor-fourth-parties:' || p_tenant_id::text || ':' || p_vendor_id::text, 0));
     PERFORM 1 FROM public.fourth_parties f
     WHERE f.id = p_fourth_party_id AND f.tenant_id = p_tenant_id
-      AND f.status NOT IN ('REVOKED', 'ENDED')
     FOR SHARE;
     IF NOT FOUND THEN
-        RAISE EXCEPTION 'fourth party is terminal or not found in tenant';
+        RAISE EXCEPTION 'fourth party not found in tenant';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.fourth_parties f
+               WHERE f.id = p_fourth_party_id AND f.tenant_id = p_tenant_id
+                 AND f.status IN ('REVOKED', 'ENDED')) THEN
+        RAISE EXCEPTION 'fourth party is terminal';
     END IF;
     INSERT INTO public.vendor_fourth_parties (
         tenant_id, vendor_id, fourth_party_id, relationship_type, relationship_explanation,
@@ -794,11 +798,17 @@ BEGIN
     FROM public.vendor_fourth_parties r
     JOIN public.fourth_parties f
       ON f.tenant_id = r.tenant_id AND f.id = r.fourth_party_id
-      AND f.status NOT IN ('REVOKED', 'ENDED')
     WHERE r.id = p_vendor_fourth_party_id AND r.tenant_id = p_tenant_id
     FOR SHARE OF r, f;
     IF NOT FOUND THEN
-        RAISE EXCEPTION 'vendor fourth-party relationship is terminal or not found in tenant';
+        RAISE EXCEPTION 'vendor fourth-party relationship not found in tenant';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.vendor_fourth_parties r
+               JOIN public.fourth_parties f
+                 ON f.tenant_id = r.tenant_id AND f.id = r.fourth_party_id
+               WHERE r.id = p_vendor_fourth_party_id AND r.tenant_id = p_tenant_id
+                 AND f.status IN ('REVOKED', 'ENDED')) THEN
+        RAISE EXCEPTION 'fourth party is terminal';
     END IF;
     IF v_rel_status IN ('REVOKED', 'ENDED') THEN
         RAISE EXCEPTION 'relationship is terminal';
@@ -1044,10 +1054,14 @@ BEGIN
         SELECT f.id INTO v_fp
         FROM public.fourth_parties f
         WHERE f.id = p_existing_fourth_party_id AND f.tenant_id = p_tenant_id
-          AND f.status NOT IN ('REVOKED', 'ENDED')
         FOR SHARE;
         IF NOT FOUND THEN
-            RAISE EXCEPTION 'fourth party is terminal or not found in tenant';
+            RAISE EXCEPTION 'fourth party not found in tenant';
+        END IF;
+        IF EXISTS (SELECT 1 FROM public.fourth_parties f
+                   WHERE f.id = p_existing_fourth_party_id AND f.tenant_id = p_tenant_id
+                     AND f.status IN ('REVOKED', 'ENDED')) THEN
+            RAISE EXCEPTION 'fourth party is terminal';
         END IF;
     ELSE
         INSERT INTO public.fourth_parties (tenant_id, name, party_type, description, created_by_user_id)
