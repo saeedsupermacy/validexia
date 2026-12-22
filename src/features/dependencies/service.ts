@@ -153,7 +153,9 @@ export async function loadOverview(
  filters: DependencyFilters,
  signal?: AbortSignal,
 ): Promise<OverviewResult> {
- const tenant = await ensureTenantContext(signal);
+ // Tenant resolution is shared app-wide; never tie it to this request's
+ // abort signal, or a StrictMode remount can inherit an aborted lookup.
+ const tenant = await ensureTenantContext();
  const overview = parseOverview(await dependenciesApi.overview(filters, signal));
  return { overview, tenant };
 }
@@ -163,7 +165,7 @@ export async function loadDetail(
  id: string,
  signal?: AbortSignal,
 ): Promise<ApiDependencyDetail> {
- await ensureTenantContext(signal);
+ await ensureTenantContext();
  const raw = type === 'vendor'
  ? await dependenciesApi.vendorDetail(id, signal)
  : type === 'arrangement'

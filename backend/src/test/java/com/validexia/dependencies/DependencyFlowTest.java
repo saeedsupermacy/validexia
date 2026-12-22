@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -180,6 +181,13 @@ class DependencyFlowTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"reason\":\"contract ended\"}"))
         .andExpect(status().isOk());
+    mvc.perform(
+            put("/api/v1/vendors/" + cloudVendor + "/dependent-systems")
+                .header("Authorization", "Bearer " + token)
+                .header("X-Tenant-Id", tenantId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("[{\"name\":\"Payments Ledger (name only)\"}]"))
+        .andExpect(status().isOk());
     createArrangement(token, tenantId, cloudVendor, "Cloud hosting");
     createArrangement(token, tenantId, cloudVendor, "Backup service");
 
@@ -203,6 +211,9 @@ class DependencyFlowTest {
     assertEquals(4, overview.get("relationships").size());
     assertTrue(overview.get("gaps").toString().contains("not proof"));
     assertTrue(overview.get("gaps").toString().contains("no expiry date"));
+    assertTrue(
+        overview.get("gaps").toString().contains("dependent-system name record"),
+        "unlinked dependent-system names must surface as a gap, not a relationship");
 
     // Filters: status matches lifecycle or verification axis; privilege narrows access rows.
     assertEquals(

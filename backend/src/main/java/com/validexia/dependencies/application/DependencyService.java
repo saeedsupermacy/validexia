@@ -30,8 +30,8 @@ import org.springframework.stereotype.Service;
 /**
  * Vendor Dependency Intelligence (M3.6): a read-only projection connecting the tenant's recorded
  * arrangements, vendors, access grants and internal systems. It composes the existing modules'
- * tenant-guarded list reads — five bounded queries per request, no per-record lookups — and holds
- * no state of its own: no new table, no parallel source of truth, no mutation endpoint.
+ * tenant-guarded list reads — six bounded queries per request, no per-record lookups — and holds no
+ * state of its own: no new table, no parallel source of truth, no mutation endpoint.
  *
  * <p>Only persisted relationships are shown. An arrangement links to its vendor (V18 composite FK);
  * an access grant links a vendor to an internal system (V16 composite FKs). There is NO persisted
@@ -61,19 +61,27 @@ public class DependencyService {
       List<ArrangementData> arrangements,
       List<SystemData> systems,
       List<GrantData> grants,
-      Map<UUID, List<UUID>> evidenceByGrant) {}
+      Map<UUID, List<UUID>> evidenceByGrant,
+      Map<UUID, List<String>> dependentSystemNamesByVendor) {}
 
   private Snapshot snapshot(UUID tenantId, UUID userId) {
     List<VendorData> vendorList = vendors.listVendors(tenantId, userId);
     List<ArrangementData> arrangementList = arrangements.listArrangements(tenantId, userId);
-    List<SystemData> systemList =
-        access.listSystems(tenantId, userId).stream().map(view -> view.system()).toList();
+    List<SystemData> systemList = access.listSystemRecords(tenantId, userId);
     List<GrantData> grantList = access.listGrants(tenantId, userId, null, null, null, null);
     Map<UUID, List<UUID>> evidence = new HashMap<>();
     for (ActiveEvidenceLink link : access.listActiveEvidenceLinks(tenantId, userId)) {
       evidence.computeIfAbsent(link.grantId(), key -> new ArrayList<>()).add(link.documentId());
     }
-    return new Snapshot(vendorList, arrangementList, systemList, grantList, evidence);
+    Map<UUID, List<String>> dependentSystems = new HashMap<>();
+    for (VendorData.DependentSystemRecord record :
+        vendors.listAllDependentSystems(tenantId, userId)) {
+      dependentSystems
+          .computeIfAbsent(record.vendorId(), key -> new ArrayList<>())
+          .add(record.name());
+    }
+    return new Snapshot(
+        vendorList, arrangementList, systemList, grantList, evidence, dependentSystems);
   }
 
   public Overview overview(UUID tenantId, UUID userId, Filters filters) {
@@ -129,6 +137,17 @@ public class DependencyService {
     if (snapshot.arrangements().stream()
         .noneMatch(arrangement -> arrangement.vendorId().equals(vendorId))) {
       gaps.add("No arrangement is recorded for this vendor in the arrangements register.");
+    }
+    List<String> dependentNames =
+        snapshot.dependentSystemNamesByVendor().getOrDefault(vendorId, List.of());
+    if (!dependentNames.isEmpty()) {
+      gaps.add(
+          "This vendor also has "
+              + dependentNames.size()
+              + " recorded dependent-system name(s) ("
+              + String.join(", ", dependentNames)
+              + "). Those records are names only, not linked to internal-system records, so"
+              + " they are not shown as relationships here and must not be matched by name.");
     }
     return new Detail(vendorSummary(vendor), relationships, related, List.of(), gaps);
   }
@@ -366,6 +385,14 @@ public class DependencyService {
           counts.vendorsWithNoRecordedGrant()
               + " vendor(s) have no recorded access grant — no recorded grant is not proof of no"
               + " system access.");
+    }
+    long dependentSystemRecords =
+        snapshot.dependentSystemNamesByVendor().values().stream().mapToLong(List::size).sum();
+    if (dependentSystemRecords > 0) {
+      gaps.add(
+          dependentSystemRecords
+              + " vendor dependent-system name record(s) exist but are not linked to"
+              + " internal-system records, so they are not shown as relationships here.");
     }
     if (counts.grantsWithoutEvidence() > 0) {
       gaps.add(

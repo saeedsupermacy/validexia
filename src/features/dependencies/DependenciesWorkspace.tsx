@@ -146,6 +146,8 @@ export function DependenciesWorkspace() {
  const [detailError, setDetailError] = useState<string | null>(null);
  const scopeRef = useRef<LatestRequestScope | null>(null);
  if (scopeRef.current === null) scopeRef.current = new LatestRequestScope();
+ const detailScopeRef = useRef<LatestRequestScope | null>(null);
+ if (detailScopeRef.current === null) detailScopeRef.current = new LatestRequestScope();
 
  const load = useCallback(async (nextFilters: DependencyFilters) => {
  const request = scopeRef.current!.begin();
@@ -176,10 +178,14 @@ export function DependenciesWorkspace() {
  };
 
  const selectEntity = useCallback(async (type: ApiEntityType, id: string) => {
+ const request = detailScopeRef.current!.begin();
  setDetailError(null);
  try {
- setDetail(await loadDetail(type, id));
+ const next = await loadDetail(type, id, request.signal);
+ if (!request.isLatest()) return;
+ setDetail(next);
  } catch (error) {
+ if (!request.isLatest()) return;
  setDetail(null);
  setDetailError(apiErrorMessage(error));
  }

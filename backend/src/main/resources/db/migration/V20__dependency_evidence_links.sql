@@ -33,3 +33,25 @@ END $$;
 REVOKE ALL ON FUNCTION public.list_active_access_grant_evidence(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.list_active_access_grant_evidence(uuid) TO validexia_app;
 ALTER FUNCTION public.list_active_access_grant_evidence(uuid) OWNER TO validexia_access_owner;
+
+-- Bulk vendor dependent-system records (V12 table): names a vendor recorded
+-- as depending on it, NOT linked to internal-system ids. The dependency
+-- projection surfaces these as an explicit gap instead of name-matching
+-- them into relationships; one tenant-wide call avoids per-vendor queries.
+CREATE FUNCTION public.list_all_vendor_dependent_systems(p_tenant_id uuid)
+RETURNS TABLE (vendor_id uuid, name text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+    IF pg_catalog.current_setting('app.tenant_id', true) IS DISTINCT FROM p_tenant_id::text THEN
+        RAISE EXCEPTION 'tenant context mismatch';
+    END IF;
+    RETURN QUERY
+    SELECT s.vendor_id, s.name
+    FROM public.vendor_dependent_systems s
+    WHERE s.tenant_id = p_tenant_id
+    ORDER BY s.vendor_id, s.name;
+END $$;
+REVOKE ALL ON FUNCTION public.list_all_vendor_dependent_systems(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.list_all_vendor_dependent_systems(uuid) TO validexia_app;
+ALTER FUNCTION public.list_all_vendor_dependent_systems(uuid) OWNER TO validexia_vendors_owner;
