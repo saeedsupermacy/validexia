@@ -492,12 +492,10 @@ BEGIN
         RAISE EXCEPTION 'source kind is not an active capture path';
     END IF;
     -- No live fourth-party claims for a terminated vendor (mirrors the
-    -- access-grant rule: termination is one-way).
-    IF EXISTS (SELECT 1 FROM public.vendors v
-               WHERE v.id = p_vendor_id AND v.tenant_id = p_tenant_id
-                 AND v.status = 'Terminated') THEN
-        RAISE EXCEPTION 'vendor is terminated';
-    END IF;
+    -- access-grant rule: termination is one-way). The insert below is
+    -- conditional on the vendor still being non-terminated, so a
+    -- termination committing between check and insert cannot slip a
+    -- live claim in.
     PERFORM 1 FROM public.fourth_parties f
     WHERE f.id = p_fourth_party_id AND f.tenant_id = p_tenant_id
       AND f.status NOT IN ('REVOKED', 'ENDED')
@@ -508,10 +506,16 @@ BEGIN
     INSERT INTO public.vendor_fourth_parties (
         tenant_id, vendor_id, fourth_party_id, relationship_type, relationship_explanation,
         data_handled, residency, status, source_kind, source_reference, created_by_user_id)
-    VALUES (p_tenant_id, p_vendor_id, p_fourth_party_id, p_relationship_type,
+    SELECT p_tenant_id, p_vendor_id, p_fourth_party_id, p_relationship_type,
         p_relationship_explanation, p_data_handled, p_residency, 'UNVERIFIED', p_source_kind,
-        p_source_reference, v_actor)
+        p_source_reference, v_actor
+    WHERE EXISTS (SELECT 1 FROM public.vendors v
+                  WHERE v.id = p_vendor_id AND v.tenant_id = p_tenant_id
+                    AND v.status <> 'Terminated')
     RETURNING id INTO v_actor;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'vendor is terminated or not found in tenant';
+    END IF;
     RETURN v_actor;
 END $$;
 REVOKE ALL ON FUNCTION public.create_vendor_fourth_party(uuid, uuid, uuid, text, text, text, text, text, text, uuid) FROM PUBLIC;
@@ -1039,10 +1043,16 @@ BEGIN
         tenant_id, vendor_id, fourth_party_id, relationship_type, relationship_explanation,
         data_handled, residency, status, source_kind, source_reference,
         source_dependent_system_id, created_by_user_id)
-    VALUES (p_tenant_id, v_vendor, v_fp, p_relationship_type, p_relationship_explanation,
+    SELECT p_tenant_id, v_vendor, v_fp, p_relationship_type, p_relationship_explanation,
         v_data, v_residency, 'UNVERIFIED', 'VENDOR_DEPENDENT_SYSTEM_PROMOTION',
-        p_dependent_system_id::text, p_dependent_system_id, v_actor)
+        p_dependent_system_id::text, p_dependent_system_id, v_actor
+    WHERE EXISTS (SELECT 1 FROM public.vendors v
+                  WHERE v.id = v_vendor AND v.tenant_id = p_tenant_id
+                    AND v.status <> 'Terminated')
     RETURNING id INTO v_rel;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'vendor is terminated';
+    END IF;
     RETURN QUERY SELECT v_fp, v_rel, true;
     RETURN;
 END $$;
