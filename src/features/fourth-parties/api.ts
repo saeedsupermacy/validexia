@@ -60,6 +60,7 @@ export interface ApiVendorFourthParty {
  dataHandled: string | null;
  residency: string | null;
  status: ApiClaimStatus;
+ fourthPartyStatus: ApiClaimStatus;
  sourceKind: string;
  sourceReference: string | null;
  sourceDependentSystemId: string | null;

@@ -53,8 +53,12 @@ public class FourthPartiesRepository {
                 userId));
   }
 
-  /** Returns ids of CONFIRMED relationships reverted to UNVERIFIED by a material change. */
-  public List<UUID> updateFourthParty(
+  /**
+   * Returns prior-verification snapshots captured atomically with the reset: one ENTITY row plus
+   * one RELATIONSHIP row per CONFIRMED relationship reverted by a material change (empty when the
+   * change was not material).
+   */
+  public List<FourthPartyData.VerificationSnapshot> updateFourthParty(
       UUID tenantId,
       UUID userId,
       UUID fourthPartyId,
@@ -65,9 +69,15 @@ public class FourthPartiesRepository {
         tenantId,
         userId,
         () ->
-            jdbc.queryForList(
-                "SELECT public.update_fourth_party(?, ?, ?, ?, ?, ?)",
-                UUID.class,
+            jdbc.query(
+                "SELECT * FROM public.update_fourth_party(?, ?, ?, ?, ?, ?)",
+                (rs, row) ->
+                    new FourthPartyData.VerificationSnapshot(
+                        rs.getString("kind"),
+                        rs.getObject("id", UUID.class),
+                        rs.getObject("verified_by_user_id", UUID.class),
+                        toInstantOrNull(rs.getObject("verified_at", OffsetDateTime.class)),
+                        rs.getString("verification_note")),
                 tenantId,
                 fourthPartyId,
                 name,
@@ -549,6 +559,7 @@ public class FourthPartiesRepository {
         rs.getString("data_handled"),
         rs.getString("residency"),
         rs.getString("status"),
+        rs.getString("fourth_party_status"),
         rs.getString("source_kind"),
         rs.getString("source_reference"),
         rs.getObject("source_dependent_system_id", UUID.class),

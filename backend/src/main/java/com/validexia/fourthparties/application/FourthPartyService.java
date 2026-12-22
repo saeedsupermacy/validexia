@@ -83,25 +83,22 @@ public class FourthPartyService {
         tenantId,
         userId,
         () -> {
-          // Snapshot prior verification before any material change clears
-          // it, so the confirmation basis survives in the audit chain.
-          FourthPartyData.Entity before =
-              fourthParties.getFourthParty(tenantId, userId, fourthPartyId).orElse(null);
-          Map<UUID, FourthPartyData.VendorRelationship> confirmedBefore = new LinkedHashMap<>();
-          for (int offset = 0; ; offset += 500) {
-            List<FourthPartyData.VendorRelationship> page =
-                fourthParties.listVendorRelationships(
-                    tenantId, userId, null, fourthPartyId, "CONFIRMED", 500, offset);
-            for (FourthPartyData.VendorRelationship relationship : page) {
-              confirmedBefore.put(relationship.id(), relationship);
-            }
-            if (page.size() < 500) {
-              break;
-            }
-          }
-          List<UUID> reverted =
+          // Prior verification is snapshotted atomically inside
+          // update_fourth_party (rows locked there), so no confirmation
+          // can slip between snapshot and reset and lose its basis.
+          List<FourthPartyData.VerificationSnapshot> snapshots =
               fourthParties.updateFourthParty(
                   tenantId, userId, fourthPartyId, name, partyType, description);
+          List<UUID> reverted =
+              snapshots.stream()
+                  .filter(snapshot -> "RELATIONSHIP".equals(snapshot.kind()))
+                  .map(FourthPartyData.VerificationSnapshot::id)
+                  .toList();
+          FourthPartyData.VerificationSnapshot entityPrior =
+              snapshots.stream()
+                  .filter(snapshot -> "ENTITY".equals(snapshot.kind()))
+                  .findFirst()
+                  .orElse(null);
           audit.appendForTenant(
               tenantId,
               userId,
@@ -111,24 +108,26 @@ public class FourthPartyService {
               details(
                   "partyType", partyType,
                   "revertedRelationships", reverted.size(),
-                  "previousStatus", before == null ? null : before.status(),
                   "previousVerifiedByUserId",
-                      before == null || before.verifiedByUserId() == null
+                      entityPrior == null || entityPrior.verifiedByUserId() == null
                           ? null
-                          : before.verifiedByUserId().toString(),
+                          : entityPrior.verifiedByUserId().toString(),
                   "previousVerifiedAt",
-                      before == null || before.verifiedAt() == null
+                      entityPrior == null || entityPrior.verifiedAt() == null
                           ? null
-                          : before.verifiedAt().toString(),
-                  "previousVerificationNote", before == null ? null : before.verificationNote()));
-          for (UUID relationshipId : reverted) {
-            FourthPartyData.VendorRelationship prior = confirmedBefore.get(relationshipId);
+                          : entityPrior.verifiedAt().toString(),
+                  "previousVerificationNote",
+                      entityPrior == null ? null : entityPrior.verificationNote()));
+          for (FourthPartyData.VerificationSnapshot prior : snapshots) {
+            if (!"RELATIONSHIP".equals(prior.kind())) {
+              continue;
+            }
             audit.appendForTenant(
                 tenantId,
                 userId,
                 "VENDOR_FOURTH_PARTY_REVERIFICATION_REQUIRED",
                 "vendor_fourth_party",
-                relationshipId.toString(),
+                prior.id().toString(),
                 details(
                     "fourthPartyId",
                     fourthPartyId.toString(),
@@ -139,15 +138,11 @@ public class FourthPartyService {
                     "reason",
                     "fourth-party identity changed",
                     "previousVerifiedByUserId",
-                    prior == null || prior.verifiedByUserId() == null
-                        ? null
-                        : prior.verifiedByUserId().toString(),
+                    prior.verifiedByUserId() == null ? null : prior.verifiedByUserId().toString(),
                     "previousVerifiedAt",
-                    prior == null || prior.verifiedAt() == null
-                        ? null
-                        : prior.verifiedAt().toString(),
+                    prior.verifiedAt() == null ? null : prior.verifiedAt().toString(),
                     "previousVerificationNote",
-                    prior == null ? null : prior.verificationNote()));
+                    prior.verificationNote()));
           }
           return new FourthPartyData.EntityUpdate(reverted);
         });

@@ -61,7 +61,10 @@ export function ArrangementFourthPartiesDialog({
  setTenant(result.tenant);
  setRelationships(
  vendorRelationships.filter(
- relationship => relationship.status !== 'REVOKED' && relationship.status !== 'ENDED',
+ relationship => relationship.status !== 'REVOKED' &&
+ relationship.status !== 'ENDED' &&
+ relationship.fourthPartyStatus !== 'REVOKED' &&
+ relationship.fourthPartyStatus !== 'ENDED',
  ),
  );
  setCandidatesLoaded(true);
@@ -88,7 +91,10 @@ export function ArrangementFourthPartiesDialog({
  .then(vendorRelationships => {
  setRelationships(
  vendorRelationships.filter(
- relationship => relationship.status !== 'REVOKED' && relationship.status !== 'ENDED',
+ relationship => relationship.status !== 'REVOKED' &&
+ relationship.status !== 'ENDED' &&
+ relationship.fourthPartyStatus !== 'REVOKED' &&
+ relationship.fourthPartyStatus !== 'ENDED',
  ),
  );
  setCandidatesLoaded(true);

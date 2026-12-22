@@ -42,6 +42,7 @@ public final class FourthPartyData {
       @Nullable String dataHandled,
       @Nullable String residency,
       String status,
+      String fourthPartyStatus,
       String sourceKind,
       @Nullable String sourceReference,
       @Nullable UUID sourceDependentSystemId,
@@ -107,6 +108,14 @@ public final class FourthPartyData {
       List<ArrangementAssociation> associations) {}
 
   public record Promotion(UUID fourthPartyId, UUID relationshipId, boolean created) {}
+
+  /** Prior verification captured atomically with a material-change reset. */
+  public record VerificationSnapshot(
+      String kind,
+      UUID id,
+      @Nullable UUID verifiedByUserId,
+      @Nullable Instant verifiedAt,
+      @Nullable String verificationNote) {}
 
   /** Result of an entity update: relationship ids reverted to UNVERIFIED by a material change. */
   public record EntityUpdate(List<UUID> revertedRelationshipIds) {}

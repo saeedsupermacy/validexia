@@ -332,7 +332,7 @@ GRANT EXECUTE ON FUNCTION public.create_fourth_party(uuid, text, text, text, uui
 ALTER FUNCTION public.create_fourth_party(uuid, text, text, text, uuid) OWNER TO validexia_fourth_parties_owner;
 
 CREATE FUNCTION public.update_fourth_party(p_tenant_id uuid, p_fourth_party_id uuid, p_name text, p_party_type text, p_description text, p_actor_id uuid)
-RETURNS SETOF uuid
+RETURNS TABLE (kind text, id uuid, verified_by_user_id uuid, verified_at timestamptz, verification_note text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE
@@ -340,6 +340,9 @@ DECLARE
     v_old_name text;
     v_old_type text;
     v_old_status text;
+    v_old_verified_by uuid;
+    v_old_verified_at timestamptz;
+    v_old_note text;
 BEGIN
     IF pg_catalog.current_setting('app.tenant_id', true) IS DISTINCT FROM p_tenant_id::text THEN
         RAISE EXCEPTION 'tenant context mismatch';
@@ -358,7 +361,9 @@ BEGIN
                      AND m.status = 'active') THEN
         RAISE EXCEPTION 'actor is not an active member of the tenant';
     END IF;
-    SELECT f.name, f.party_type, f.status INTO v_old_name, v_old_type, v_old_status
+    SELECT f.name, f.party_type, f.status, f.verified_by_user_id, f.verified_at,
+           f.verification_note
+    INTO v_old_name, v_old_type, v_old_status, v_old_verified_by, v_old_verified_at, v_old_note
     FROM public.fourth_parties f
     WHERE f.id = p_fourth_party_id AND f.tenant_id = p_tenant_id
     FOR UPDATE;
@@ -392,13 +397,29 @@ BEGIN
     -- confirmations of this party's vendor relationships: they return to
     -- UNVERIFIED and must be confirmed again. History stays in audit.
     IF v_old_name IS DISTINCT FROM p_name OR v_old_type IS DISTINCT FROM p_party_type THEN
+        -- Snapshot prior verification atomically with the reset: rows are
+        -- locked in the prior CTE (confirm also locks), so no confirmation
+        -- can slip between snapshot and reset and lose its basis.
+        RETURN QUERY SELECT 'ENTITY'::text, p_fourth_party_id, v_old_verified_by,
+                            v_old_verified_at, v_old_note;
         RETURN QUERY
-        UPDATE public.vendor_fourth_parties r
-        SET status = 'UNVERIFIED', verified_by_user_id = NULL, verified_at = NULL,
-            verification_note = NULL, updated_at = pg_catalog.now()
-        WHERE r.tenant_id = p_tenant_id AND r.fourth_party_id = p_fourth_party_id
-          AND r.status = 'CONFIRMED'
-        RETURNING r.id;
+        WITH prior AS (
+            SELECT r.id, r.verified_by_user_id, r.verified_at, r.verification_note
+            FROM public.vendor_fourth_parties r
+            WHERE r.tenant_id = p_tenant_id AND r.fourth_party_id = p_fourth_party_id
+              AND r.status = 'CONFIRMED'
+            FOR UPDATE
+        ), reset AS (
+            UPDATE public.vendor_fourth_parties r
+            SET status = 'UNVERIFIED', verified_by_user_id = NULL, verified_at = NULL,
+                verification_note = NULL, updated_at = pg_catalog.now()
+            FROM prior
+            WHERE r.id = prior.id AND r.tenant_id = p_tenant_id
+            RETURNING r.id
+        )
+        SELECT 'RELATIONSHIP'::text, prior.id, prior.verified_by_user_id, prior.verified_at,
+               prior.verification_note
+        FROM prior JOIN reset ON reset.id = prior.id;
     END IF;
     RETURN;
 END $$;
@@ -670,7 +691,7 @@ GRANT EXECUTE ON FUNCTION public.end_vendor_fourth_party(uuid, uuid, text, text,
 ALTER FUNCTION public.end_vendor_fourth_party(uuid, uuid, text, text, uuid) OWNER TO validexia_fourth_parties_owner;
 
 CREATE FUNCTION public.get_vendor_fourth_party(p_tenant_id uuid, p_relationship_id uuid)
-RETURNS TABLE (id uuid, vendor_id uuid, vendor_name text, fourth_party_id uuid, fourth_party_name text, relationship_type text, relationship_explanation text, data_handled text, residency text, status text, source_kind text, source_reference text, source_dependent_system_id uuid, created_by_user_id uuid, verified_by_user_id uuid, verified_at timestamptz, verification_note text, ended_by_user_id uuid, ended_at timestamptz, end_reason text, created_at timestamptz, updated_at timestamptz)
+RETURNS TABLE (id uuid, vendor_id uuid, vendor_name text, fourth_party_id uuid, fourth_party_name text, relationship_type text, relationship_explanation text, data_handled text, residency text, status text, fourth_party_status text, source_kind text, source_reference text, source_dependent_system_id uuid, created_by_user_id uuid, verified_by_user_id uuid, verified_at timestamptz, verification_note text, ended_by_user_id uuid, ended_at timestamptz, end_reason text, created_at timestamptz, updated_at timestamptz)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
@@ -678,7 +699,7 @@ BEGIN
         RAISE EXCEPTION 'tenant context mismatch';
     END IF;
     RETURN QUERY
-    SELECT r.id, r.vendor_id, v.name, r.fourth_party_id, f.name, r.relationship_type, r.relationship_explanation, r.data_handled, r.residency, r.status, r.source_kind, r.source_reference, r.source_dependent_system_id, r.created_by_user_id, r.verified_by_user_id, r.verified_at, r.verification_note, r.ended_by_user_id, r.ended_at, r.end_reason, r.created_at, r.updated_at
+    SELECT r.id, r.vendor_id, v.name, r.fourth_party_id, f.name, r.relationship_type, r.relationship_explanation, r.data_handled, r.residency, r.status, f.status, r.source_kind, r.source_reference, r.source_dependent_system_id, r.created_by_user_id, r.verified_by_user_id, r.verified_at, r.verification_note, r.ended_by_user_id, r.ended_at, r.end_reason, r.created_at, r.updated_at
     FROM public.vendor_fourth_parties r
     JOIN public.vendors v ON v.tenant_id = r.tenant_id AND v.id = r.vendor_id
     JOIN public.fourth_parties f ON f.tenant_id = r.tenant_id AND f.id = r.fourth_party_id
@@ -689,7 +710,7 @@ GRANT EXECUTE ON FUNCTION public.get_vendor_fourth_party(uuid, uuid) TO validexi
 ALTER FUNCTION public.get_vendor_fourth_party(uuid, uuid) OWNER TO validexia_fourth_parties_owner;
 
 CREATE FUNCTION public.list_vendor_fourth_parties(p_tenant_id uuid, p_vendor_id uuid, p_fourth_party_id uuid, p_status text, p_limit int, p_offset int)
-RETURNS TABLE (id uuid, vendor_id uuid, vendor_name text, fourth_party_id uuid, fourth_party_name text, relationship_type text, relationship_explanation text, data_handled text, residency text, status text, source_kind text, source_reference text, source_dependent_system_id uuid, created_by_user_id uuid, verified_by_user_id uuid, verified_at timestamptz, verification_note text, ended_by_user_id uuid, ended_at timestamptz, end_reason text, created_at timestamptz, updated_at timestamptz)
+RETURNS TABLE (id uuid, vendor_id uuid, vendor_name text, fourth_party_id uuid, fourth_party_name text, relationship_type text, relationship_explanation text, data_handled text, residency text, status text, fourth_party_status text, source_kind text, source_reference text, source_dependent_system_id uuid, created_by_user_id uuid, verified_by_user_id uuid, verified_at timestamptz, verification_note text, ended_by_user_id uuid, ended_at timestamptz, end_reason text, created_at timestamptz, updated_at timestamptz)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
@@ -697,7 +718,7 @@ BEGIN
         RAISE EXCEPTION 'tenant context mismatch';
     END IF;
     RETURN QUERY
-    SELECT r.id, r.vendor_id, v.name, r.fourth_party_id, f.name, r.relationship_type, r.relationship_explanation, r.data_handled, r.residency, r.status, r.source_kind, r.source_reference, r.source_dependent_system_id, r.created_by_user_id, r.verified_by_user_id, r.verified_at, r.verification_note, r.ended_by_user_id, r.ended_at, r.end_reason, r.created_at, r.updated_at
+    SELECT r.id, r.vendor_id, v.name, r.fourth_party_id, f.name, r.relationship_type, r.relationship_explanation, r.data_handled, r.residency, r.status, f.status, r.source_kind, r.source_reference, r.source_dependent_system_id, r.created_by_user_id, r.verified_by_user_id, r.verified_at, r.verification_note, r.ended_by_user_id, r.ended_at, r.end_reason, r.created_at, r.updated_at
     FROM public.vendor_fourth_parties r
     JOIN public.vendors v ON v.tenant_id = r.tenant_id AND v.id = r.vendor_id
     JOIN public.fourth_parties f ON f.tenant_id = r.tenant_id AND f.id = r.fourth_party_id
@@ -741,10 +762,13 @@ BEGIN
     END IF;
     SELECT r.vendor_id, r.status INTO v_rel_vendor, v_rel_status
     FROM public.vendor_fourth_parties r
+    JOIN public.fourth_parties f
+      ON f.tenant_id = r.tenant_id AND f.id = r.fourth_party_id
+      AND f.status NOT IN ('REVOKED', 'ENDED')
     WHERE r.id = p_vendor_fourth_party_id AND r.tenant_id = p_tenant_id
-    FOR SHARE;
+    FOR SHARE OF r, f;
     IF NOT FOUND THEN
-        RAISE EXCEPTION 'vendor fourth-party relationship not found in tenant';
+        RAISE EXCEPTION 'vendor fourth-party relationship is terminal or not found in tenant';
     END IF;
     IF v_rel_status IN ('REVOKED', 'ENDED') THEN
         RAISE EXCEPTION 'relationship is terminal';
