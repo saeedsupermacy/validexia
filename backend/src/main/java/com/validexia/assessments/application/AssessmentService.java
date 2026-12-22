@@ -24,6 +24,7 @@ import com.validexia.assessments.application.AssessmentData.FindingType;
 import com.validexia.assessments.application.AssessmentData.ProposedCitation;
 import com.validexia.assessments.application.AssessmentData.ProposedFinding;
 import com.validexia.audit.AuditService;
+import com.validexia.platform.errors.ApiException;
 import com.validexia.platform.security.ReviewerRole;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -535,10 +536,19 @@ public class AssessmentService {
         }
       } else {
         String failure = null;
+        ResolvedPage page = null;
         try {
-          ResolvedPage page =
+          page =
               evidence.resolve(
                   tenantId, userId, assessment, citation.documentId(), citation.pageNumber());
+        } catch (IllegalArgumentException | ApiException e) {
+          // Expected citation-resolution failures (missing/foreign/not-Ready document,
+          // vendor mismatch, unknown page) downgrade the verdict. Anything else — above
+          // all an evidence persistence failure below — propagates, so the apply fails
+          // and can be retried instead of persisting an inaccurate Unsupported finding.
+          failure = "the cited page could not be resolved: " + e.getMessage();
+        }
+        if (page != null) {
           CitationVerifier.Result verification = evidence.verifyCitation(page, citation.quote());
           String computedSha = verification.computedQuoteSha256();
           if (!verification.verified()) {
@@ -548,8 +558,6 @@ public class AssessmentService {
           } else {
             evidenceRef = evidence.recordFor(tenantId, userId, page, citation.quote(), computedSha);
           }
-        } catch (RuntimeException e) {
-          failure = "the cited page could not be resolved: " + e.getMessage();
         }
         if (failure != null) {
           VerifiedCitation downgrade = downgraded(proposal.title(), explanation, failure);
