@@ -1389,7 +1389,8 @@ BEGIN
         WHERE a.tenant_id = p_tenant_id AND a.arrangement_id = p_arrangement_id
           AND a.status IN ('UNVERIFIED', 'CONFIRMED')
           AND r.vendor_id IS DISTINCT FROM p_vendor_id) THEN
-        RAISE EXCEPTION 'arrangement has fourth-party associations for a different vendor';
+        RAISE EXCEPTION 'arrangement has fourth-party associations for a different vendor'
+            USING ERRCODE = 'check_violation';
     END IF;
     UPDATE public.third_party_arrangements
     SET vendor_id = p_vendor_id, service_name = p_service_name,
