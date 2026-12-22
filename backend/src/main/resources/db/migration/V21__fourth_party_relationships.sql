@@ -499,6 +499,10 @@ BEGIN
     PERFORM pg_catalog.pg_advisory_xact_lock(
         pg_catalog.hashtextextended(
             'vendor-fourth-parties:' || p_tenant_id::text || ':' || p_vendor_id::text, 0));
+    IF NOT EXISTS (SELECT 1 FROM public.vendors v
+                   WHERE v.id = p_vendor_id AND v.tenant_id = p_tenant_id) THEN
+        RAISE EXCEPTION 'vendor not found in tenant';
+    END IF;
     PERFORM 1 FROM public.fourth_parties f
     WHERE f.id = p_fourth_party_id AND f.tenant_id = p_tenant_id
     FOR SHARE;
@@ -521,7 +525,7 @@ BEGIN
                     AND v.status <> 'Terminated')
     RETURNING id INTO v_actor;
     IF NOT FOUND THEN
-        RAISE EXCEPTION 'vendor is terminated or not found in tenant';
+        RAISE EXCEPTION 'vendor is terminated';
     END IF;
     RETURN v_actor;
 END $$;
@@ -1579,6 +1583,10 @@ BEGIN
     PERFORM pg_catalog.pg_advisory_xact_lock(
         pg_catalog.hashtextextended(
             'vendor-fourth-parties:' || p_tenant_id::text || ':' || p_vendor_id::text, 0));
+    IF NOT EXISTS (SELECT 1 FROM public.vendors v
+                   WHERE v.id = p_vendor_id AND v.tenant_id = p_tenant_id) THEN
+        RAISE EXCEPTION 'vendor not found in tenant';
+    END IF;
     UPDATE public.vendors
     SET status = 'Terminated', updated_at = pg_catalog.now()
     WHERE id = p_vendor_id AND tenant_id = p_tenant_id AND status = 'Active';

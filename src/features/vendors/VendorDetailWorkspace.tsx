@@ -382,7 +382,7 @@ function FixtureVendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
  </CardHeader>
  <CardContent className="p-6 space-y-4">
  {vendor.dependentSystems.map((sys, idx) => (
- <button type="button" key={idx} onClick={() => navigateTo('fourth-parties', { vendorName: vendor.name })} className="w-full text-left p-3.5 rounded-lg border border-border bg-surface space-y-1 hover:border-info hover:shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-info cursor-pointer">
+ <button type="button" key={idx} onClick={() => navigateTo('fourth-parties', { vendorId: vendor.id, vendorName: vendor.name })} className="w-full text-left p-3.5 rounded-lg border border-border bg-surface space-y-1 hover:border-info hover:shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-info cursor-pointer">
  <div className="flex items-center justify-between">
  <span className="text-sm font-bold text-text-primary">{sys.name}</span>
  <span className="text-[11px] font-mono font-semibold text-info bg-info/5 px-2 py-0.5 rounded border border-info/20">{sys.residency}</span>

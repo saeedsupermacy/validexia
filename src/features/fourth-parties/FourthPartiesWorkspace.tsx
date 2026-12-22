@@ -64,11 +64,17 @@ export function FourthPartiesWorkspace() {
  const [statusFilter, setStatusFilter] = useState('all');
  // Vendor-scoped deep link (e.g. dependent-system click in vendor detail):
  // relationships load filtered to that vendor until the filter is cleared.
- const [vendorNameFilter, setVendorNameFilter] = useState<string | null>(() => {
+ const [vendorFilter, setVendorFilter] = useState<{ id: string | null; name: string | null }>(
+ () => {
  const params = getNavParams();
  clearNavParams();
- return typeof params.vendorName === 'string' ? params.vendorName : null;
- });
+ return {
+ id: typeof params.vendorId === 'string' ? params.vendorId : null,
+ name: typeof params.vendorName === 'string' ? params.vendorName : null,
+ };
+ },
+ );
+ const vendorNameFilter = vendorFilter.name;
  const [entityOffset, setEntityOffset] = useState(0);
  const [relationshipOffset, setRelationshipOffset] = useState(0);
  const [detail, setDetail] = useState<ApiFourthPartyDetail | null>(null);
@@ -87,12 +93,27 @@ export function FourthPartiesWorkspace() {
  const fetchScoped = useCallback(async (signal: AbortSignal) => {
  // A failed vendor lookup must not silently drop an active vendor
  // filter and load tenant-wide claims under the filter chip.
- const vendorList = vendorNameFilter
+ const vendorList = vendorNameFilter || vendorFilter.id
  ? await vendorsApi.list(signal)
  : await vendorsApi.list(signal).catch(() => [] as ApiVendor[]);
- const scopedVendor = vendorNameFilter
- ? vendorList.find(vendor => vendor.name === vendorNameFilter)
- : undefined;
+ // Scope by vendor id when the deep link carries one; a name-only link
+ // must match exactly one vendor or it is ambiguous and fails honestly
+ // instead of loading a same-named vendor's claims.
+ let scopedVendor: ApiVendor | undefined;
+ if (vendorFilter.id) {
+ scopedVendor = vendorList.find(vendor => vendor.id === vendorFilter.id);
+ if (!scopedVendor) throw new Error('The linked vendor was not found in this tenant.');
+ } else if (vendorNameFilter) {
+ const matches = vendorList.filter(vendor => vendor.name === vendorNameFilter);
+ if (matches.length !== 1) {
+ throw new Error(
+ matches.length === 0
+ ? 'The linked vendor was not found in this tenant.'
+ : 'Multiple vendors share this name; open Fourth Parties from the vendor record instead.',
+ );
+ }
+ scopedVendor = matches[0];
+ }
  const result = await loadFourthParties(
  signal,
  entityOffset,
@@ -101,7 +122,7 @@ export function FourthPartiesWorkspace() {
  scopedVendor?.id,
  );
  return { result, vendorList };
- }, [entityOffset, relationshipOffset, statusFilter, vendorNameFilter]);
+ }, [entityOffset, relationshipOffset, statusFilter, vendorFilter, vendorNameFilter]);
 
  const load = useCallback(async () => {
  const request = scopeRef.current!.begin();
@@ -331,7 +352,7 @@ export function FourthPartiesWorkspace() {
  <button
  type="button"
  className="underline cursor-pointer bg-transparent border-0 p-0 text-xs text-text-secondary"
- onClick={() => { setVendorNameFilter(null); setRelationshipOffset(0); }}
+ onClick={() => { setVendorFilter({ id: null, name: null }); setRelationshipOffset(0); }}
  >
  clear
  </button>
