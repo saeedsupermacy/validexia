@@ -173,10 +173,6 @@ public class FourthPartyService {
     // One bounded query for the whole detail response (global cap 500).
     List<FourthPartyData.ArrangementAssociation> associations =
         fourthParties.listAssociationsForEntity(tenantId, userId, fourthPartyId, 500);
-      associations.addAll(
-          fourthParties.listArrangementAssociations(
-              tenantId, userId, null, relationship.id(), null, 500 - associations.size(), 0));
-    }
     return Optional.of(new FourthPartyData.Detail(entity.get(), relationships, associations));
   }
 
