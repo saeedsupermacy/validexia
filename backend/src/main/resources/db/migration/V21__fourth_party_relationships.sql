@@ -491,6 +491,13 @@ BEGIN
     IF p_source_kind NOT IN ('CUSTOMER_ENTERED', 'VENDOR_PROVIDED') THEN
         RAISE EXCEPTION 'source kind is not an active capture path';
     END IF;
+    -- No live fourth-party claims for a terminated vendor (mirrors the
+    -- access-grant rule: termination is one-way).
+    IF EXISTS (SELECT 1 FROM public.vendors v
+               WHERE v.id = p_vendor_id AND v.tenant_id = p_tenant_id
+                 AND v.status = 'Terminated') THEN
+        RAISE EXCEPTION 'vendor is terminated';
+    END IF;
     PERFORM 1 FROM public.fourth_parties f
     WHERE f.id = p_fourth_party_id AND f.tenant_id = p_tenant_id
       AND f.status NOT IN ('REVOKED', 'ENDED')
@@ -1008,6 +1015,11 @@ BEGIN
     IF FOUND THEN
         RETURN QUERY SELECT v_fp, v_rel, false;
         RETURN;
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.vendors v
+               WHERE v.id = v_vendor AND v.tenant_id = p_tenant_id
+                 AND v.status = 'Terminated') THEN
+        RAISE EXCEPTION 'vendor is terminated';
     END IF;
     IF p_existing_fourth_party_id IS NOT NULL THEN
         SELECT f.id INTO v_fp

@@ -754,7 +754,7 @@ public class FourthPartyService {
               byConstraint);
         }
         String message = serverError.getMessage() == null ? "" : serverError.getMessage();
-        if (message.contains("terminal")) {
+        if (message.contains("terminal") || message.contains("vendor is terminated")) {
           return new ApiException(HttpStatus.CONFLICT, "transition_not_allowed", message);
         }
         if (message.contains("not found in tenant")) {

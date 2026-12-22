@@ -126,11 +126,19 @@ export async function loadVendorRelationships(
  signal?: AbortSignal,
 ): Promise<{ relationships: ApiVendorFourthParty[]; tenant: TenantContext }> {
  const tenant = await ensureTenantContext();
- const relationships = await fourthPartiesApi.listRelationships({ vendorId, limit: 500 }, signal);
- return {
- relationships: parseList(relationships, 'vendor relationships', parseRelationship),
- tenant,
- };
+ // Page through every relationship: claims beyond one page must stay
+ // inspectable/actionable and promoted legacy names must not resurface.
+ const all: ApiVendorFourthParty[] = [];
+ for (let offset = 0; ; offset += 500) {
+ const page = parseList(
+ await fourthPartiesApi.listRelationships({ vendorId, limit: 500, offset }, signal),
+ 'vendor relationships',
+ parseRelationship,
+ );
+ all.push(...page);
+ if (page.length < 500) break;
+ }
+ return { relationships: all, tenant };
 }
 
 export async function loadArrangementAssociations(

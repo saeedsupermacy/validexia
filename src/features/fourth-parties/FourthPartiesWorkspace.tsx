@@ -629,7 +629,7 @@ function RelationshipFormDialog({
  <label className={labelCls} htmlFor="rel-vendor">Vendor</label>
  <select id="rel-vendor" className={inputCls} value={vendorId} onChange={event => setVendorId(event.target.value)}>
  <option value="">Select vendor…</option>
- {vendors.map(vendor => (
+ {vendors.filter(vendor => vendor.status !== 'Terminated').map(vendor => (
  <option key={vendor.id} value={vendor.id}>{vendor.name}</option>
  ))}
  </select>
