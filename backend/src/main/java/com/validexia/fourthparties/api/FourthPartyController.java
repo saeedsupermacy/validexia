@@ -184,7 +184,9 @@ public class FourthPartyController {
     if (request.dependentSystemId() == null) {
       throw ApiException.validation("dependentSystemId is required");
     }
-    validateEntityFields(request.name(), request.partyType(), request.description());
+    if (request.existingFourthPartyId() == null) {
+      validateEntityFields(request.name(), request.partyType(), request.description());
+    }
     validateRelationshipType(request.relationshipType(), request.relationshipExplanation());
     FourthPartyData.Promotion promotion =
         fourthParties.promoteDependentSystem(

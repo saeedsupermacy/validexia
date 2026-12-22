@@ -83,6 +83,16 @@ public class FourthPartyService {
         tenantId,
         userId,
         () -> {
+          // Snapshot prior verification before any material change clears
+          // it, so the confirmation basis survives in the audit chain.
+          FourthPartyData.Entity before =
+              fourthParties.getFourthParty(tenantId, userId, fourthPartyId).orElse(null);
+          Map<UUID, FourthPartyData.VendorRelationship> confirmedBefore = new LinkedHashMap<>();
+          for (FourthPartyData.VendorRelationship relationship :
+              fourthParties.listVendorRelationships(
+                  tenantId, userId, null, fourthPartyId, "CONFIRMED", 500, 0)) {
+            confirmedBefore.put(relationship.id(), relationship);
+          }
           List<UUID> reverted =
               fourthParties.updateFourthParty(
                   tenantId, userId, fourthPartyId, name, partyType, description);
@@ -92,8 +102,21 @@ public class FourthPartyService {
               "FOURTH_PARTY_UPDATED",
               "fourth_party",
               fourthPartyId.toString(),
-              details("partyType", partyType, "revertedRelationships", reverted.size()));
+              details(
+                  "partyType", partyType,
+                  "revertedRelationships", reverted.size(),
+                  "previousStatus", before == null ? null : before.status(),
+                  "previousVerifiedByUserId",
+                      before == null || before.verifiedByUserId() == null
+                          ? null
+                          : before.verifiedByUserId().toString(),
+                  "previousVerifiedAt",
+                      before == null || before.verifiedAt() == null
+                          ? null
+                          : before.verifiedAt().toString(),
+                  "previousVerificationNote", before == null ? null : before.verificationNote()));
           for (UUID relationshipId : reverted) {
+            FourthPartyData.VendorRelationship prior = confirmedBefore.get(relationshipId);
             audit.appendForTenant(
                 tenantId,
                 userId,
@@ -101,10 +124,24 @@ public class FourthPartyService {
                 "vendor_fourth_party",
                 relationshipId.toString(),
                 details(
-                    "fourthPartyId", fourthPartyId.toString(),
-                    "previousStatus", "CONFIRMED",
-                    "newStatus", "UNVERIFIED",
-                    "reason", "fourth-party identity changed"));
+                    "fourthPartyId",
+                    fourthPartyId.toString(),
+                    "previousStatus",
+                    "CONFIRMED",
+                    "newStatus",
+                    "UNVERIFIED",
+                    "reason",
+                    "fourth-party identity changed",
+                    "previousVerifiedByUserId",
+                    prior == null || prior.verifiedByUserId() == null
+                        ? null
+                        : prior.verifiedByUserId().toString(),
+                    "previousVerifiedAt",
+                    prior == null || prior.verifiedAt() == null
+                        ? null
+                        : prior.verifiedAt().toString(),
+                    "previousVerificationNote",
+                    prior == null ? null : prior.verificationNote()));
           }
           return new FourthPartyData.EntityUpdate(reverted);
         });
@@ -255,6 +292,8 @@ public class FourthPartyService {
         tenantId,
         userId,
         () -> {
+          FourthPartyData.VendorRelationship before =
+              fourthParties.getVendorRelationship(tenantId, userId, relationshipId).orElse(null);
           String previousStatus =
               fourthParties.updateVendorRelationship(
                   tenantId,
@@ -282,9 +321,22 @@ public class FourthPartyService {
                   "vendor_fourth_party",
                   relationshipId.toString(),
                   details(
-                      "previousStatus", "CONFIRMED",
-                      "newStatus", "UNVERIFIED",
-                      "reason", "material change"));
+                      "previousStatus",
+                      "CONFIRMED",
+                      "newStatus",
+                      "UNVERIFIED",
+                      "reason",
+                      "material change",
+                      "previousVerifiedByUserId",
+                      before == null || before.verifiedByUserId() == null
+                          ? null
+                          : before.verifiedByUserId().toString(),
+                      "previousVerifiedAt",
+                      before == null || before.verifiedAt() == null
+                          ? null
+                          : before.verifiedAt().toString(),
+                      "previousVerificationNote",
+                      before == null ? null : before.verificationNote()));
             }
           }
           return null;
