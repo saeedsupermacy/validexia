@@ -1,0 +1,195 @@
+// src/features/fourth-parties/ArrangementFourthPartiesDialog.tsx
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Button } from '../../shared/ui/core';
+import { Dialog } from '../../shared/ui/Dialog';
+import { showToast } from '../../shared/ui/toast';
+import type { TenantContext } from '../../shared/api/session';
+import {
+ fourthPartiesApi,
+ type ApiArrangementFourthParty,
+ type ApiVendorFourthParty,
+} from './api';
+import { apiErrorMessage, loadArrangementAssociations, statusLabel } from './service';
+import { ClaimActions } from './ClaimActions';
+import { LatestRequestScope } from '../access-grants/latestRequest';
+
+/**
+ * Arrangement fourth-party associations (M3.7): which of the vendor's
+ * fourth-party relationships are relevant to this arrangement, as their
+ * own independently confirmed claims. The arrangement's recorded
+ * materiality is shown as-is; confirming the vendor relationship never
+ * confirms an association.
+ */
+
+const inputCls =
+ 'flex h-9 w-full rounded-md border border-border-strong bg-surface px-3 py-1 text-body shadow-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+const labelCls = 'block text-xs font-semibold text-text-secondary mb-1';
+
+export function ArrangementFourthPartiesDialog({
+ arrangementId,
+ arrangementServiceName,
+ arrangementMateriality,
+ vendorId,
+ onClose,
+}: {
+ arrangementId: string;
+ arrangementServiceName: string;
+ arrangementMateriality: string;
+ vendorId: string;
+ onClose: () => void;
+}) {
+ const [associations, setAssociations] = useState<ApiArrangementFourthParty[] | null>(null);
+ const [relationships, setRelationships] = useState<ApiVendorFourthParty[]>([]);
+ const [tenant, setTenant] = useState<TenantContext | null>(null);
+ const [selectedRelationship, setSelectedRelationship] = useState('');
+ const [busy, setBusy] = useState(false);
+ const [error, setError] = useState<string | null>(null);
+ const scopeRef = useRef<LatestRequestScope | null>(null);
+ if (scopeRef.current === null) scopeRef.current = new LatestRequestScope();
+
+ const load = useCallback(async () => {
+ const request = scopeRef.current!.begin();
+ try {
+ const [result, vendorRelationships] = await Promise.all([
+ loadArrangementAssociations(arrangementId),
+ fourthPartiesApi
+ .listRelationships({ vendorId, limit: 500 })
+ .catch(() => [] as ApiVendorFourthParty[]),
+ ]);
+ if (!request.isLatest()) return;
+ setAssociations(result.associations);
+ setTenant(result.tenant);
+ setRelationships(
+ vendorRelationships.filter(
+ relationship => relationship.status !== 'REVOKED' && relationship.status !== 'ENDED',
+ ),
+ );
+ setError(null);
+ } catch (loadError) {
+ if (request.isLatest()) setError(apiErrorMessage(loadError));
+ }
+ }, [arrangementId, vendorId]);
+
+ useEffect(() => {
+ const request = scopeRef.current!.begin();
+ loadArrangementAssociations(arrangementId, request.signal)
+ .then(result => {
+ if (!request.isLatest()) return;
+ setAssociations(result.associations);
+ setTenant(result.tenant);
+ })
+ .catch(loadError => {
+ if (request.isLatest()) setError(apiErrorMessage(loadError));
+ });
+ fourthPartiesApi
+ .listRelationships({ vendorId, limit: 500 })
+ .then(vendorRelationships =>
+ setRelationships(
+ vendorRelationships.filter(
+ relationship => relationship.status !== 'REVOKED' && relationship.status !== 'ENDED',
+ ),
+ ),
+ )
+ .catch(() => {});
+ return () => scopeRef.current?.abort();
+ }, [arrangementId, vendorId]);
+
+ async function createAssociation() {
+ if (!selectedRelationship) return;
+ setBusy(true);
+ setError(null);
+ try {
+ await fourthPartiesApi.createAssociation(selectedRelationship, arrangementId);
+ setSelectedRelationship('');
+ showToast('Association proposed — unverified until another owner/admin confirms', 'success');
+ await load();
+ } catch (createError) {
+ setError(apiErrorMessage(createError));
+ } finally {
+ setBusy(false);
+ }
+ }
+
+ return (
+ <Dialog open onClose={onClose} title={`Fourth parties — ${arrangementServiceName}`} maxWidth="max-w-lg">
+ <div className="p-6 space-y-4">
+ <p className="text-xs text-text-secondary m-0">
+ Recorded materiality: <strong>{arrangementMateriality}</strong> (the firm&apos;s own
+ determination, shown as recorded). Each association is confirmed independently of the vendor
+ relationship.
+ </p>
+ {error && (
+ <div role="alert" className="rounded-lg border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">
+ {error}
+ </div>
+ )}
+ {associations === null && !error && (
+ <p className="text-xs text-text-tertiary m-0">Loading associations…</p>
+ )}
+ {associations !== null && associations.length === 0 && (
+ <p className="text-xs text-text-tertiary m-0">
+ No fourth-party association recorded for this arrangement.
+ </p>
+ )}
+ {associations?.map(association => (
+ <div key={association.id} className="rounded-lg border border-border bg-surface p-3.5 space-y-2">
+ <div className="flex flex-wrap items-center justify-between gap-2">
+ <span className="text-sm font-bold text-text-primary">{association.fourthPartyName}</span>
+ <span className="text-[11px] font-semibold text-text-secondary">
+ {statusLabel(association.status)} · relationship {statusLabel(association.relationshipStatus)}
+ </span>
+ </div>
+ <ClaimActions
+ kind="association"
+ id={association.id}
+ vendorId={association.vendorId}
+ status={association.status}
+ createdByUserId={association.createdByUserId}
+ tenant={tenant}
+ onChanged={() => void load()}
+ />
+ </div>
+ ))}
+ <div className="flex items-end gap-2">
+ <div className="flex-1">
+ <label className={labelCls} htmlFor="assoc-relationship">
+ Associate a vendor fourth-party relationship
+ </label>
+ <select
+ id="assoc-relationship"
+ className={inputCls}
+ value={selectedRelationship}
+ onChange={event => setSelectedRelationship(event.target.value)}
+ >
+ <option value="">Select relationship…</option>
+ {relationships.map(relationship => (
+ <option key={relationship.id} value={relationship.id}>
+ {relationship.fourthPartyName} ({statusLabel(relationship.status)})
+ </option>
+ ))}
+ </select>
+ </div>
+ <Button
+ variant="primary"
+ size="sm"
+ disabled={busy || !selectedRelationship}
+ onClick={() => void createAssociation()}
+ >
+ {busy ? 'Saving…' : 'Propose'}
+ </Button>
+ </div>
+ {relationships.length === 0 && (
+ <p className="text-xs text-text-tertiary m-0">
+ This vendor has no live fourth-party relationship to associate yet — record one from the
+ vendor record or the Fourth Parties workspace first.
+ </p>
+ )}
+ <div className="flex justify-end">
+ <Button variant="secondary" size="sm" onClick={onClose}>
+ Close
+ </Button>
+ </div>
+ </div>
+ </Dialog>
+ );
+}

@@ -1,6 +1,6 @@
 // src/features/arrangements/ArrangementsWorkspace.tsx
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ClipboardList, Download, Pencil, Plus } from 'lucide-react';
+import { ClipboardList, Download, Network, Pencil, Plus } from 'lucide-react';
 import { Button, Card, EmptyState, Eyebrow, StatusBadge } from '../../shared/ui/core';
 import { Input, Textarea } from '../../shared/ui/forms';
 import { Dialog } from '../../shared/ui/Dialog';
@@ -13,6 +13,7 @@ import type { ApiArrangement, ApiArrangementStatus, ApiMateriality, ArrangementC
 import { apiErrorMessage, createArrangement, loadArrangements, ownerLabel, updateArrangement } from './service';
 import { countByMateriality, filterArrangements, formatDate, formatInstant, vendorLabel, vendorNameMap, withCreatedArrangement, type ArrangementFilters } from './view';
 import { arrangementsExportFilename, buildArrangementsCsv } from './csv';
+import { ArrangementFourthPartiesDialog } from '../fourth-parties/ArrangementFourthPartiesDialog';
 
 /**
  * Arrangements Register (M3.4) — the tenant's persisted register of
@@ -44,6 +45,7 @@ export function ArrangementsWorkspace() {
  const [vendorsUnavailable, setVendorsUnavailable] = useState(false);
  const [filters, setFilters] = useState<ArrangementFilters>({ search: '', materiality: 'all', status: 'all' });
  const [form, setForm] = useState<FormState | null>(null);
+ const [fourthPartiesFor, setFourthPartiesFor] = useState<ApiArrangement | null>(null);
  const scopeRef = useRef<LatestRequestScope | null>(null);
  if (scopeRef.current === null) scopeRef.current = new LatestRequestScope();
  const hasLoadedRef = useRef(false);
@@ -246,6 +248,9 @@ export function ArrangementsWorkspace() {
  <td className="px-5 py-3.5 text-text-secondary whitespace-nowrap">{formatInstant(arrangement.updatedAt)}</td>
  <td className="px-5 py-3.5">
  <div className="flex items-center justify-end">
+ <Button type="button" variant="ghost" size="sm" onClick={() => setFourthPartiesFor(arrangement)} aria-label={`Fourth parties for ${arrangement.serviceName}`}>
+ <Network aria-hidden="true" size={14} strokeWidth={1.5} />
+ </Button>
  <Button type="button" variant="ghost" size="sm" onClick={() => setForm({ mode: 'edit', arrangement })} aria-label={`Edit ${arrangement.serviceName}`}>
  <Pencil aria-hidden="true" size={14} strokeWidth={1.5} />
  </Button>
@@ -259,6 +264,16 @@ export function ArrangementsWorkspace() {
  </Card>
  )}
  </>
+ )}
+
+ {fourthPartiesFor && (
+ <ArrangementFourthPartiesDialog
+ arrangementId={fourthPartiesFor.id}
+ arrangementServiceName={fourthPartiesFor.serviceName}
+ arrangementMateriality={fourthPartiesFor.materiality}
+ vendorId={fourthPartiesFor.vendorId}
+ onClose={() => setFourthPartiesFor(null)}
+ />
  )}
 
  {form && (

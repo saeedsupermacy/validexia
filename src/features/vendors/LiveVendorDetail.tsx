@@ -15,6 +15,7 @@ import {
 } from './service';
 import { showToast } from '../../shared/ui/toast';
 import { VendorBriefHistory } from './VendorBriefHistory';
+import { VendorFourthPartiesSection } from '../fourth-parties/VendorFourthPartiesSection';
 
 /**
  * Detail view for a REAL backend vendor record. Everything shown comes from
@@ -275,7 +276,7 @@ export function LiveVendorDetail({ initialVendor, onBack }: { initialVendor: Api
  <CardHeader className="border-b border-border px-6 py-4 flex items-center justify-between">
  <CardTitle className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider">
  <Server size={18} strokeWidth={1.5} className="text-text-secondary" />
- Dependent Systems & Data Scope
+ Dependent Systems & Data Scope (unverified names)
  </CardTitle>
  {!isSystemsEditing && !isTerminated && systems !== null && (
  <Button variant="secondary" size="sm" onClick={openSystemsEditor}>Edit Systems</Button>
@@ -343,6 +344,8 @@ export function LiveVendorDetail({ initialVendor, onBack }: { initialVendor: Api
  )}
  </CardContent>
  </Card>
+
+ <VendorFourthPartiesSection vendorId={vendor.id} />
 
  <VendorBriefHistory vendorId={vendor.id} vendorName={vendor.name} />
 
