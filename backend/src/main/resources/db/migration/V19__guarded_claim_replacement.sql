@@ -90,7 +90,15 @@ BEGIN
     INTO v_current
     FROM public.assessment_claims c
     WHERE c.tenant_id = p_tenant_id AND c.assessment_id = p_assessment_id;
-    IF v_current = COALESCE(p_claims, '[]'::jsonb)
+    -- Retry recognition is order-insensitive: inserted rows share one
+    -- transaction-stable created_at, so (created_at, id) order is not
+    -- proposal order. Compare canonical sorted forms.
+    IF (SELECT COALESCE(pg_catalog.jsonb_agg(e ORDER BY e->>'question_text', e->>'answer_text'),
+                         '[]'::jsonb)
+        FROM pg_catalog.jsonb_array_elements(v_current) AS e)
+       = (SELECT COALESCE(pg_catalog.jsonb_agg(e ORDER BY e->>'question_text', e->>'answer_text'),
+                           '[]'::jsonb)
+          FROM pg_catalog.jsonb_array_elements(COALESCE(p_claims, '[]'::jsonb)) AS e)
        AND v_current <> COALESCE(p_base_claims, '[]'::jsonb) THEN
         RETURN 'already_applied';
     END IF;

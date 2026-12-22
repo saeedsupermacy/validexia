@@ -798,6 +798,25 @@ class AssessmentsFlowTest {
           fresh.baseClaims());
     }
     assertEquals(1, auditCount(tenantId, "ASSESSMENT_CLAIMS_EXTRACTED"));
+
+    // Multi-claim retry: stored order is (created_at, id), not proposal order, yet the
+    // retry must still reconcile as already applied with no second audit event.
+    List<ClaimInput> base =
+        assessmentService.listAssessmentClaims(tenantId, userId, assessmentUuid).stream()
+            .map(c -> new ClaimInput(c.questionText(), c.answerText()))
+            .toList();
+    List<ClaimInput> multi =
+        List.of(
+            new ClaimInput("Zulu question?", "Zulu answer."),
+            new ClaimInput("Alpha question?", "Alpha answer."),
+            new ClaimInput("Mike question?", "Mike answer."));
+    for (int attempt = 0; attempt < 2; attempt++) {
+      assessmentService.applyExtractedClaims(
+          tenantId, userId, assessmentUuid, multi, "stub", "stub-model", base);
+    }
+    assertEquals(2, auditCount(tenantId, "ASSESSMENT_CLAIMS_EXTRACTED"));
+    assertEquals(
+        3, assessmentService.listAssessmentClaims(tenantId, userId, assessmentUuid).size());
   }
 
   /** A model may legitimately extract zero claims; that proposal still applies. */
