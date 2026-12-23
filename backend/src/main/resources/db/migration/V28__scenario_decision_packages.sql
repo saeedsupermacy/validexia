@@ -229,7 +229,7 @@ CREATE POLICY scenario_decision_package_decisions_owner_tenant
 -- DRAFT; status moves only along the documented lifecycle.
 CREATE FUNCTION public.scenario_decision_packages_immutable_guard()
 RETURNS trigger
-LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
     IF NEW.id IS DISTINCT FROM OLD.id
@@ -273,7 +273,7 @@ CREATE TRIGGER scenario_decision_packages_immutable_guard
 -- Submission versions and decisions are append-only history.
 CREATE FUNCTION public.scenario_decision_history_append_only_guard()
 RETURNS trigger
-LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
     RAISE EXCEPTION 'scenario decision history is append-only';

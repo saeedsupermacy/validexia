@@ -571,7 +571,7 @@ public class ScenarioDecisionService {
           return ApiException.forbidden("SELF_DECISION_NOT_ALLOWED", message);
         }
         if (message.contains("actor context mismatch")
-            || message.contains("not an active member")
+            || message.contains("actor is not an active member")
             || message.contains("only the package owner")
             || message.contains("only the package creator")
             || message.contains("only the assigned reviewer")
