@@ -43,8 +43,10 @@ class TenantAuthorizationAssuranceTest {
   /**
    * Definer functions that legitimately run before/outside a tenant context: identity directory
    * (subject-keyed, trusted subject comes from the verified token), session/webhook bookkeeping,
-   * the hard-coded retention purge, and the pure audit hash helpers. Anything else must reference
-   * {@code app.tenant_id} (fail-closed guard). Adding a name here requires a security review.
+   * the hard-coded retention purge, the pure audit hash helpers, and the M3.18 package
+   * immutability/append-only trigger guards (they only compare OLD/NEW or raise, access no tables,
+   * and are not executable by the app role). Anything else must reference {@code app.tenant_id}
+   * (fail-closed guard). Adding a name here requires a security review.
    */
   private static final Set<String> CONTEXT_FREE_FUNCTIONS =
       Set.of(
@@ -63,6 +65,8 @@ class TenantAuthorizationAssuranceTest {
           "purge_expired_security_rows",
           "record_session_revocation",
           "record_webhook_event",
+          "scenario_decision_history_append_only_guard",
+          "scenario_decision_packages_immutable_guard",
           "sync_user_profile");
 
   private JdbcTemplate appSession() throws Exception {
@@ -195,9 +199,14 @@ class TenantAuthorizationAssuranceTest {
                 + " AND NOT has_function_privilege('validexia_app', p.oid, 'EXECUTE') ORDER BY 1",
             String.class);
     assertEquals(
-        List.of("audit_encode_text", "audit_event_hash", "audit_events_chain_trigger"),
+        List.of(
+            "audit_encode_text",
+            "audit_event_hash",
+            "audit_events_chain_trigger",
+            "scenario_decision_history_append_only_guard",
+            "scenario_decision_packages_immutable_guard"),
         notAppExecutable,
-        "hash helpers and the chain trigger must stay non-executable by the app role");
+        "hash helpers and trigger guards must stay non-executable by the app role");
     List<String> contextFree =
         admin.queryForList(
             "SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace"

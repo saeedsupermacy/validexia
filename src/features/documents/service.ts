@@ -15,6 +15,7 @@ import { assessmentsApi } from '../assessments/api';
 import { fourthPartiesApi } from '../fourth-parties/api';
 import { remediationApi } from '../remediation/api';
 import { monitoringApi, riskEventsApi } from '../monitoring/api';
+import { scenarioDecisionsApi } from '../scenario-decisions/api';
 import { ensureTenantContext, type TenantContext } from '../../shared/api/session';
 import { normalizeApiError } from '../../shared/api/errorHandler';
 
@@ -35,6 +36,7 @@ export const TARGET_TYPE_LABELS: Record<DocumentTargetType, string> = {
  REMEDIATION_PLAN: 'Remediation plan',
  RISK_EVENT: 'Risk event',
  MONITORING_RECORD: 'Monitoring record',
+ SCENARIO_DECISION_PACKAGE: 'Scenario decision package',
 };
 
 export interface TargetOption {
@@ -266,6 +268,13 @@ export async function loadTargetOptions(
  return records.map(record => ({
  id: record.id,
  label: `${record.targetLabel ?? record.targetType} — ${record.status}`,
+ }));
+ }
+ case 'SCENARIO_DECISION_PACKAGE': {
+ const page = await scenarioDecisionsApi.list({ limit: 100, offset: 0 }, signal);
+ return page.items.map(item => ({
+ id: item.id,
+ label: `${item.title} — ${item.status}`,
  }));
  }
  }

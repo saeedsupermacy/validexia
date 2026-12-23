@@ -11,6 +11,7 @@ import type {
  ApiSimulatorTargets,
 } from './api';
 import { apiErrorCode, apiErrorMessage, loadTargets, runComparison } from './service';
+import { PrepareDecisionPackage } from '../scenario-decisions/PrepareDecisionPackage';
 
 /**
  * Scenario comparison (M3.17) — 2–4 hypothetical scenarios computed by the
@@ -165,7 +166,13 @@ function ImpactSection({
  );
 }
 
-export function ScenarioComparison({ scenarioTypes }: { scenarioTypes: ApiScenarioType[] }) {
+export function ScenarioComparison({
+ scenarioTypes,
+ onPackageCreated,
+}: {
+ scenarioTypes: ApiScenarioType[];
+ onPackageCreated?: (packageId: string) => void;
+}) {
  const nextKey = useRef(3);
  const generations = useRef(new Map<number, number>());
  const [slots, setSlots] = useState<Slot[]>(() => [1, 2].map(key => ({
@@ -746,6 +753,8 @@ export function ScenarioComparison({ scenarioTypes }: { scenarioTypes: ApiScenar
  {comparison.limitations.map(limitation => <li key={limitation}>{limitation}</li>)}
  </ul>
  </Card>
+
+ <PrepareDecisionPackage scenarios={requests} onPackageCreated={onPackageCreated} />
  </div>
  )}
  </div>
