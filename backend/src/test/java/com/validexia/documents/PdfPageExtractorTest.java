@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
 class PdfPageExtractorTest {
 
   private static PdfPageExtractor extractor(int maxPageCount) {
-    return new PdfPageExtractor(new DocumentStorageProperties(null, 0, maxPageCount));
+    return new PdfPageExtractor(new DocumentStorageProperties(false, null, 0, maxPageCount));
   }
 
   /** Builds a real, valid PDF with one text-bearing page per requested page. */
@@ -52,7 +52,7 @@ class PdfPageExtractorTest {
 
   @Test
   void defaultPageLimitIsTwoThousand() {
-    assertEquals(2_000, new DocumentStorageProperties(null, 0, 0).maxPageCount());
+    assertEquals(2_000, new DocumentStorageProperties(false, null, 0, 0).maxPageCount());
     assertEquals(2_000, DocumentStorageProperties.DEFAULT_MAX_PAGE_COUNT);
   }
 

@@ -31,6 +31,7 @@ import { ClaimActions } from './ClaimActions';
 import { ConcentrationSection } from './ConcentrationSection';
 import { TrajectoryEntityHistory, TrajectorySection } from './TrajectorySection';
 import { LatestRequestScope } from '../access-grants/latestRequest';
+import { DocumentEvidenceSection } from '../documents/DocumentEvidenceSection';
 import { clearNavParams, getNavParams } from '../../shared/navigation';
 
 /**
@@ -515,6 +516,9 @@ export function FourthPartiesWorkspace() {
  ))}
  </div>
  <TrajectoryEntityHistory fourthPartyId={detail.entity.id} />
+ <div className="mt-4">
+ <DocumentEvidenceSection targetType="FOURTH_PARTY" targetId={detail.entity.id} />
+ </div>
  </CardContent>
  </Card>
  )}

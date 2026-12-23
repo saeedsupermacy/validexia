@@ -56,7 +56,12 @@ validexia:
     secret-key: ${CLERK_SECRET_KEY:}
     api-base-url: https://api.clerk.com
   documents:
-    # Documents/evidence slice (V13). Storage MUST be outside any web-served directory.
+    # Documents/evidence slice (V13/V24, M3.12). Local development storage is OFF unless BOTH
+    # are set explicitly: storage-enabled=true AND a storage-base-path outside the repository
+    # and any web-served directory. There is no default root; unconfigured storage disables
+    # uploads/downloads with an explicit error while metadata/links stay readable. Local disk
+    # storage is not durable or backed up — see GET /api/v1/documents/storage-status.
+    storage-enabled: ${VALIDEXIA_DOCUMENTS_STORAGE_ENABLED:false}
     storage-base-path: ${VALIDEXIA_DOCUMENTS_STORAGE_BASE_PATH:}
     # Upload ceiling in bytes. Spring's servlet multipart ceiling must be at least this large.
     max-file-size-bytes: ${VALIDEXIA_DOCUMENTS_MAX_FILE_SIZE_BYTES:20971520}

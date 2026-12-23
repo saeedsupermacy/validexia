@@ -18,11 +18,11 @@ import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 
 /**
- * Fail-closed tenant guards (V13, same contract as V6/V12). Every documents function must reject
- * execution unless the session's {@code app.tenant_id} exactly matches the tenant argument: missing
- * context, empty context and a different tenant's context are all rejected, for reads as well as
- * mutations. Also covers cross-tenant invisibility under a VALID context (tenant B asking about
- * tenant A's document sees nothing and cannot mutate it).
+ * Fail-closed tenant guards (V13/V24, same contract as V6/V12). Every documents function must
+ * reject execution unless the session's {@code app.tenant_id} exactly matches the tenant argument:
+ * missing context, empty context and a different tenant's context are all rejected, for reads as
+ * well as mutations. Also covers cross-tenant invisibility under a VALID context (tenant B asking
+ * about tenant A's document sees nothing and cannot mutate it).
  *
  * <p>All calls run as the restricted application role on pinned single connections, because the
  * guard reads the session's tenant setting.
@@ -76,6 +76,14 @@ class DocumentsTenantGuardTest {
   private static final String CREATE_EVIDENCE_SQL =
       "SELECT public.create_evidence(?, ?, null, 1, 'a quote from page one', 'quote-sha')";
   private static final String LIST_EVIDENCE_SQL = "SELECT * FROM public.list_evidence(?, ?)";
+  private static final String LINK_SQL =
+      "SELECT public.link_document_evidence(?, ?, 'VENDOR', ?, ?)";
+  private static final String UNLINK_SQL = "SELECT public.unlink_document_evidence(?, ?, ?)";
+  private static final String LIST_LINKS_SQL =
+      "SELECT * FROM public.list_document_evidence_links(?, ?)";
+  private static final String LIST_PAGE_SQL =
+      "SELECT * FROM public.list_documents_page(?, null, null, null, null, null, null,"
+          + " null, null, 25, 0)";
 
   private static final String TWO_PAGES_JSON =
       "[{\"page_number\":1,\"text_content\":\"Page one\",\"text_sha256\":\"h1\"},"
@@ -133,6 +141,10 @@ class DocumentsTenantGuardTest {
       assertRejected(noContext, LIST_PAGES_SQL, tenant, documentId);
       assertRejected(noContext, CREATE_EVIDENCE_SQL, tenant, documentId);
       assertRejected(noContext, LIST_EVIDENCE_SQL, tenant, documentId);
+      assertRejected(noContext, LINK_SQL, tenant, documentId, documentId, documentId);
+      assertRejected(noContext, UNLINK_SQL, tenant, documentId, documentId);
+      assertRejected(noContext, LIST_LINKS_SQL, tenant, documentId);
+      assertRejected(noContext, LIST_PAGE_SQL, tenant);
     } finally {
       close(noContext);
     }
@@ -160,6 +172,10 @@ class DocumentsTenantGuardTest {
       assertRejected(foreign, LIST_PAGES_SQL, tenant, documentId);
       assertRejected(foreign, CREATE_EVIDENCE_SQL, tenant, documentId);
       assertRejected(foreign, LIST_EVIDENCE_SQL, tenant, documentId);
+      assertRejected(foreign, LINK_SQL, tenant, documentId, documentId, documentId);
+      assertRejected(foreign, UNLINK_SQL, tenant, documentId, documentId);
+      assertRejected(foreign, LIST_LINKS_SQL, tenant, documentId);
+      assertRejected(foreign, LIST_PAGE_SQL, tenant);
     } finally {
       close(foreign);
     }

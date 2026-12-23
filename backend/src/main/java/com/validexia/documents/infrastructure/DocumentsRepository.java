@@ -2,10 +2,13 @@ package com.validexia.documents.infrastructure;
 
 import com.validexia.documents.application.DocumentData;
 import com.validexia.documents.application.DocumentData.Evidence;
+import com.validexia.documents.application.DocumentData.Link;
+import com.validexia.documents.application.DocumentData.ListQuery;
 import com.validexia.documents.application.DocumentData.Page;
 import com.validexia.platform.tenancy.TenantContext;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -95,6 +98,93 @@ public class DocumentsRepository {
                 DocumentsRepository::mapDocument,
                 tenantId,
                 vendorId));
+  }
+
+  /** One row of {@code list_documents_page}: the document plus the filtered total. */
+  public record DocumentRow(DocumentData document, long total) {}
+
+  /**
+   * Bounded, filtered document list (V24 {@code list_documents_page}). The function applies every
+   * filter tenant-scoped and returns the filtered total on each row; an empty page past the end
+   * returns no rows (the service then reports the total it can prove: the offset bound).
+   */
+  public List<DocumentRow> listDocumentsPage(UUID tenantId, UUID userId, ListQuery query) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            jdbc.query(
+                "SELECT * FROM public.list_documents_page(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (rs, row) -> new DocumentRow(mapDocument(rs, row), rs.getLong("total_count")),
+                tenantId,
+                query.vendorId(),
+                query.fileName(),
+                query.fileType(),
+                query.uploadedByUserId(),
+                query.createdFrom() == null ? null : Timestamp.from(query.createdFrom()),
+                query.createdTo() == null ? null : Timestamp.from(query.createdTo()),
+                query.targetType(),
+                query.targetId(),
+                query.limit(),
+                query.offset()));
+  }
+
+  /**
+   * Links a document to a tenant record as evidence (V24). Target existence, tenant, document
+   * readiness, vendor consistency, and duplicate-active-link rules are enforced inside the SECURITY
+   * DEFINER function; failures raise with messages the service translates.
+   */
+  public UUID linkEvidence(
+      UUID tenantId, UUID userId, UUID documentId, String targetType, UUID targetId) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            jdbc.queryForObject(
+                "SELECT public.link_document_evidence(?, ?, ?, ?, ?)",
+                UUID.class,
+                tenantId,
+                documentId,
+                targetType,
+                targetId,
+                userId));
+  }
+
+  /** Soft-unlinks one evidence link; false when it was already unlinked. */
+  public boolean unlinkEvidence(UUID tenantId, UUID userId, UUID linkId) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            Boolean.TRUE.equals(
+                jdbc.queryForObject(
+                    "SELECT public.unlink_document_evidence(?, ?, ?)",
+                    Boolean.class,
+                    tenantId,
+                    linkId,
+                    userId)));
+  }
+
+  /** Every link row for a document, active and unlinked, oldest first. */
+  public List<Link> listLinks(UUID tenantId, UUID userId, UUID documentId) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            jdbc.query(
+                "SELECT * FROM public.list_document_evidence_links(?, ?)",
+                (rs, row) ->
+                    new Link(
+                        rs.getObject("id", UUID.class),
+                        rs.getObject("document_id", UUID.class),
+                        rs.getString("target_type"),
+                        rs.getObject("target_id", UUID.class),
+                        rs.getObject("linked_by_user_id", UUID.class),
+                        toInstant(rs.getObject("created_at", OffsetDateTime.class)),
+                        rs.getObject("unlinked_by_user_id", UUID.class),
+                        toInstant(rs.getObject("unlinked_at", OffsetDateTime.class))),
+                tenantId,
+                documentId));
   }
 
   public boolean setDocumentStatus(

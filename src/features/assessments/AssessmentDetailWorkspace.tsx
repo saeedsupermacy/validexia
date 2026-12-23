@@ -19,6 +19,7 @@ import type {
  ApiFinding,
 } from './api';
 import { FindingBadge, FindingCitation } from './finding-ui';
+import { DocumentEvidenceSection } from '../documents/DocumentEvidenceSection';
 import type { ApiVendor } from '../vendors/api';
 import { StatusBadge } from './AssessmentsWorkspace';
 import {
@@ -255,6 +256,7 @@ export function AssessmentDetailWorkspace({ assessmentId, onBack }: AssessmentDe
  )}
  </CardContent>
  </Card>
+ <DocumentEvidenceSection targetType="ASSESSMENT" targetId={assessment.id} />
  </>
  )}
  </div>

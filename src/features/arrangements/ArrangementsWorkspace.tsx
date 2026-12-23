@@ -1,6 +1,6 @@
 // src/features/arrangements/ArrangementsWorkspace.tsx
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ClipboardList, Download, Network, Pencil, Plus } from 'lucide-react';
+import { ClipboardList, Download, FileText, Network, Pencil, Plus } from 'lucide-react';
 import { Button, Card, EmptyState, Eyebrow, StatusBadge } from '../../shared/ui/core';
 import { Input, Textarea } from '../../shared/ui/forms';
 import { Dialog } from '../../shared/ui/Dialog';
@@ -14,6 +14,7 @@ import { apiErrorMessage, createArrangement, loadArrangements, ownerLabel, updat
 import { countByMateriality, filterArrangements, formatDate, formatInstant, vendorLabel, vendorNameMap, withCreatedArrangement, type ArrangementFilters } from './view';
 import { arrangementsExportFilename, buildArrangementsCsv } from './csv';
 import { ArrangementFourthPartiesDialog } from '../fourth-parties/ArrangementFourthPartiesDialog';
+import { DocumentEvidenceSection } from '../documents/DocumentEvidenceSection';
 
 /**
  * Arrangements Register (M3.4) — the tenant's persisted register of
@@ -46,6 +47,7 @@ export function ArrangementsWorkspace() {
  const [filters, setFilters] = useState<ArrangementFilters>({ search: '', materiality: 'all', status: 'all' });
  const [form, setForm] = useState<FormState | null>(null);
  const [fourthPartiesFor, setFourthPartiesFor] = useState<ApiArrangement | null>(null);
+ const [documentsFor, setDocumentsFor] = useState<ApiArrangement | null>(null);
  const scopeRef = useRef<LatestRequestScope | null>(null);
  if (scopeRef.current === null) scopeRef.current = new LatestRequestScope();
  const hasLoadedRef = useRef(false);
@@ -248,6 +250,9 @@ export function ArrangementsWorkspace() {
  <td className="px-5 py-3.5 text-text-secondary whitespace-nowrap">{formatInstant(arrangement.updatedAt)}</td>
  <td className="px-5 py-3.5">
  <div className="flex items-center justify-end">
+ <Button type="button" variant="ghost" size="sm" onClick={() => setDocumentsFor(arrangement)} aria-label={`Document evidence for ${arrangement.serviceName}`}>
+ <FileText aria-hidden="true" size={14} strokeWidth={1.5} />
+ </Button>
  <Button type="button" variant="ghost" size="sm" onClick={() => setFourthPartiesFor(arrangement)} aria-label={`Fourth parties for ${arrangement.serviceName}`}>
  <Network aria-hidden="true" size={14} strokeWidth={1.5} />
  </Button>
@@ -274,6 +279,17 @@ export function ArrangementsWorkspace() {
  vendorId={fourthPartiesFor.vendorId}
  onClose={() => setFourthPartiesFor(null)}
  />
+ )}
+
+ {documentsFor && (
+ <Dialog
+ open
+ onClose={() => setDocumentsFor(null)}
+ title={`Document evidence — ${documentsFor.serviceName}`}
+ maxWidth="max-w-2xl"
+ >
+ <DocumentEvidenceSection targetType="ARRANGEMENT" targetId={documentsFor.id} />
+ </Dialog>
  )}
 
  {form && (

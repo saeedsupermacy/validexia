@@ -9,6 +9,8 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /** Every API error body is exactly {@code {code, message}} (M02-1 v2.6 §5). */
@@ -30,6 +32,19 @@ public class ApiErrorHandler {
   @ExceptionHandler(HttpMessageNotReadableException.class)
   public ResponseEntity<Map<String, String>> unreadable(HttpMessageNotReadableException e) {
     return body(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Request body is not valid JSON");
+  }
+
+  @ExceptionHandler(MaxUploadSizeExceededException.class)
+  public ResponseEntity<Map<String, String>> uploadTooLarge(MaxUploadSizeExceededException e) {
+    return body(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "the uploaded file is too large");
+  }
+
+  @ExceptionHandler(MissingServletRequestPartException.class)
+  public ResponseEntity<Map<String, String>> missingPart(MissingServletRequestPartException e) {
+    return body(
+        HttpStatus.BAD_REQUEST,
+        "VALIDATION_FAILED",
+        "the '" + e.getRequestPartName() + "' part is required");
   }
 
   @ExceptionHandler(NoResourceFoundException.class)
