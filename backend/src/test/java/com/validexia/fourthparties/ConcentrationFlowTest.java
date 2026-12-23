@@ -291,10 +291,16 @@ class ConcentrationFlowTest {
     // Materiality filter view: only entries with a confirmed Not Material
     // arrangement (none — that association is unverified / ineligible).
     JsonNode notMaterial =
-        getJson(
-            f.proposer(),
-            f.tenantId(),
-            "/api/v1/fourth-party-concentration/entries?materiality=Not%20Material");
+        json.readTree(
+            mvc.perform(
+                    get("/api/v1/fourth-party-concentration/entries")
+                        .queryParam("materiality", "Not Material")
+                        .header("Authorization", "Bearer " + f.proposer())
+                        .header("X-Tenant-Id", f.tenantId()))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
     assertEquals(0, notMaterial.get("totalEntries").asLong());
     JsonNode material =
         getJson(
