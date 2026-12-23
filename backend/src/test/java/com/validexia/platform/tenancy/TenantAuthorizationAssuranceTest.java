@@ -209,13 +209,13 @@ class TenantAuthorizationAssuranceTest {
             "audit_encode_text",
             "audit_event_hash",
             "audit_events_chain_trigger",
+            "outcome_assessment_history_append_only_guard",
+            "outcome_assessments_guard",
             "scenario_decision_history_append_only_guard",
             "scenario_decision_packages_immutable_guard",
             "scenario_execution_history_append_only_guard",
             "scenario_execution_instructions_guard",
-            "scenario_execution_plans_guard",
-            "outcome_assessment_history_append_only_guard",
-            "outcome_assessments_guard"),
+            "scenario_execution_plans_guard"),
         notAppExecutable,
         "hash helpers and trigger guards must stay non-executable by the app role");
     List<String> contextFree =
