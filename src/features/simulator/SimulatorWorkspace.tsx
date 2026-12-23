@@ -21,6 +21,7 @@ import {
  loadTargets,
  runPreview,
 } from './service';
+import { ScenarioComparison } from './ScenarioComparison';
 
 /**
  * Risk Flight Simulator (M3.10) — hypothetical previews over confirmed,
@@ -230,6 +231,7 @@ function formatGeneratedAt(generatedAt: string): string {
 }
 
 export function SimulatorWorkspace() {
+ const [mode, setMode] = useState<'single' | 'compare'>('single');
  const [scenarioTypes, setScenarioTypes] = useState<ApiScenarioType[] | null>(null);
  const [tenant, setTenant] = useState<TenantContext | null>(null);
  const [typesLoading, setTypesLoading] = useState(true);
@@ -417,6 +419,33 @@ export function SimulatorWorkspace() {
  )}
 
  {scenarioTypes !== null && scenarioTypes.length > 0 && (
+ <div className="flex flex-wrap gap-3 mb-4" role="group" aria-label="Simulator mode">
+ <Button
+ type="button"
+ variant={mode === 'single' ? 'primary' : 'outline'}
+ size="sm"
+ aria-pressed={mode === 'single'}
+ onClick={() => setMode('single')}
+ >
+ Single preview
+ </Button>
+ <Button
+ type="button"
+ variant={mode === 'compare' ? 'primary' : 'outline'}
+ size="sm"
+ aria-pressed={mode === 'compare'}
+ onClick={() => setMode('compare')}
+ >
+ Compare scenarios
+ </Button>
+ </div>
+ )}
+
+ {scenarioTypes !== null && scenarioTypes.length > 0 && mode === 'compare' && (
+ <ScenarioComparison scenarioTypes={scenarioTypes} />
+ )}
+
+ {scenarioTypes !== null && scenarioTypes.length > 0 && mode === 'single' && (
  <>
  <Card className="p-6">
  <div className="grid gap-5 md:grid-cols-2">

@@ -108,6 +108,104 @@ export interface ApiSimulatorPreview {
  };
 }
 
+/**
+ * Scenario comparison contract (M3.17) — mirrors POST /risk-simulator/compare.
+ * 2–4 scenarios are computed by the backend engine over one shared snapshot;
+ * impacts match by stable (category, recordId) only. A refused scenario is
+ * reported inside the comparison as REFUSED / NOT_EVALUATED, never as zero.
+ * No overall score, ranking, probability or loss exists in this contract.
+ */
+export interface ApiCompareRequest {
+ scenarios: ApiPreviewRequest[];
+}
+
+export interface ApiCategoryCount {
+ category: string;
+ distinctRecords: number;
+ directRecords: number;
+ downstreamRecords: number;
+}
+
+export interface ApiScenarioResult {
+ scenarioId: string;
+ name: string;
+ scenarioType: string;
+ targetId: string;
+ targetName: string | null;
+ newMateriality: string | null;
+ status: string;
+ refusal: { code: string; message: string } | null;
+ affectedCountsByCategory: ApiCategoryCount[];
+ totalAffectedRecords: number | null;
+ result: ApiSimulatorPreview | null;
+ completeness: { complete: boolean; limitations: string[] } | null;
+ limitations: string[];
+ sourceRefs: string[];
+}
+
+export interface ApiImpactEffectRef {
+ direct: boolean;
+ before: string;
+ after: string;
+ explanation: string;
+ path: string;
+}
+
+export interface ApiImpactMembership {
+ scenarioId: string;
+ /** PRESENT | NOT_AFFECTED | NOT_EVALUATED */
+ state: string;
+ effects: ApiImpactEffectRef[];
+}
+
+export interface ApiComparisonImpact {
+ category: string;
+ recordId: string;
+ label: string;
+ presentInScenarioIds: string[];
+ membership: ApiImpactMembership[];
+ sourceRefs: string[];
+}
+
+export interface ApiQuantitativeValue {
+ scenarioId: string;
+ /** VALUE | NOT_EVALUATED */
+ state: string;
+ value: number | null;
+ changeFromStarting: number | null;
+}
+
+export interface ApiQuantitativeDifference {
+ metric: string;
+ definition: string;
+ unit: string;
+ comparable: boolean;
+ values: ApiQuantitativeValue[];
+ note: string;
+}
+
+export interface ApiScenarioComparison {
+ comparisonId: string;
+ generatedAt: string;
+ notice: string;
+ scenarioResults: ApiScenarioResult[];
+ shared: ApiComparisonImpact[];
+ scenarioSpecific: ApiComparisonImpact[];
+ quantitativeDifferences: ApiQuantitativeDifference[];
+ sourceConsistency: {
+ sharedSnapshot: boolean;
+ snapshotRecords: number;
+ description: string;
+ };
+ completeness: {
+ complete: boolean;
+ refusedScenarioIds: string[];
+ incompleteScenarioIds: string[];
+ limitations: string[];
+ };
+ limitations: string[];
+}
+
 export const simulatorApi = {
  scenarioTypes: (signal?: AbortSignal) =>
  api.get<ApiScenarioType[]>('/risk-simulator/scenario-types', { signal }),
@@ -120,4 +218,7 @@ export const simulatorApi = {
 
  preview: (request: ApiPreviewRequest, signal?: AbortSignal) =>
  api.post<ApiSimulatorPreview>('/risk-simulator/preview', request, { signal }),
+
+ compare: (request: ApiCompareRequest, signal?: AbortSignal) =>
+ api.post<ApiScenarioComparison>('/risk-simulator/compare', request, { signal }),
 };
