@@ -8,7 +8,7 @@
 export type ViewKey =
   | 'command' | 'vendors' | 'internal-systems' | 'access-grants' | 'arrangements' | 'assessments' | 'evidence' | 'evidence-inbox'
   | 'extracted-facts' | 'confidence' | 'risk-events' | 'monitoring'
-  | 'ai-playground' | 'remediation' | 'dependencies' | 'fourth-parties'
+  | 'ai-playground' | 'remediation' | 'dependencies' | 'fourth-parties' | 'risk-simulator'
   | 'decisions' | 'audit-log' | 'reports' | 'integrations' | 'team' | 'settings'
   | 'vendor-portal';
 
@@ -54,7 +54,7 @@ export function parseHash(): { view: ViewKey; params: NavParams } | null {
     const [view, query] = raw.split('?');
     const validViews: ViewKey[] = ['command', 'vendors', 'internal-systems', 'access-grants', 'arrangements', 'assessments', 'evidence', 'evidence-inbox',
       'extracted-facts', 'confidence', 'risk-events', 'monitoring', 'ai-playground', 'remediation',
-      'dependencies', 'fourth-parties', 'decisions', 'audit-log', 'reports', 'integrations', 'team',
+      'dependencies', 'fourth-parties', 'risk-simulator', 'decisions', 'audit-log', 'reports', 'integrations', 'team',
       'settings', 'vendor-portal'];
     if (!validViews.includes(view as ViewKey)) return null;
     const params: NavParams = {};

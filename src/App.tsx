@@ -19,6 +19,7 @@ import { AIPlaygroundWorkspace } from "./features/ai/AIPlaygroundWorkspace";
 import { RemediationWorkspace } from "./features/remediation/RemediationWorkspace";
 import { DependenciesWorkspace } from "./features/dependencies/DependenciesWorkspace";
 import { FourthPartiesWorkspace } from "./features/fourth-parties/FourthPartiesWorkspace";
+import { SimulatorWorkspace } from "./features/simulator/SimulatorWorkspace";
 import { DecisionsWorkspace } from "./features/decisions/DecisionsWorkspace";
 import { AuditLogWorkspace } from "./features/audit/AuditLogWorkspace";
 import { ReportsWorkspace } from "./features/reports/ReportsWorkspace";
@@ -31,7 +32,7 @@ type ViewKey = NavViewKey;
 
 const HIERARCHY = {
  'Risk Operations': ['command', 'risk-events', 'monitoring', 'remediation'],
- 'Vendor Portfolio': ['vendors', 'internal-systems', 'access-grants', 'arrangements', 'dependencies', 'fourth-parties', 'vendor-portal'],
+ 'Vendor Portfolio': ['vendors', 'internal-systems', 'access-grants', 'arrangements', 'dependencies', 'fourth-parties', 'risk-simulator', 'vendor-portal'],
  'Assurance & Audits': ['assessments', 'decisions', 'audit-log', 'reports'],
  'Evidence Engine': ['evidence', 'evidence-inbox', 'extracted-facts', 'confidence'],
  'System': ['integrations', 'team', 'settings', 'ai-playground']
@@ -85,6 +86,7 @@ export default function App() {
  'remediation': "Remediation",
  'dependencies': "Dependency Intelligence",
  'fourth-parties': "Fourth Parties",
+ 'risk-simulator': "Risk Simulator",
  'decisions': "Decisions",
  'audit-log': "Audit Log",
  'reports': "Reports",
@@ -180,6 +182,7 @@ export default function App() {
  {currentView === 'remediation' && <RemediationWorkspace />}
  {currentView === 'dependencies' && <DependenciesWorkspace />}
  {currentView === 'fourth-parties' && <FourthPartiesWorkspace />}
+ {currentView === 'risk-simulator' && <SimulatorWorkspace />}
  {currentView === 'decisions' && <DecisionsWorkspace />}
  {currentView === 'audit-log' && <AuditLogWorkspace />}
  {currentView === 'reports' && <ReportsWorkspace />}

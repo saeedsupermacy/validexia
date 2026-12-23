@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from "react";
 import { 
  LayoutDashboard, Building2, ClipboardCheck, FileCheck, Activity, Wrench,
- Search, Bell, HelpCircle, Menu, Network, Waypoints, AlertTriangle,
+ Search, Bell, HelpCircle, Menu, Network, Waypoints, FlaskConical, AlertTriangle,
  Gavel, BarChart2, History, Blocks, Users, Settings, Sun, Moon, X, PanelRightClose, PanelRightOpen, Sparkles, DoorOpen, Server, KeyRound, ClipboardList
 } from "lucide-react";
 import { WorkspaceSwitcher } from "../../shared/ui/WorkspaceSwitcher";
@@ -135,6 +135,13 @@ function SidebarContent({ isDesktopCollapsed, isMobileMenuOpen, setIsDesktopColl
  isOpen={isExpanded} 
  active={currentView === 'fourth-parties'} 
  onClick={() => { onSelectView?.('fourth-parties'); setIsMobileMenuOpen(false); }}
+ />
+ <NavItem 
+ icon={<FlaskConical size={18} strokeWidth={1.5} />} 
+ label="Risk Simulator" 
+ isOpen={isExpanded} 
+ active={currentView === 'risk-simulator'} 
+ onClick={() => { onSelectView?.('risk-simulator'); setIsMobileMenuOpen(false); }}
  />
  <NavItem 
  icon={<DoorOpen size={18} strokeWidth={1.5} />} 
