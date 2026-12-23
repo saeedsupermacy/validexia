@@ -275,3 +275,166 @@ export const fourthPartiesApi = {
  {},
  ),
 };
+
+/**
+ * Concentration contract — mirrors ConcentrationController (backend,
+ * /api/v1/fourth-party-concentration) field for field (M3.8). Read-only:
+ * distinct counts over confirmed records only, stored materiality,
+ * most-connected ranking (never highest risk), shares always with their
+ * denominator. Vendor-associated systems are vendor context, never
+ * fourth-party access.
+ */
+
+export interface ApiMaterialityCount {
+ materiality: string;
+ arrangements: number;
+}
+
+export interface ApiShare {
+ numerator: number;
+ denominator: number;
+ sharePercent: number | null;
+}
+
+export interface ApiConcentrationOverview {
+ fourthParties: number;
+ fourthPartiesUnverified: number;
+ fourthPartiesConfirmed: number;
+ fourthPartiesRevoked: number;
+ fourthPartiesEnded: number;
+ fourthPartiesWithConfirmedVendors: number;
+ eligibleRelationships: number;
+ excludedRelationships: number;
+ eligibleAssociations: number;
+ excludedAssociations: number;
+ distinctConfirmedVendors: number;
+ distinctConfirmedArrangements: number;
+ materialityDistribution: ApiMaterialityCount[];
+ dependentSystemNames: number;
+ gaps: string[];
+}
+
+export interface ApiVendorContext {
+ vendorId: string;
+ vendorName: string;
+ vendorStatus: string;
+ relationshipIds: string[];
+ relationshipTypes: string[];
+ sourceKinds: string[];
+}
+
+export interface ApiConcentrationEntry {
+ fourthPartyId: string;
+ name: string;
+ partyType: ApiPartyType;
+ status: ApiClaimStatus;
+ confirmedVendorCount: number;
+ confirmedVendors: ApiVendorContext[];
+ eligibleRelationshipCount: number;
+ excludedRelationshipCount: number;
+ confirmedArrangementCount: number;
+ eligibleAssociationCount: number;
+ excludedAssociationCount: number;
+ incompleteCount: number;
+ materialityDistribution: ApiMaterialityCount[];
+ arrangementShare: ApiShare;
+ hasEvidence: boolean;
+ evidenceLinkCount: number;
+ eligibleRecordsWithoutEvidence: number;
+}
+
+export interface ApiConcentrationEntries {
+ entries: ApiConcentrationEntry[];
+ totalEntries: number;
+ limit: number;
+ offset: number;
+ arrangementDenominator: number;
+ gaps: string[];
+}
+
+export interface ApiConfirmedArrangement {
+ arrangementId: string;
+ serviceName: string;
+ businessFunction: string | null;
+ materiality: string;
+ materialityBasis: string | null;
+ arrangementStatus: string;
+ vendorId: string;
+ vendorName: string;
+ associationId: string;
+ relationshipId: string;
+ associationVerifiedByUserId: string | null;
+ associationVerifiedAt: string | null;
+ associationVerificationNote: string | null;
+ relationshipVerifiedByUserId: string | null;
+ relationshipVerifiedAt: string | null;
+ relationshipVerificationNote: string | null;
+ evidenceDocumentIds: string[];
+}
+
+export interface ApiVendorAssociatedSystem {
+ systemId: string;
+ systemName: string;
+ systemDescription: string | null;
+ systemStatus: string;
+ vendorId: string;
+ vendorName: string;
+ grantId: string;
+ privilegeLevel: string;
+ accessMethod: string;
+ sourceKind: string;
+ lifecycleStatus: string;
+ verificationStatus: string;
+ evidenceDocumentIds: string[];
+ provenance: string;
+}
+
+export interface ApiMissingInfo {
+ unverifiedRelationships: number;
+ revokedOrEndedRelationships: number;
+ unconfirmedAssociations: number;
+ associationsExcludedForRelationship: number;
+ arrangementsMissingMateriality: number;
+ confirmedVendorsWithoutConfirmedGrants: number;
+ eligibleRecordsWithoutEvidence: number;
+ dependentSystemNamesOnConfirmedVendors: number;
+ notes: string[];
+}
+
+export interface ApiConcentrationImpact {
+ entry: ApiConcentrationEntry;
+ description: string | null;
+ confirmedArrangements: ApiConfirmedArrangement[];
+ vendorAssociatedSystems: ApiVendorAssociatedSystem[];
+ distinctVendorAssociatedSystems: number;
+ systemContextExplanation: string;
+ explanation: string;
+ missingInfo: ApiMissingInfo;
+}
+
+export type ConcentrationSort = 'most_connected' | 'arrangements_desc' | 'name_asc';
+
+export const concentrationApi = {
+ overview: (signal?: AbortSignal) =>
+ api.get<ApiConcentrationOverview>('/fourth-party-concentration/overview', { signal }),
+
+ entries: (
+ filters: {
+ partyType?: string;
+ materiality?: string;
+ sort?: ConcentrationSort;
+ limit?: number;
+ offset?: number;
+ } = {},
+ signal?: AbortSignal,
+ ) =>
+ api.get<ApiConcentrationEntries>('/fourth-party-concentration/entries', {
+ params: paramsOf({ ...filters }),
+ signal,
+ }),
+
+ impact: (fourthPartyId: string, signal?: AbortSignal) =>
+ api.get<ApiConcentrationImpact>(`/fourth-party-concentration/${fourthPartyId}/impact`, {
+ signal,
+ }),
+};
