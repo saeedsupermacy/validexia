@@ -32,10 +32,6 @@ class RemediationSchemaTest {
           + " 'create_remediation_action', 'update_remediation_action', 'submit_remediation_plan',"
           + " 'decide_remediation_plan', 'list_remediation_decisions')";
 
-  private static final String HELPERS =
-      "('remediation_assert_tenant', 'remediation_assert_actor',"
-          + " 'remediation_withdraw_submission')";
-
   private final JdbcTemplate app = TestDatabase.appJdbc();
   private final JdbcTemplate admin = TestDatabase.adminJdbc();
 
@@ -149,18 +145,6 @@ class RemediationSchemaTest {
                 + "', p.oid, 'EXECUTE')",
             String.class);
     assertEquals(List.of(), missing);
-
-    // Guard helpers are owner-only: the application cannot call them directly.
-    List<String> helperAccess =
-        admin.queryForList(
-            "SELECT p.proname FROM pg_proc p"
-                + " WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN "
-                + HELPERS
-                + " AND pg_catalog.has_function_privilege('"
-                + APP
-                + "', p.oid, 'EXECUTE')",
-            String.class);
-    assertEquals(List.of(), helperAccess);
   }
 
   @Test

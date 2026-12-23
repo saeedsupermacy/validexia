@@ -196,77 +196,6 @@ CREATE POLICY remediation_decisions_owner_tenant ON public.remediation_decisions
     WITH CHECK (tenant_id::text = pg_catalog.current_setting('app.tenant_id', true));
 
 -- ---------------------------------------------------------------------------
--- Guard helpers. NOT granted to validexia_app: they exist so every function
--- below applies the identical fail-closed checks. SECURITY DEFINER callers
--- run as the remediation owner, which owns these helpers.
--- ---------------------------------------------------------------------------
-
-CREATE FUNCTION public.remediation_assert_tenant(p_tenant_id uuid)
-RETURNS void
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
-AS $$
-BEGIN
-    IF pg_catalog.current_setting('app.tenant_id', true) IS DISTINCT FROM p_tenant_id::text THEN
-        RAISE EXCEPTION 'tenant context mismatch';
-    END IF;
-END $$;
-REVOKE ALL ON FUNCTION public.remediation_assert_tenant(uuid) FROM PUBLIC;
-ALTER FUNCTION public.remediation_assert_tenant(uuid) OWNER TO validexia_remediation_owner;
-
--- Binds the actor argument to app.user_id and requires an active membership;
--- returns the actor's tenant role ('owner' / 'admin' / 'member').
-CREATE FUNCTION public.remediation_assert_actor(p_tenant_id uuid, p_actor_id uuid)
-RETURNS text
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
-AS $$
-DECLARE
-    v_actor uuid;
-    v_role text;
-BEGIN
-    PERFORM public.remediation_assert_tenant(p_tenant_id);
-    IF pg_catalog.current_setting('app.user_id', true) IS NULL
-        OR pg_catalog.btrim(pg_catalog.current_setting('app.user_id', true)) = ''
-        OR NOT pg_catalog.pg_input_is_valid(pg_catalog.current_setting('app.user_id', true), 'uuid') THEN
-        RAISE EXCEPTION 'actor context mismatch';
-    END IF;
-    v_actor := pg_catalog.current_setting('app.user_id', true)::uuid;
-    IF p_actor_id IS DISTINCT FROM v_actor THEN
-        RAISE EXCEPTION 'actor context mismatch';
-    END IF;
-    SELECT m.role INTO v_role
-    FROM public.memberships m
-    WHERE m.user_id = v_actor AND m.tenant_id = p_tenant_id AND m.status = 'active';
-    IF NOT FOUND THEN
-        RAISE EXCEPTION 'actor is not an active member of the tenant';
-    END IF;
-    RETURN v_role;
-END $$;
-REVOKE ALL ON FUNCTION public.remediation_assert_actor(uuid, uuid) FROM PUBLIC;
-ALTER FUNCTION public.remediation_assert_actor(uuid, uuid) OWNER TO validexia_remediation_owner;
-
--- Withdraws a live submission after a material change. Caller must already
--- hold the plan row lock (or be the evidence-link function updating by id).
-CREATE FUNCTION public.remediation_withdraw_submission(p_tenant_id uuid, p_plan_id uuid)
-RETURNS boolean
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
-AS $$
-DECLARE v_rows int;
-BEGIN
-    UPDATE public.remediation_plans
-    SET status = 'IN_PROGRESS',
-        submitted_by_user_id = NULL,
-        submitted_at = NULL,
-        version = version + 1,
-        updated_at = pg_catalog.now()
-    WHERE id = p_plan_id AND tenant_id = p_tenant_id
-      AND status = 'SUBMITTED_FOR_REVIEW';
-    GET DIAGNOSTICS v_rows = ROW_COUNT;
-    RETURN v_rows = 1;
-END $$;
-REVOKE ALL ON FUNCTION public.remediation_withdraw_submission(uuid, uuid) FROM PUBLIC;
-ALTER FUNCTION public.remediation_withdraw_submission(uuid, uuid) OWNER TO validexia_remediation_owner;
-
--- ---------------------------------------------------------------------------
 -- Plan reads. One row shape for list and detail: plan fields plus finding /
 -- assessment context, derived overdue, action summary, and evidence count.
 -- Overdue is derived (due date before today, plan not terminal); a missing
@@ -287,7 +216,9 @@ RETURNS TABLE (
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
-    PERFORM public.remediation_assert_tenant(p_tenant_id);
+    IF pg_catalog.current_setting('app.tenant_id', true) IS DISTINCT FROM p_tenant_id::text THEN
+        RAISE EXCEPTION 'tenant context mismatch';
+    END IF;
     IF p_status IS NOT NULL AND p_status NOT IN
         ('OPEN', 'IN_PROGRESS', 'SUBMITTED_FOR_REVIEW', 'REOPENED', 'CLOSED', 'RISK_ACCEPTED') THEN
         RAISE EXCEPTION 'unknown remediation status' USING ERRCODE = '22023';
@@ -348,7 +279,9 @@ RETURNS TABLE (
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
-    PERFORM public.remediation_assert_tenant(p_tenant_id);
+    IF pg_catalog.current_setting('app.tenant_id', true) IS DISTINCT FROM p_tenant_id::text THEN
+        RAISE EXCEPTION 'tenant context mismatch';
+    END IF;
     RETURN QUERY
     SELECT p.id, p.tenant_id, p.finding_id, f.assessment_id, a.vendor_id,
            f.title, f.status, f.severity,
@@ -392,7 +325,9 @@ RETURNS TABLE (
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
-    PERFORM public.remediation_assert_tenant(p_tenant_id);
+    IF pg_catalog.current_setting('app.tenant_id', true) IS DISTINCT FROM p_tenant_id::text THEN
+        RAISE EXCEPTION 'tenant context mismatch';
+    END IF;
     RETURN QUERY
     SELECT f.id, f.assessment_id, a.vendor_id, f.title, f.severity,
            f.finding_type, f.status, f.decided_at,
@@ -421,10 +356,27 @@ RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE
+    v_role text;
     v_finding_status text;
     v_id uuid;
 BEGIN
-    PERFORM public.remediation_assert_actor(p_tenant_id, p_actor_id);
+    IF pg_catalog.current_setting('app.tenant_id', true) IS DISTINCT FROM p_tenant_id::text THEN
+        RAISE EXCEPTION 'tenant context mismatch';
+    END IF;
+    IF pg_catalog.current_setting('app.user_id', true) IS NULL
+        OR pg_catalog.btrim(pg_catalog.current_setting('app.user_id', true)) = ''
+        OR NOT pg_catalog.pg_input_is_valid(pg_catalog.current_setting('app.user_id', true), 'uuid') THEN
+        RAISE EXCEPTION 'actor context mismatch';
+    END IF;
+    IF p_actor_id IS DISTINCT FROM pg_catalog.current_setting('app.user_id', true)::uuid THEN
+        RAISE EXCEPTION 'actor context mismatch';
+    END IF;
+    SELECT m.role INTO v_role
+    FROM public.memberships m
+    WHERE m.user_id = p_actor_id AND m.tenant_id = p_tenant_id AND m.status = 'active';
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'actor is not an active member of the tenant';
+    END IF;
     IF p_title IS NULL OR pg_catalog.btrim(p_title) = '' THEN
         RAISE EXCEPTION 'title is required' USING ERRCODE = '22023';
     END IF;
@@ -482,7 +434,23 @@ DECLARE
     v_plan public.remediation_plans%ROWTYPE;
     v_manager boolean;
 BEGIN
-    v_role := public.remediation_assert_actor(p_tenant_id, p_actor_id);
+    IF pg_catalog.current_setting('app.tenant_id', true) IS DISTINCT FROM p_tenant_id::text THEN
+        RAISE EXCEPTION 'tenant context mismatch';
+    END IF;
+    IF pg_catalog.current_setting('app.user_id', true) IS NULL
+        OR pg_catalog.btrim(pg_catalog.current_setting('app.user_id', true)) = ''
+        OR NOT pg_catalog.pg_input_is_valid(pg_catalog.current_setting('app.user_id', true), 'uuid') THEN
+        RAISE EXCEPTION 'actor context mismatch';
+    END IF;
+    IF p_actor_id IS DISTINCT FROM pg_catalog.current_setting('app.user_id', true)::uuid THEN
+        RAISE EXCEPTION 'actor context mismatch';
+    END IF;
+    SELECT m.role INTO v_role
+    FROM public.memberships m
+    WHERE m.user_id = p_actor_id AND m.tenant_id = p_tenant_id AND m.status = 'active';
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'actor is not an active member of the tenant';
+    END IF;
     v_manager := v_role IN ('owner', 'admin');
     IF p_title IS NULL OR pg_catalog.btrim(p_title) = '' THEN
         RAISE EXCEPTION 'title is required' USING ERRCODE = '22023';
@@ -577,7 +545,9 @@ RETURNS TABLE (
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
-    PERFORM public.remediation_assert_tenant(p_tenant_id);
+    IF pg_catalog.current_setting('app.tenant_id', true) IS DISTINCT FROM p_tenant_id::text THEN
+        RAISE EXCEPTION 'tenant context mismatch';
+    END IF;
     RETURN QUERY
     SELECT ra.id, ra.tenant_id, ra.plan_id, ra.title, ra.description,
            ra.status, ra.owner_user_id, ra.due_date,
@@ -603,7 +573,23 @@ DECLARE
     v_plan public.remediation_plans%ROWTYPE;
     v_id uuid;
 BEGIN
-    v_role := public.remediation_assert_actor(p_tenant_id, p_actor_id);
+    IF pg_catalog.current_setting('app.tenant_id', true) IS DISTINCT FROM p_tenant_id::text THEN
+        RAISE EXCEPTION 'tenant context mismatch';
+    END IF;
+    IF pg_catalog.current_setting('app.user_id', true) IS NULL
+        OR pg_catalog.btrim(pg_catalog.current_setting('app.user_id', true)) = ''
+        OR NOT pg_catalog.pg_input_is_valid(pg_catalog.current_setting('app.user_id', true), 'uuid') THEN
+        RAISE EXCEPTION 'actor context mismatch';
+    END IF;
+    IF p_actor_id IS DISTINCT FROM pg_catalog.current_setting('app.user_id', true)::uuid THEN
+        RAISE EXCEPTION 'actor context mismatch';
+    END IF;
+    SELECT m.role INTO v_role
+    FROM public.memberships m
+    WHERE m.user_id = p_actor_id AND m.tenant_id = p_tenant_id AND m.status = 'active';
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'actor is not an active member of the tenant';
+    END IF;
     IF p_title IS NULL OR pg_catalog.btrim(p_title) = '' THEN
         RAISE EXCEPTION 'title is required' USING ERRCODE = '22023';
     END IF;
@@ -638,7 +624,14 @@ BEGIN
     RETURNING id INTO v_id;
     -- Material change: withdraw any live submission, bump the plan version.
     IF v_plan.status = 'SUBMITTED_FOR_REVIEW' THEN
-        PERFORM public.remediation_withdraw_submission(p_tenant_id, p_plan_id);
+        UPDATE public.remediation_plans
+        SET status = 'IN_PROGRESS',
+            submitted_by_user_id = NULL,
+            submitted_at = NULL,
+            version = version + 1,
+            updated_at = pg_catalog.now()
+        WHERE id = p_plan_id AND tenant_id = p_tenant_id
+          AND status = 'SUBMITTED_FOR_REVIEW';
     ELSE
         UPDATE public.remediation_plans
         SET version = version + 1, updated_at = pg_catalog.now()
@@ -667,7 +660,23 @@ DECLARE
     v_plan public.remediation_plans%ROWTYPE;
     v_action public.remediation_actions%ROWTYPE;
 BEGIN
-    v_role := public.remediation_assert_actor(p_tenant_id, p_actor_id);
+    IF pg_catalog.current_setting('app.tenant_id', true) IS DISTINCT FROM p_tenant_id::text THEN
+        RAISE EXCEPTION 'tenant context mismatch';
+    END IF;
+    IF pg_catalog.current_setting('app.user_id', true) IS NULL
+        OR pg_catalog.btrim(pg_catalog.current_setting('app.user_id', true)) = ''
+        OR NOT pg_catalog.pg_input_is_valid(pg_catalog.current_setting('app.user_id', true), 'uuid') THEN
+        RAISE EXCEPTION 'actor context mismatch';
+    END IF;
+    IF p_actor_id IS DISTINCT FROM pg_catalog.current_setting('app.user_id', true)::uuid THEN
+        RAISE EXCEPTION 'actor context mismatch';
+    END IF;
+    SELECT m.role INTO v_role
+    FROM public.memberships m
+    WHERE m.user_id = p_actor_id AND m.tenant_id = p_tenant_id AND m.status = 'active';
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'actor is not an active member of the tenant';
+    END IF;
     v_manager := v_role IN ('owner', 'admin');
     IF p_title IS NULL OR pg_catalog.btrim(p_title) = '' THEN
         RAISE EXCEPTION 'title is required' USING ERRCODE = '22023';
@@ -739,7 +748,14 @@ BEGIN
         updated_at = pg_catalog.now()
     WHERE id = p_action_id AND tenant_id = p_tenant_id;
     IF v_plan.status = 'SUBMITTED_FOR_REVIEW' THEN
-        PERFORM public.remediation_withdraw_submission(p_tenant_id, p_plan_id);
+        UPDATE public.remediation_plans
+        SET status = 'IN_PROGRESS',
+            submitted_by_user_id = NULL,
+            submitted_at = NULL,
+            version = version + 1,
+            updated_at = pg_catalog.now()
+        WHERE id = p_plan_id AND tenant_id = p_tenant_id
+          AND status = 'SUBMITTED_FOR_REVIEW';
     ELSE
         UPDATE public.remediation_plans
         SET version = version + 1, updated_at = pg_catalog.now()
@@ -769,7 +785,23 @@ DECLARE
     v_role text;
     v_plan public.remediation_plans%ROWTYPE;
 BEGIN
-    v_role := public.remediation_assert_actor(p_tenant_id, p_actor_id);
+    IF pg_catalog.current_setting('app.tenant_id', true) IS DISTINCT FROM p_tenant_id::text THEN
+        RAISE EXCEPTION 'tenant context mismatch';
+    END IF;
+    IF pg_catalog.current_setting('app.user_id', true) IS NULL
+        OR pg_catalog.btrim(pg_catalog.current_setting('app.user_id', true)) = ''
+        OR NOT pg_catalog.pg_input_is_valid(pg_catalog.current_setting('app.user_id', true), 'uuid') THEN
+        RAISE EXCEPTION 'actor context mismatch';
+    END IF;
+    IF p_actor_id IS DISTINCT FROM pg_catalog.current_setting('app.user_id', true)::uuid THEN
+        RAISE EXCEPTION 'actor context mismatch';
+    END IF;
+    SELECT m.role INTO v_role
+    FROM public.memberships m
+    WHERE m.user_id = p_actor_id AND m.tenant_id = p_tenant_id AND m.status = 'active';
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'actor is not an active member of the tenant';
+    END IF;
     SELECT * INTO v_plan
     FROM public.remediation_plans p
     WHERE p.id = p_plan_id AND p.tenant_id = p_tenant_id
@@ -836,7 +868,23 @@ DECLARE
     v_decision_id uuid;
     v_new_status text;
 BEGIN
-    v_role := public.remediation_assert_actor(p_tenant_id, p_actor_id);
+    IF pg_catalog.current_setting('app.tenant_id', true) IS DISTINCT FROM p_tenant_id::text THEN
+        RAISE EXCEPTION 'tenant context mismatch';
+    END IF;
+    IF pg_catalog.current_setting('app.user_id', true) IS NULL
+        OR pg_catalog.btrim(pg_catalog.current_setting('app.user_id', true)) = ''
+        OR NOT pg_catalog.pg_input_is_valid(pg_catalog.current_setting('app.user_id', true), 'uuid') THEN
+        RAISE EXCEPTION 'actor context mismatch';
+    END IF;
+    IF p_actor_id IS DISTINCT FROM pg_catalog.current_setting('app.user_id', true)::uuid THEN
+        RAISE EXCEPTION 'actor context mismatch';
+    END IF;
+    SELECT m.role INTO v_role
+    FROM public.memberships m
+    WHERE m.user_id = p_actor_id AND m.tenant_id = p_tenant_id AND m.status = 'active';
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'actor is not an active member of the tenant';
+    END IF;
     IF v_role NOT IN ('owner', 'admin') THEN
         RAISE EXCEPTION 'deciding requires an owner or admin role in this tenant';
     END IF;
@@ -925,7 +973,9 @@ RETURNS TABLE (
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
-    PERFORM public.remediation_assert_tenant(p_tenant_id);
+    IF pg_catalog.current_setting('app.tenant_id', true) IS DISTINCT FROM p_tenant_id::text THEN
+        RAISE EXCEPTION 'tenant context mismatch';
+    END IF;
     RETURN QUERY
     SELECT d.id, d.tenant_id, d.plan_id, p.title, p.status,
            p.finding_id, f.title, f.severity, d.decision_type,
