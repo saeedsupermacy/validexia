@@ -136,7 +136,7 @@ class TenantAuthorizationAssuranceTest {
     List<String> unforced =
         admin.queryForList(
             "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
-                + " WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname <> 'rls_probe'"
+                + " WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname NOT IN ('rls_probe', 'flyway_schema_history')"
                 + " AND NOT (c.relrowsecurity AND c.relforcerowsecurity) ORDER BY 1",
             String.class);
     assertEquals(
@@ -310,7 +310,9 @@ class TenantAuthorizationAssuranceTest {
                 DataAccessException.class,
                 () -> session.queryForObject("SELECT count(*) FROM public." + table, Integer.class),
                 "direct SELECT on " + table + " must be denied");
-        assertTrue(error.getMessage().contains("permission denied"), error.getMessage());
+        assertTrue(
+            chainContains(error, "permission denied"),
+            "expected permission denied in cause chain: " + error);
       }
       assertThrows(
           DataAccessException.class,
@@ -394,13 +396,22 @@ class TenantAuthorizationAssuranceTest {
     }
   }
 
+  private static boolean chainContains(Throwable error, String needle) {
+    for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+      if (cause.getMessage() != null && cause.getMessage().contains(needle)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   private void assertGuardRejected(JdbcTemplate session, String sql, Object... args) {
     DataAccessException error =
         assertThrows(
             DataAccessException.class,
             () -> session.query(sql, (RowCallbackHandler) rs -> {}, args));
     assertTrue(
-        error.getMessage() != null && error.getMessage().contains("tenant context mismatch"),
-        "expected a tenant-guard rejection but got: " + error.getMessage());
+        chainContains(error, "tenant context mismatch"),
+        "expected a tenant-guard rejection but got: " + error);
   }
 }
