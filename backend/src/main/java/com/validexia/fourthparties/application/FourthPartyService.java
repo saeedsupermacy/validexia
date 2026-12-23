@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.validexia.audit.AuditService;
 import com.validexia.fourthparties.infrastructure.FourthPartiesRepository;
+import com.validexia.monitoring.application.RiskEventRecorder;
 import com.validexia.platform.errors.ApiException;
 import com.validexia.platform.security.ReviewerRole;
 import com.validexia.platform.tenancy.TenantContext;
@@ -40,15 +41,18 @@ public class FourthPartyService {
 
   private final FourthPartiesRepository fourthParties;
   private final AuditService audit;
+  private final RiskEventRecorder riskEvents;
   private static final ObjectMapper JSON = new ObjectMapper();
   private final TransactionTemplate transactions;
 
   public FourthPartyService(
       FourthPartiesRepository fourthParties,
       AuditService audit,
+      RiskEventRecorder riskEvents,
       PlatformTransactionManager transactionManager) {
     this.fourthParties = fourthParties;
     this.audit = audit;
+    this.riskEvents = riskEvents;
     this.transactions = new TransactionTemplate(transactionManager);
   }
 
@@ -190,13 +194,27 @@ public class FourthPartyService {
           boolean applied =
               fourthParties.confirmFourthParty(tenantId, userId, fourthPartyId, verificationNote);
           if (applied) {
-            audit.appendForTenant(
+            UUID auditEventId =
+                audit.appendForTenant(
+                    tenantId,
+                    userId,
+                    "FOURTH_PARTY_CONFIRMED",
+                    "fourth_party",
+                    fourthPartyId.toString(),
+                    details("previousStatus", "UNVERIFIED", "newStatus", "CONFIRMED"));
+            riskEvents.record(
                 tenantId,
                 userId,
+                "FOURTH_PARTY_RELATIONSHIP_CHANGE",
                 "FOURTH_PARTY_CONFIRMED",
-                "fourth_party",
-                fourthPartyId.toString(),
-                details("previousStatus", "UNVERIFIED", "newStatus", "CONFIRMED"));
+                auditEventId,
+                "fourth_party:" + fourthPartyId,
+                "Fourth party confirmed",
+                "The fourth party was confirmed within Validexia.",
+                "FOURTH_PARTY",
+                fourthPartyId,
+                null,
+                null);
           }
           return applied;
         });
@@ -211,13 +229,29 @@ public class FourthPartyService {
           boolean applied =
               fourthParties.endFourthParty(tenantId, userId, fourthPartyId, newStatus, reason);
           if (applied) {
-            audit.appendForTenant(
+            String action =
+                "REVOKED".equals(newStatus) ? "FOURTH_PARTY_REVOKED" : "FOURTH_PARTY_ENDED";
+            UUID auditEventId =
+                audit.appendForTenant(
+                    tenantId,
+                    userId,
+                    action,
+                    "fourth_party",
+                    fourthPartyId.toString(),
+                    details("newStatus", newStatus));
+            riskEvents.record(
                 tenantId,
                 userId,
-                "REVOKED".equals(newStatus) ? "FOURTH_PARTY_REVOKED" : "FOURTH_PARTY_ENDED",
-                "fourth_party",
-                fourthPartyId.toString(),
-                details("newStatus", newStatus));
+                "FOURTH_PARTY_RELATIONSHIP_CHANGE",
+                action,
+                auditEventId,
+                "fourth_party:" + fourthPartyId,
+                "Fourth party " + newStatus.toLowerCase(),
+                "The fourth party status changed to " + newStatus + " within Validexia.",
+                "FOURTH_PARTY",
+                fourthPartyId,
+                null,
+                null);
           }
           return applied;
         });
@@ -355,13 +389,27 @@ public class FourthPartyService {
               fourthParties.confirmVendorRelationship(
                   tenantId, userId, relationshipId, verificationNote);
           if (applied) {
-            audit.appendForTenant(
+            UUID auditEventId =
+                audit.appendForTenant(
+                    tenantId,
+                    userId,
+                    "VENDOR_FOURTH_PARTY_CONFIRMED",
+                    "vendor_fourth_party",
+                    relationshipId.toString(),
+                    details("previousStatus", "UNVERIFIED", "newStatus", "CONFIRMED"));
+            riskEvents.record(
                 tenantId,
                 userId,
+                "FOURTH_PARTY_RELATIONSHIP_CHANGE",
                 "VENDOR_FOURTH_PARTY_CONFIRMED",
-                "vendor_fourth_party",
-                relationshipId.toString(),
-                details("previousStatus", "UNVERIFIED", "newStatus", "CONFIRMED"));
+                auditEventId,
+                "vendor_fourth_party:" + relationshipId,
+                "Vendor fourth-party relationship confirmed",
+                "A vendor to fourth-party relationship was confirmed within Validexia.",
+                "FOURTH_PARTY",
+                current.fourthPartyId(),
+                null,
+                null);
           }
           return applied;
         });
@@ -377,15 +425,37 @@ public class FourthPartyService {
               fourthParties.endVendorRelationship(
                   tenantId, userId, relationshipId, newStatus, reason);
           if (applied) {
-            audit.appendForTenant(
-                tenantId,
-                userId,
+            String action =
                 "REVOKED".equals(newStatus)
                     ? "VENDOR_FOURTH_PARTY_REVOKED"
-                    : "VENDOR_FOURTH_PARTY_ENDED",
-                "vendor_fourth_party",
-                relationshipId.toString(),
-                details("newStatus", newStatus));
+                    : "VENDOR_FOURTH_PARTY_ENDED";
+            UUID auditEventId =
+                audit.appendForTenant(
+                    tenantId,
+                    userId,
+                    action,
+                    "vendor_fourth_party",
+                    relationshipId.toString(),
+                    details("newStatus", newStatus));
+            fourthParties
+                .getVendorRelationship(tenantId, userId, relationshipId)
+                .ifPresent(
+                    relationship ->
+                        riskEvents.record(
+                            tenantId,
+                            userId,
+                            "FOURTH_PARTY_RELATIONSHIP_CHANGE",
+                            action,
+                            auditEventId,
+                            "vendor_fourth_party:" + relationshipId,
+                            "Vendor fourth-party relationship " + newStatus.toLowerCase(),
+                            "A vendor to fourth-party relationship changed to "
+                                + newStatus
+                                + " within Validexia.",
+                            "FOURTH_PARTY",
+                            relationship.fourthPartyId(),
+                            null,
+                            null));
           }
           return applied;
         });
@@ -453,13 +523,27 @@ public class FourthPartyService {
               fourthParties.confirmArrangementAssociation(
                   tenantId, userId, associationId, verificationNote);
           if (applied) {
-            audit.appendForTenant(
+            UUID auditEventId =
+                audit.appendForTenant(
+                    tenantId,
+                    userId,
+                    "ARRANGEMENT_FOURTH_PARTY_CONFIRMED",
+                    "arrangement_fourth_party",
+                    associationId.toString(),
+                    details("previousStatus", "UNVERIFIED", "newStatus", "CONFIRMED"));
+            riskEvents.record(
                 tenantId,
                 userId,
+                "ARRANGEMENT_ASSOCIATION_CHANGE",
                 "ARRANGEMENT_FOURTH_PARTY_CONFIRMED",
-                "arrangement_fourth_party",
-                associationId.toString(),
-                details("previousStatus", "UNVERIFIED", "newStatus", "CONFIRMED"));
+                auditEventId,
+                "arrangement_fourth_party:" + associationId,
+                "Arrangement fourth-party association confirmed",
+                "An arrangement to fourth-party association was confirmed within Validexia.",
+                "ARRANGEMENT",
+                current.arrangementId(),
+                null,
+                null);
           }
           return applied;
         });
@@ -475,15 +559,37 @@ public class FourthPartyService {
               fourthParties.endArrangementAssociation(
                   tenantId, userId, associationId, newStatus, reason);
           if (applied) {
-            audit.appendForTenant(
-                tenantId,
-                userId,
+            String action =
                 "REVOKED".equals(newStatus)
                     ? "ARRANGEMENT_FOURTH_PARTY_REVOKED"
-                    : "ARRANGEMENT_FOURTH_PARTY_ENDED",
-                "arrangement_fourth_party",
-                associationId.toString(),
-                details("newStatus", newStatus));
+                    : "ARRANGEMENT_FOURTH_PARTY_ENDED";
+            UUID auditEventId =
+                audit.appendForTenant(
+                    tenantId,
+                    userId,
+                    action,
+                    "arrangement_fourth_party",
+                    associationId.toString(),
+                    details("newStatus", newStatus));
+            fourthParties
+                .getArrangementAssociation(tenantId, userId, associationId)
+                .ifPresent(
+                    association ->
+                        riskEvents.record(
+                            tenantId,
+                            userId,
+                            "ARRANGEMENT_ASSOCIATION_CHANGE",
+                            action,
+                            auditEventId,
+                            "arrangement_fourth_party:" + associationId,
+                            "Arrangement fourth-party association " + newStatus.toLowerCase(),
+                            "An arrangement to fourth-party association changed to "
+                                + newStatus
+                                + " within Validexia.",
+                            "ARRANGEMENT",
+                            association.arrangementId(),
+                            null,
+                            null));
           }
           return applied;
         });

@@ -6,6 +6,7 @@ import com.validexia.access.application.AccessData.SystemData;
 import com.validexia.access.application.AccessData.TransitionResult;
 import com.validexia.access.infrastructure.AccessRepository;
 import com.validexia.audit.AuditService;
+import com.validexia.monitoring.application.RiskEventRecorder;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -39,11 +40,17 @@ public class AccessTransactions {
 
   private final AccessRepository access;
   private final AuditService audit;
+  private final RiskEventRecorder riskEvents;
   private final ObjectMapper json;
 
-  public AccessTransactions(AccessRepository access, AuditService audit, ObjectMapper json) {
+  public AccessTransactions(
+      AccessRepository access,
+      AuditService audit,
+      RiskEventRecorder riskEvents,
+      ObjectMapper json) {
     this.access = access;
     this.audit = audit;
+    this.riskEvents = riskEvents;
     this.json = json;
   }
 
@@ -196,13 +203,27 @@ public class AccessTransactions {
     // captured under the function's row lock from the Java layer (an unlocked read
     // here could be stale by the time the function transitions the latest row), so
     // the event records only the target state the function actually reached.
-    append(
+    UUID auditEventId =
+        append(
+            tenantId,
+            actorId,
+            "ACCESS_GRANT_CONFIRMED",
+            "access_grant",
+            grantId,
+            details("to", "Confirmed"));
+    riskEvents.record(
         tenantId,
         actorId,
+        "ACCESS_GRANT_CHANGE",
         "ACCESS_GRANT_CONFIRMED",
-        "access_grant",
+        auditEventId,
+        "access_grant:" + grantId,
+        "Access grant confirmed",
+        "An access grant was confirmed within Validexia.",
+        "ACCESS_GRANT",
         grantId,
-        details("to", "Confirmed"));
+        null,
+        null);
     return TransitionResult.appliedResult();
   }
 
@@ -213,13 +234,27 @@ public class AccessTransactions {
           access.getGrant(tenantId, grantId).map(GrantData::verificationStatus).orElse(null);
       return TransitionResult.refused(status, Blocker.NONE);
     }
-    append(
+    UUID auditEventId =
+        append(
+            tenantId,
+            actorId,
+            "ACCESS_GRANT_REJECTED",
+            "access_grant",
+            grantId,
+            details("to", "Rejected", "reason", reason));
+    riskEvents.record(
         tenantId,
         actorId,
+        "ACCESS_GRANT_CHANGE",
         "ACCESS_GRANT_REJECTED",
-        "access_grant",
+        auditEventId,
+        "access_grant:" + grantId,
+        "Access grant rejected",
+        "An access grant was rejected within Validexia.",
+        "ACCESS_GRANT",
         grantId,
-        details("to", "Rejected", "reason", reason));
+        null,
+        null);
     return TransitionResult.appliedResult();
   }
 
@@ -230,13 +265,27 @@ public class AccessTransactions {
           access.getGrant(tenantId, grantId).map(GrantData::lifecycleStatus).orElse(null);
       return TransitionResult.refused(status, Blocker.NONE);
     }
-    append(
+    UUID auditEventId =
+        append(
+            tenantId,
+            actorId,
+            "ACCESS_GRANT_SUSPENDED",
+            "access_grant",
+            grantId,
+            details("from", "Active", "to", "Suspended", "reason", reason));
+    riskEvents.record(
         tenantId,
         actorId,
+        "ACCESS_GRANT_CHANGE",
         "ACCESS_GRANT_SUSPENDED",
-        "access_grant",
+        auditEventId,
+        "access_grant:" + grantId,
+        "Access grant suspended",
+        "An access grant was suspended within Validexia.",
+        "ACCESS_GRANT",
         grantId,
-        details("from", "Active", "to", "Suspended", "reason", reason));
+        null,
+        null);
     return TransitionResult.appliedResult();
   }
 
@@ -252,13 +301,27 @@ public class AccessTransactions {
           "Suspended".equals(now.lifecycleStatus()) ? Blocker.VENDOR_TERMINATED : Blocker.NONE;
       return TransitionResult.refused(now.lifecycleStatus(), blocker);
     }
-    append(
+    UUID auditEventId =
+        append(
+            tenantId,
+            actorId,
+            "ACCESS_GRANT_REINSTATED",
+            "access_grant",
+            grantId,
+            details("from", "Suspended", "to", "Active"));
+    riskEvents.record(
         tenantId,
         actorId,
+        "ACCESS_GRANT_CHANGE",
         "ACCESS_GRANT_REINSTATED",
-        "access_grant",
+        auditEventId,
+        "access_grant:" + grantId,
+        "Access grant reinstated",
+        "An access grant was reinstated within Validexia.",
+        "ACCESS_GRANT",
         grantId,
-        details("from", "Suspended", "to", "Active"));
+        null,
+        null);
     return TransitionResult.appliedResult();
   }
 
@@ -269,13 +332,27 @@ public class AccessTransactions {
           access.getGrant(tenantId, grantId).map(GrantData::lifecycleStatus).orElse(null);
       return TransitionResult.refused(status, Blocker.NONE);
     }
-    append(
+    UUID auditEventId =
+        append(
+            tenantId,
+            actorId,
+            "ACCESS_GRANT_REVOKED",
+            "access_grant",
+            grantId,
+            details("to", "Revoked", "reason", reason));
+    riskEvents.record(
         tenantId,
         actorId,
+        "ACCESS_GRANT_CHANGE",
         "ACCESS_GRANT_REVOKED",
-        "access_grant",
+        auditEventId,
+        "access_grant:" + grantId,
+        "Access grant revoked",
+        "An access grant was revoked within Validexia.",
+        "ACCESS_GRANT",
         grantId,
-        details("to", "Revoked", "reason", reason));
+        null,
+        null);
     return TransitionResult.appliedResult();
   }
 
@@ -326,14 +403,14 @@ public class AccessTransactions {
         sourceKind);
   }
 
-  private void append(
+  private UUID append(
       UUID tenantId,
       UUID actorId,
       String action,
       String entityType,
       UUID entityId,
       Map<String, Object> details) {
-    audit.appendForTenant(
+    return audit.appendForTenant(
         tenantId,
         actorId,
         action,

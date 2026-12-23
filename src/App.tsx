@@ -83,7 +83,7 @@ export default function App() {
  'extracted-facts': "Extracted Facts",
  'confidence': "Evidence Confidence",
  'risk-events': "Risk Events",
- 'monitoring': "Continuous Monitoring",
+ 'monitoring': "Monitoring",
  'ai-playground': "AI Assistant",
  'remediation': "Remediation",
  'dependencies': "Dependency Intelligence",

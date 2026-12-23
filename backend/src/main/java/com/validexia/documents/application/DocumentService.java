@@ -60,7 +60,14 @@ public class DocumentService {
   private static final String PDF_FILE_TYPE = "application/pdf";
 
   private static final Set<String> TARGET_TYPES =
-      Set.of("VENDOR", "ARRANGEMENT", "ASSESSMENT", "FOURTH_PARTY", "REMEDIATION_PLAN");
+      Set.of(
+          "VENDOR",
+          "ARRANGEMENT",
+          "ASSESSMENT",
+          "FOURTH_PARTY",
+          "REMEDIATION_PLAN",
+          "RISK_EVENT",
+          "MONITORING_RECORD");
 
   private final DocumentsRepository documents;
   private final DocumentStorageService storage;
@@ -218,7 +225,8 @@ public class DocumentService {
   public PageResult listDocuments(UUID tenantId, UUID userId, ListQuery query) {
     if (query.targetType() != null && !TARGET_TYPES.contains(query.targetType())) {
       throw ApiException.validation(
-          "targetType must be one of VENDOR, ARRANGEMENT, ASSESSMENT, FOURTH_PARTY, REMEDIATION_PLAN");
+          "targetType must be one of VENDOR, ARRANGEMENT, ASSESSMENT, FOURTH_PARTY,"
+              + " REMEDIATION_PLAN, RISK_EVENT, MONITORING_RECORD");
     }
     List<DocumentsRepository.DocumentRow> rows =
         documents.listDocumentsPage(tenantId, userId, query);
@@ -295,7 +303,8 @@ public class DocumentService {
       UUID tenantId, UUID userId, UUID documentId, String targetType, UUID targetId) {
     if (targetType == null || !TARGET_TYPES.contains(targetType)) {
       throw ApiException.validation(
-          "targetType must be one of VENDOR, ARRANGEMENT, ASSESSMENT, FOURTH_PARTY, REMEDIATION_PLAN");
+          "targetType must be one of VENDOR, ARRANGEMENT, ASSESSMENT, FOURTH_PARTY,"
+              + " REMEDIATION_PLAN, RISK_EVENT, MONITORING_RECORD");
     }
     if (targetId == null) {
       throw ApiException.validation("targetId is required");

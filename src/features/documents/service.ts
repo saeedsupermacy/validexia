@@ -14,6 +14,7 @@ import { arrangementsApi } from '../arrangements/api';
 import { assessmentsApi } from '../assessments/api';
 import { fourthPartiesApi } from '../fourth-parties/api';
 import { remediationApi } from '../remediation/api';
+import { monitoringApi, riskEventsApi } from '../monitoring/api';
 import { ensureTenantContext, type TenantContext } from '../../shared/api/session';
 import { normalizeApiError } from '../../shared/api/errorHandler';
 
@@ -32,6 +33,8 @@ export const TARGET_TYPE_LABELS: Record<DocumentTargetType, string> = {
  ASSESSMENT: 'Assessment',
  FOURTH_PARTY: 'Fourth party',
  REMEDIATION_PLAN: 'Remediation plan',
+ RISK_EVENT: 'Risk event',
+ MONITORING_RECORD: 'Monitoring record',
 };
 
 export interface TargetOption {
@@ -253,6 +256,17 @@ export async function loadTargetOptions(
  case 'REMEDIATION_PLAN': {
  const plans = await remediationApi.listPlans({}, signal);
  return plans.map(plan => ({ id: plan.id, label: `${plan.title} — ${plan.status}` }));
+ }
+ case 'RISK_EVENT': {
+ const events = await riskEventsApi.listEvents({}, signal);
+ return events.map(event => ({ id: event.id, label: `${event.title} — ${event.status}` }));
+ }
+ case 'MONITORING_RECORD': {
+ const records = await monitoringApi.listRecords({}, signal);
+ return records.map(record => ({
+ id: record.id,
+ label: `${record.targetLabel ?? record.targetType} — ${record.status}`,
+ }));
  }
  }
 }

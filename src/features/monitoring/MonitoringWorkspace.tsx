@@ -1,473 +1,448 @@
-// src/features/monitoring/MonitoringWorkspace.tsx
-import { useState, useEffect, useMemo } from 'react';
-import { createPortal } from 'react-dom';
-import { 
- Activity, Search, ShieldAlert, FileText, 
- Network, FileSignature, AlertCircle, Eye, EyeOff, 
- Radio, Clock, ArrowRight, Zap, CheckCircle2, RotateCw, SlidersHorizontal
-, X} from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardContent, Button, EmptyState, Eyebrow} from '../../shared/ui/core';
-import { navigateTo, getNavParams, clearNavParams } from '../../shared/navigation';
-import { resolveVendorId } from '../../data/vendors';
-import { DeepLinkBanner } from '../../shared/ui/DeepLinkBanner';
+import { useCallback, useEffect, useState } from 'react';
+import { CalendarClock, Plus } from 'lucide-react';
+import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Eyebrow, StatusBadge } from '../../shared/ui/core';
+import { Input, Textarea } from '../../shared/ui/forms';
+import { Dialog } from '../../shared/ui/Dialog';
+import { showToast } from '../../shared/ui/toast';
+import type { TenantContext } from '../../shared/api/session';
+import { DocumentEvidenceSection } from '../documents/DocumentEvidenceSection';
+import type { ApiMonitoringDetail, ApiMonitoringRecord, ReviewOutcome, TargetType } from './api';
+import {
+ CADENCE_LABELS,
+ EVENT_STATUS_LABELS,
+ HONEST_NOTICE,
+ RECORD_STATUS_LABELS,
+ REVIEW_OUTCOME_LABELS,
+ TARGET_TYPE_LABELS,
+ apiErrorMessage,
+ closeRecord,
+ createRecord,
+ createReview,
+ formatDate,
+ formatInstant,
+ isManager,
+ loadRecordDetail,
+ loadRecords,
+ loadTargetOptions,
+ pauseRecord,
+ updateRecord,
+ userLabel,
+ type TargetOption,
+} from './service';
 
-export type SignalCategory = 'material' | 'vendor' | 'evidence' | 'security' | 'dependency' | 'contract';
+/**
+ * Real Monitoring workspace (M3.14) — server records only, no demo data.
+ * Monitoring records track review ownership and cadence. Risk events are
+ * generated from supported changes within Validexia or entered by users.
+ * External continuous monitoring is not enabled.
+ */
 
-export interface SignalRecord {
- id: string;
- vendorName: string;
- category: SignalCategory;
- title: string;
- timestamp: string;
- source: string;
- previousState?: string;
- newState?: string;
- isNewSinceLastLogin: boolean;
+const selectCls = 'flex h-9 rounded-md border border-border-strong bg-surface px-3 py-1 text-body shadow-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+const labelCls = 'block text-xs font-medium text-text-secondary mb-1';
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function recordBadge(record: ApiMonitoringRecord) {
+ const status = record.status === 'CLOSED' ? 'success'
+ : record.status === 'PAUSED' ? 'warning'
+ : record.overdue ? 'critical' : 'info';
+ return <StatusBadge status={status} label={RECORD_STATUS_LABELS[record.status] ?? record.status} />;
 }
 
-const DEV_SIGNALS: SignalRecord[] = [
- {
- id: 'sig-01',
- vendorName: 'Apex Gateway Payments',
- category: 'material',
- title: 'Acquisition Announcement Detected',
- timestamp: 'Oct 06, 2026 - 08:14 UTC',
- source: 'Financial RSS Scraper (Daily Sync)',
- previousState: 'Independent Entity',
- newState: 'Acquired by GlobalTech Financials',
- isNewSinceLastLogin: true
- },
- {
- id: 'sig-02',
- vendorName: 'CloudScale Infrastructure',
- category: 'evidence',
- title: 'New SOC 2 Type II Report Uploaded',
- timestamp: 'Oct 05, 2026 - 22:30 UTC',
- source: 'Vendor Portal Webhook',
- previousState: 'SOC 2 Expiring (Oct 2026)',
- newState: 'Valid through Oct 2027',
- isNewSinceLastLogin: true
- },
- {
- id: 'sig-03',
- vendorName: 'SecureAuth Identity',
- category: 'security',
- title: 'CVE-2026-8812 Published for core dependency',
- timestamp: 'Oct 05, 2026 - 19:45 UTC',
- source: 'NVD Threat Intel API (Hourly Sync)',
- isNewSinceLastLogin: true
- },
- {
- id: 'sig-04',
- vendorName: 'DataFlow Analytics',
- category: 'dependency',
- title: 'Subprocessor List Updated',
- timestamp: 'Oct 04, 2026 - 11:00 UTC',
- source: 'Legal Terms OCR Monitor (Weekly Run)',
- previousState: '4 Authorized Subprocessors',
- newState: '6 Authorized Subprocessors (+2 Offshore)',
- isNewSinceLastLogin: false
- },
- {
- id: 'sig-05',
- vendorName: 'Synapse AI Services',
- category: 'contract',
- title: 'MSA Renewal Approaching',
- timestamp: 'Oct 03, 2026 - 09:00 UTC',
- source: 'ERP Contract Sync (Nightly batch)',
- previousState: 'Active',
- newState: 'Expiring in 60 days',
- isNewSinceLastLogin: false
- },
- {
- id: 'sig-06',
- vendorName: 'Global Logistics API',
- category: 'vendor',
- title: 'CISO Departure Noted',
- timestamp: 'Oct 02, 2026 - 14:20 UTC',
- source: 'LinkedIn Exec Monitor API',
- isNewSinceLastLogin: false
- }
-];
-
 export function MonitoringWorkspace() {
- const [signals, setSignals] = useState<SignalRecord[]>(DEV_SIGNALS);
- const [activeStream, setActiveStream] = useState<SignalCategory | 'all'>('all');
- const [showOnlyNew, setShowOnlyNew] = useState(true);
- const [searchQuery, setSearchQuery] = useState('');
-  const [deepLink, setDeepLink] = useState<string | null>(null);
+ const [records, setRecords] = useState<ApiMonitoringRecord[] | null>(null);
+ const [tenant, setTenant] = useState<TenantContext | null>(null);
+ const [error, setError] = useState<string | null>(null);
+ const [busy, setBusy] = useState(false);
+ const [targetTypeFilter, setTargetTypeFilter] = useState('');
+ const [statusFilter, setStatusFilter] = useState('');
+ const [ownerFilter, setOwnerFilter] = useState('');
+ const [overdueFilter, setOverdueFilter] = useState('');
+ const [detail, setDetail] = useState<ApiMonitoringDetail | null>(null);
+ const [createOpen, setCreateOpen] = useState(false);
 
-  // Deep link: pre-fill search from another tab (accepts search or vendorName)
-  useEffect(() => {
-    const params = getNavParams();
-    const q = params.search || params.vendorName;
-    if (q && typeof q === 'string') {
-      setSearchQuery(q as string);
-      setDeepLink(q as string);
-      clearNavParams();
-    }
-  }, []);
- const [sourceFilter, setSourceFilter] = useState<string>('All');
- const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
- const [selectedSignal, setSelectedSignal] = useState<SignalRecord | null>(null);
-
- useEffect(() => {
- const handleKeyDown = (e: KeyboardEvent) => {
- if (e.key === 'Escape') {
- if (isFilterDropdownOpen) setIsFilterDropdownOpen(false);
- if (selectedSignal) setSelectedSignal(null);
- }
- };
- document.addEventListener('keydown', handleKeyDown);
- return () => document.removeEventListener('keydown', handleKeyDown);
- }, [isFilterDropdownOpen, selectedSignal]);
-
- // Source options are derived from the actual signal data (text before the sync-frequency
- // parenthesis) so every signal is always reachable under its own source — no source can be
- // silently unfilterable as new feeds are added.
- const sourceOptions = useMemo(
- () => ['All', ...Array.from(new Set(signals.map(s => s.source.split(' (')[0])))],
- [signals]
- );
- const baseSource = (source: string) => source.split(' (')[0];
-
- const filteredSignals = signals.filter(s => {
- const matchesStream = activeStream === 'all' || s.category === activeStream;
- const matchesNew = !showOnlyNew || s.isNewSinceLastLogin;
- const matchesSource = sourceFilter === 'All' || baseSource(s.source) === sourceFilter;
- const matchesSearch = s.vendorName.toLowerCase().includes(searchQuery.toLowerCase()) || 
- s.title.toLowerCase().includes(searchQuery.toLowerCase());
- return matchesStream && matchesNew && matchesSource && matchesSearch;
+ const load = useCallback(async () => {
+ try {
+ const result = await loadRecords({
+ targetType: targetTypeFilter || undefined,
+ status: statusFilter || undefined,
+ ownerUserId: ownerFilter.trim() || undefined,
+ overdue: overdueFilter === '' ? undefined : overdueFilter === 'true',
  });
+ setRecords(result.records);
+ setTenant(result.tenant);
+ setError(null);
+ } catch (loadError) {
+ setError(apiErrorMessage(loadError));
+ setRecords([]);
+ }
+ }, [targetTypeFilter, statusFilter, ownerFilter, overdueFilter]);
 
- const getCategoryIcon = (category: SignalCategory) => {
- switch (category) {
- case 'material': return <AlertCircle aria-hidden="true" size={16} className="text-accent" />;
- case 'vendor': return <Eye aria-hidden="true" size={16} className="text-status-info" />;
- case 'evidence': return <FileText aria-hidden="true" size={16} className="text-info" />;
- case 'security': return <ShieldAlert aria-hidden="true" size={16} className="text-risk-critical" />;
- case 'dependency': return <Network aria-hidden="true" size={16} className="text-risk-high" />;
- case 'contract': return <FileSignature aria-hidden="true" size={16} className="text-status-success" />;
+ useEffect(() => { void load(); }, [load]);
+
+ const openDetail = useCallback(async (monitoringId: string) => {
+ try {
+ setDetail(await loadRecordDetail(monitoringId));
+ } catch (loadError) {
+ showToast(apiErrorMessage(loadError), 'error');
+ }
+ }, []);
+
+ const refreshDetail = useCallback(async (monitoringId: string) => {
+ await openDetail(monitoringId);
+ await load();
+ }, [openDetail, load]);
+
+ const overdueCount = (records ?? []).filter(record => record.overdue).length;
+ const openEvents = (records ?? []).reduce((sum, record) => sum + record.openEventCount, 0);
+
+ return (
+ <div className="space-y-6">
+ <div className="flex flex-wrap items-start justify-between gap-4">
+ <div>
+ <Eyebrow>Risk Operations</Eyebrow>
+ <h2 className="text-2xl font-semibold text-text-primary mt-1">Monitoring</h2>
+ <p className="text-sm text-text-secondary mt-1 max-w-2xl">{HONEST_NOTICE}</p>
+ </div>
+ <Button onClick={() => setCreateOpen(true)}><Plus size={14} className="mr-1.5" /> New monitoring record</Button>
+ </div>
+
+ <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+ <Card><CardContent className="py-4"><p className="text-xs text-text-secondary">Records shown</p><p className="text-2xl font-semibold">{records?.length ?? '—'}</p></CardContent></Card>
+ <Card><CardContent className="py-4"><p className="text-xs text-text-secondary">Overdue reviews</p><p className="text-2xl font-semibold">{overdueCount}</p></CardContent></Card>
+ <Card><CardContent className="py-4"><p className="text-xs text-text-secondary">Open risk events</p><p className="text-2xl font-semibold">{openEvents}</p></CardContent></Card>
+ <Card><CardContent className="py-4"><p className="text-xs text-text-secondary">Your role</p><p className="text-2xl font-semibold capitalize">{tenant?.role ?? '—'}</p></CardContent></Card>
+ </div>
+
+ <Card>
+ <CardHeader><CardTitle>Portfolio</CardTitle></CardHeader>
+ <CardContent>
+ <div className="flex flex-wrap gap-3 mb-4">
+ <label className="text-xs text-text-secondary">Target type
+ <select aria-label="Target type filter" className={`${selectCls} mt-1`} value={targetTypeFilter} onChange={e => setTargetTypeFilter(e.target.value)}>
+ <option value="">All target types</option>
+ {Object.entries(TARGET_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+ </select></label>
+ <label className="text-xs text-text-secondary">Status
+ <select aria-label="Status filter" className={`${selectCls} mt-1`} value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+ <option value="">All statuses</option>
+ {Object.entries(RECORD_STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+ </select></label>
+ <label className="text-xs text-text-secondary">Owner
+ <select aria-label="Owner filter" className={`${selectCls} mt-1`} value={ownerFilter} onChange={e => setOwnerFilter(e.target.value)}>
+ <option value="">All owners</option>
+ {tenant && <option value={tenant.userId}>Mine</option>}
+ </select></label>
+ <label className="text-xs text-text-secondary">Review due
+ <select aria-label="Overdue filter" className={`${selectCls} mt-1`} value={overdueFilter} onChange={e => setOverdueFilter(e.target.value)}>
+ <option value="">Any due state</option>
+ <option value="true">Overdue only</option>
+ <option value="false">Not overdue</option>
+ </select></label>
+ </div>
+
+ {error && <p className="text-sm text-risk-critical mb-4">{error}</p>}
+ {records === null && <p className="text-sm text-text-secondary">Loading monitoring records…</p>}
+ {records !== null && records.length === 0 && !error && (
+ <EmptyState icon={CalendarClock} title="No monitoring records"
+ description="Create a monitoring record for a vendor, fourth party, arrangement, internal system, or access grant to track review ownership and cadence."
+ whatItIs="Monitoring records track who reviews a target and how often. Supported changes within Validexia then raise risk events for actively monitored targets."
+ whyItsEmpty="No record matches the current filters, or none has been created yet."
+ actionLabel="New monitoring record" onAction={() => setCreateOpen(true)} />
+ )}
+ {records !== null && records.length > 0 && (
+ <div className="overflow-x-auto">
+ <table className="w-full text-sm">
+ <thead><tr className="text-left text-xs text-text-secondary border-b border-border">
+ <th className="py-2 pr-3">Target</th><th className="py-2 pr-3">Owner</th>
+ <th className="py-2 pr-3">Status</th><th className="py-2 pr-3">Cadence</th>
+ <th className="py-2 pr-3">Last review</th><th className="py-2 pr-3">Next review</th>
+ <th className="py-2 pr-3">Open events</th><th className="py-2 pr-3">Evidence</th>
+ <th className="py-2" />
+ </tr></thead>
+ <tbody>
+ {records.map(record => (
+ <tr key={record.id} className="border-b border-border/60 hover:bg-surface-hover/40">
+ <td className="py-3 pr-3">
+ <p className="font-medium text-text-primary">{record.targetLabel ?? record.targetId.slice(0, 8)}</p>
+ <p className="text-xs text-text-secondary">{TARGET_TYPE_LABELS[record.targetType] ?? record.targetType}</p>
+ </td>
+ <td className="py-3 pr-3">{userLabel(record.ownerUserId, tenant)}</td>
+ <td className="py-3 pr-3">{recordBadge(record)}</td>
+ <td className="py-3 pr-3">{CADENCE_LABELS[record.cadence] ?? record.cadence}</td>
+ <td className="py-3 pr-3">{record.lastReviewedAt ? formatDate(record.lastReviewedAt) : 'Never'}</td>
+ <td className="py-3 pr-3">
+ {formatDate(record.nextReviewAt)}
+ {record.overdue && <span className="ml-2 text-xs font-medium text-risk-critical">Overdue</span>}
+ </td>
+ <td className="py-3 pr-3">{record.openEventCount}</td>
+ <td className="py-3 pr-3">{record.evidenceCount}</td>
+ <td className="py-3"><Button size="sm" variant="outline" onClick={() => void openDetail(record.id)}>Open</Button></td>
+ </tr>
+ ))}
+ </tbody>
+ </table>
+ </div>
+ )}
+ </CardContent>
+ </Card>
+
+ {detail && tenant && (
+ <RecordDetail
+ key={`${detail.record.id}-${detail.record.version}`}
+ detail={detail}
+ tenant={tenant}
+ busy={busy}
+ setBusy={setBusy}
+ onChanged={() => refreshDetail(detail.record.id)}
+ onClose={() => setDetail(null)}
+ />
+ )}
+
+ {createOpen && (
+ <CreateRecordDialog
+ tenant={tenant}
+ onClose={() => setCreateOpen(false)}
+ onCreated={async record => { setCreateOpen(false); await load(); await openDetail(record.id); }}
+ />
+ )}
+ </div>
+ );
+}
+
+function CreateRecordDialog({ tenant, onClose, onCreated }: {
+ tenant: TenantContext | null;
+ onClose: () => void;
+ onCreated: (record: ApiMonitoringRecord) => Promise<void>;
+}) {
+ const [targetType, setTargetType] = useState<TargetType>('VENDOR');
+ const [options, setOptions] = useState<TargetOption[]>([]);
+ const [targetId, setTargetId] = useState('');
+ const [ownerUserId, setOwnerUserId] = useState(tenant?.userId ?? '');
+ const [cadence, setCadence] = useState('MONTHLY');
+ const [notes, setNotes] = useState('');
+ const [saving, setSaving] = useState(false);
+
+ const loadOptions = async (type: TargetType) => {
+ try {
+ const loaded = await loadTargetOptions(type);
+ setOptions(loaded);
+ setTargetId(loaded[0]?.id ?? '');
+ } catch (loadError) {
+ showToast(apiErrorMessage(loadError), 'error');
+ setOptions([]);
+ setTargetId('');
  }
  };
 
- const getCategoryLabel = (category: SignalCategory) => {
- switch (category) {
- case 'material': return 'Material Changes';
- case 'vendor': return 'Vendor Signals';
- case 'evidence': return 'Evidence Changes';
- case 'security': return 'Security Signals';
- case 'dependency': return 'Dependency Changes';
- case 'contract': return 'Contract Changes';
+ const submit = async () => {
+ if (!targetId) { showToast('Choose a target first.', 'error'); return; }
+ if (!UUID_PATTERN.test(ownerUserId.trim())) { showToast('Owner must be a user ID (UUID) of an active tenant member.', 'error'); return; }
+ setSaving(true);
+ try {
+ const record = await createRecord({
+ targetType,
+ targetId,
+ ownerUserId: ownerUserId.trim(),
+ cadence,
+ notes: notes.trim() || null,
+ });
+ showToast('Monitoring record created.', 'success');
+ await onCreated(record);
+ } catch (createError) {
+ showToast(apiErrorMessage(createError), 'error');
+ } finally {
+ setSaving(false);
  }
  };
 
  return (
- <div className="space-y-6 max-w-7xl mx-auto pb-28 animate-in fade-in duration-300">
- 
- <div aria-live="polite" className="sr-only">
- Monitoring workspace loaded. {filteredSignals.length} signal updates match your current filter and stream criteria.
+ <Dialog open onClose={onClose} title="New monitoring record">
+ <div className="space-y-4">
+ <p className="text-sm text-text-secondary">
+ One active record per target. The first review is due one cadence interval after creation.
+ </p>
+ <div><label className={labelCls} htmlFor="mon-target-type">Target type</label>
+ <select id="mon-target-type" className={`${selectCls} w-full`} value={targetType}
+ onChange={e => {
+ const type = e.target.value as TargetType;
+ setTargetType(type);
+ void loadOptions(type);
+ }}>
+ {Object.entries(TARGET_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+ </select></div>
+ <div><label className={labelCls} htmlFor="mon-target">Target</label>
+ {options.length === 0 ? (
+ <Button size="sm" variant="outline" onClick={() => void loadOptions(targetType)}>Load targets</Button>
+ ) : (
+ <select id="mon-target" className={`${selectCls} w-full`} value={targetId} onChange={e => setTargetId(e.target.value)}>
+ {options.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+ </select>
+ )}</div>
+ <div><label className={labelCls} htmlFor="mon-cadence">Review cadence</label>
+ <select id="mon-cadence" className={`${selectCls} w-full`} value={cadence} onChange={e => setCadence(e.target.value)}>
+ {Object.entries(CADENCE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+ </select></div>
+ <div><label className={labelCls} htmlFor="mon-owner">Owner user ID</label>
+ <Input id="mon-owner" value={ownerUserId} onChange={e => setOwnerUserId(e.target.value)} placeholder="Active tenant member UUID" /></div>
+ <div><label className={labelCls} htmlFor="mon-notes">Notes (optional)</label>
+ <Textarea id="mon-notes" value={notes} onChange={e => setNotes(e.target.value)} /></div>
+ <div className="flex justify-end gap-2">
+ <Button variant="outline" onClick={onClose}>Cancel</Button>
+ <Button onClick={() => void submit()} isLoading={saving} disabled={!targetId}>Create record</Button>
  </div>
+ </div>
+ </Dialog>
+ );
+}
 
- <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-border pb-6">
+function RecordDetail({ detail, tenant, busy, setBusy, onChanged, onClose }: {
+ detail: ApiMonitoringDetail;
+ tenant: TenantContext;
+ busy: boolean;
+ setBusy: (busy: boolean) => void;
+ onChanged: () => Promise<void>;
+ onClose: () => void;
+}) {
+ const record = detail.record;
+ const manager = isManager(tenant);
+ const mine = record.ownerUserId === tenant.userId;
+ const [ownerUserId, setOwnerUserId] = useState(record.ownerUserId);
+ const [cadence, setCadence] = useState<string>(record.cadence);
+ const [notes, setNotes] = useState(record.notes ?? '');
+ const [reason, setReason] = useState('');
+ const [outcome, setOutcome] = useState<ReviewOutcome>('NO_CHANGE');
+ const [reviewNotes, setReviewNotes] = useState('');
+
+ const run = async (action: () => Promise<unknown>, success: string) => {
+ setBusy(true);
+ try {
+ await action();
+ showToast(success, 'success');
+ await onChanged();
+ } catch (runError) {
+ showToast(apiErrorMessage(runError), 'error');
+ } finally {
+ setBusy(false);
+ }
+ };
+
+ const save = () => {
+ if (!UUID_PATTERN.test(ownerUserId.trim())) { showToast('Owner must be a user ID (UUID).', 'error'); return; }
+ void run(
+ () => updateRecord(record.id, {
+ expectedVersion: record.version,
+ ownerUserId: ownerUserId.trim(),
+ cadence,
+ notes: notes.trim() || null,
+ reason: reason.trim() || null,
+ }),
+ 'Monitoring record saved.',
+ );
+ };
+
+ return (
+ <Card>
+ <CardHeader>
+ <div className="flex flex-wrap items-start justify-between gap-3">
  <div>
- <Eyebrow>Program</Eyebrow>
- <h1 className="text-page-title flex items-center gap-3">Monitoring & Signal Intelligence
- <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-status-warning/10 text-status-warning border border-status-warning/20">Simulated Feed</span>
- </h1>
-          {deepLink && (
-            <div className="mt-3">
-              <DeepLinkBanner
-                label={`Search = "${deepLink}"`}
-                source="Command Center"
-                onClear={() => { setDeepLink(null); setSearchQuery(''); }}
-              />
-            </div>
-          )}
- <div className="flex items-center gap-2 mt-2">
- <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-info/10 text-info text-xs font-semibold uppercase tracking-wider">
- <Zap aria-hidden="true" size={12} className="fill-info" />
- {signals.filter(s => s.isNewSinceLastLogin).length} New Signals
- </span>
- <span className="text-xs text-text-secondary">Since your last session on Oct 5, 14:00 UTC</span>
+ <CardTitle>{record.targetLabel ?? record.targetId}</CardTitle>
+ <p className="text-xs text-text-secondary mt-1">
+ {TARGET_TYPE_LABELS[record.targetType] ?? record.targetType} · owner {userLabel(record.ownerUserId, tenant)}
+ {' · '}{CADENCE_LABELS[record.cadence] ?? record.cadence}
+ {' · next review '}{formatDate(record.nextReviewAt)}{record.overdue ? ' (overdue)' : ''}
+ </p>
+ </div>
+ <div className="flex items-center gap-2">
+ {recordBadge(record)}
+ <Button size="sm" variant="ghost" onClick={onClose}>Close</Button>
  </div>
  </div>
- 
- <div className="flex items-center gap-3">
- <Button 
- type="button"
- variant={showOnlyNew ? 'primary' : 'secondary'} 
- size="sm" 
- onClick={() => setShowOnlyNew(!showOnlyNew)}
- className="text-xs h-9"
- >
- {showOnlyNew ? <Eye aria-hidden="true" size={14} className="mr-1.5" /> : <EyeOff aria-hidden="true" size={14} className="mr-1.5" />}
- {showOnlyNew ? 'Showing Only New' : 'Showing All History'}
- </Button>
+ </CardHeader>
+ <CardContent>
+ <div className="grid md:grid-cols-2 gap-6">
+ <div className="space-y-4">
+ <h4 className="text-sm font-semibold">Record</h4>
+ <div><label className={labelCls} htmlFor="mon-edit-owner">Owner user ID{manager ? '' : ' (manager reassigns)'}</label>
+ <Input id="mon-edit-owner" value={ownerUserId} disabled={!manager} onChange={e => setOwnerUserId(e.target.value)} /></div>
+ <div><label className={labelCls} htmlFor="mon-edit-cadence">Cadence</label>
+ <select id="mon-edit-cadence" className={`${selectCls} w-full`} value={cadence} onChange={e => setCadence(e.target.value)}>
+ {Object.entries(CADENCE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+ </select></div>
+ <div><label className={labelCls} htmlFor="mon-edit-notes">Notes</label>
+ <Textarea id="mon-edit-notes" value={notes} onChange={e => setNotes(e.target.value)} /></div>
+ <div><label className={labelCls} htmlFor="mon-edit-reason">Reason (required for owner or cadence change, pause, close)</label>
+ <Input id="mon-edit-reason" value={reason} onChange={e => setReason(e.target.value)} /></div>
+ <div className="flex flex-wrap gap-2">
+ <Button size="sm" disabled={busy || record.status === 'CLOSED'} onClick={save}>Save</Button>
+ {record.status === 'ACTIVE' && (
+ <Button size="sm" variant="outline" disabled={busy || !(mine || manager)}
+ onClick={() => {
+ if (!reason.trim()) { showToast('A reason is required to pause.', 'error'); return; }
+ void run(() => pauseRecord(record.id, record.version, reason.trim()), 'Monitoring paused.');
+ }}>Pause</Button>
+ )}
+ {record.status !== 'CLOSED' && (
+ <Button size="sm" variant="outline" disabled={busy || !(mine || manager)}
+ onClick={() => {
+ if (!reason.trim()) { showToast('A reason is required to close.', 'error'); return; }
+ void run(() => closeRecord(record.id, record.version, reason.trim()), 'Monitoring closed.');
+ }}>Close record</Button>
+ )}
  </div>
+ {record.status === 'PAUSED' && (
+ <p className="text-xs text-text-secondary">Paused records are never overdue and do not generate risk events. Close this record to create a fresh active one for the target.</p>
+ )}
+
+ <h4 className="text-sm font-semibold pt-2">Complete a review</h4>
+ {record.status !== 'ACTIVE' ? (
+ <p className="text-sm text-text-secondary">Only an active record can be reviewed.</p>
+ ) : (
+ <>
+ <div><label className={labelCls} htmlFor="mon-review-outcome">Outcome</label>
+ <select id="mon-review-outcome" className={`${selectCls} w-full`} value={outcome} onChange={e => setOutcome(e.target.value as ReviewOutcome)}>
+ {Object.entries(REVIEW_OUTCOME_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+ </select></div>
+ <div><label className={labelCls} htmlFor="mon-review-notes">Review notes (optional)</label>
+ <Textarea id="mon-review-notes" value={reviewNotes} onChange={e => setReviewNotes(e.target.value)} /></div>
+ <Button size="sm" disabled={busy || !(mine || manager)}
+ onClick={() => void run(
+ () => createReview(record.id, outcome, reviewNotes.trim() || null),
+ outcome === 'NO_CHANGE' ? 'Review recorded.' : 'Review recorded; a risk event was raised.',
+ )}>Record review</Button>
+ <p className="text-xs text-text-secondary">An issue or follow-up outcome raises a risk event. A review never closes existing events.</p>
+ </>
+ )}
  </div>
 
- <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
- <div className="lg:col-span-3 space-y-6">
- <Card className="shadow-sm overflow-hidden">
- <CardHeader className="border-b border-border px-4 py-3 bg-surface-hover/35">
- <CardTitle className="text-xs font-semibold uppercase tracking-wider">Signal Streams</CardTitle>
- </CardHeader>
- <div className="flex flex-col p-2 space-y-1" role="group" aria-label="Signal Streams Navigation">
- <button
- type="button"
- onClick={() => setActiveStream('all')}
- className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-info ${
- activeStream === 'all' ? 'bg-surface-hover text-text-primary border border-border-strong shadow-sm' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary border border-transparent'
- }`}
- >
- <Activity aria-hidden="true" size={16} /> All Streams
- </button>
- {(['material', 'vendor', 'evidence', 'security', 'dependency', 'contract'] as SignalCategory[]).map(cat => (
- <button
- key={cat}
- type="button"
- onClick={() => setActiveStream(cat)}
- className={`flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-info ${
- activeStream === cat ? 'bg-surface-hover text-text-primary border border-border-strong shadow-sm' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary border border-transparent'
- }`}
- >
- <div className="flex items-center gap-2.5">
- {getCategoryIcon(cat)}
- {getCategoryLabel(cat)}
+ <div className="space-y-4">
+ <h4 className="text-sm font-semibold">Review history</h4>
+ {detail.reviews.length === 0 && <p className="text-sm text-text-secondary">No reviews yet.</p>}
+ {detail.reviews.map(review => (
+ <div key={review.id} className="border-b border-border/60 pb-2">
+ <p className="text-sm font-medium">{REVIEW_OUTCOME_LABELS[review.outcome] ?? review.outcome}</p>
+ <p className="text-xs text-text-secondary">
+ {formatInstant(review.reviewedAt)} · {userLabel(review.reviewedByUserId, tenant)}
+ </p>
+ {review.notes && <p className="text-sm text-text-secondary mt-1">{review.notes}</p>}
  </div>
- {signals.filter(s => s.category === cat && s.isNewSinceLastLogin).length > 0 && (
- <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-info"></span>
- )}
- </button>
+ ))}
+
+ <h4 className="text-sm font-semibold pt-2">Related risk events</h4>
+ {detail.relatedEvents.length === 0 && <p className="text-sm text-text-secondary">No risk events for this target yet.</p>}
+ {detail.relatedEvents.map(event => (
+ <div key={event.id} className="border-b border-border/60 pb-2">
+ <p className="text-sm font-medium">{event.title}</p>
+ <p className="text-xs text-text-secondary">
+ {EVENT_STATUS_LABELS[event.status] ?? event.status} · {event.severity} · {formatInstant(event.detectedAt)}
+ </p>
+ </div>
  ))}
  </div>
- </Card>
-
- <Card className="shadow-sm overflow-hidden border-border">
- <CardHeader className="border-b border-border-subtle px-4 py-3 bg-base">
- <div className="flex items-center justify-between">
- <CardTitle className="text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5">
- <Radio aria-hidden="true" size={14} className="text-text-tertiary" /> 
- Monitoring Health
- </CardTitle>
- <span aria-hidden="true" className="w-2 h-2 rounded-full bg-status-success animate-pulse"></span>
  </div>
- </CardHeader>
- <CardContent className="p-0 divide-y divide-border-subtle text-xs">
- <div className="p-3 flex justify-between items-start hover:bg-surface-hover transition-colors">
- <div>
- <div className="font-semibold text-text-primary">NVD Threat Intel API</div>
- <div className="text-text-tertiary text-[10px] mt-0.5">Polling interval: 1 hour</div>
- </div>
- <div className="text-right">
- <div className="text-status-success font-bold flex items-center justify-end gap-1"><CheckCircle2 aria-hidden="true" size={12} /> Syncing</div>
- <div className="text-text-tertiary text-[10px] mt-0.5">14 mins ago</div>
- </div>
- </div>
- <div className="p-3 flex justify-between items-start hover:bg-surface-hover transition-colors">
- <div>
- <div className="font-semibold text-text-primary">Vendor Portal Webhooks</div>
- <div className="text-text-tertiary text-[10px] mt-0.5">Push based</div>
- </div>
- <div className="text-right">
- <div className="text-status-success font-bold flex items-center justify-end gap-1"><CheckCircle2 aria-hidden="true" size={12} /> Listening</div>
- <div className="text-text-tertiary text-[10px] mt-0.5">Real-time</div>
- </div>
- </div>
- <div className="p-3 flex justify-between items-start hover:bg-surface-hover transition-colors">
- <div>
- <div className="font-semibold text-text-primary">Legal Terms OCR</div>
- <div className="text-text-tertiary text-[10px] mt-0.5">Batch processing</div>
- </div>
- <div className="text-right">
- <div className="text-text-secondary font-bold flex items-center justify-end gap-1"><RotateCw aria-hidden="true" size={12} /> Idle</div>
- <div className="text-text-tertiary text-[10px] mt-0.5">Next run: Sunday</div>
- </div>
+ <div className="mt-6">
+ <DocumentEvidenceSection targetType="MONITORING_RECORD" targetId={record.id} />
  </div>
  </CardContent>
  </Card>
- </div>
-
- <div className="lg:col-span-9 space-y-4">
- <div className="flex items-center gap-3 relative">
- <div className="relative flex-1">
- <label htmlFor="monitoringSearchInput" className="sr-only">Search signals</label>
- <Search aria-hidden="true" size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-tertiary" />
- <input
- id="monitoringSearchInput"
- type="search"
- value={searchQuery}
- onChange={(e) => setSearchQuery(e.target.value)}
- placeholder={`Search ${activeStream === 'all' ? 'all signals' : getCategoryLabel(activeStream).toLowerCase()}...`}
- className="w-full bg-surface border border-border rounded-lg pl-10 pr-4 py-2.5 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info shadow-sm"
- />
- </div>
-
- <div className="relative">
- <Button 
- type="button"
- variant={sourceFilter !== 'All' ? 'primary' : 'secondary'} 
- onClick={() => setIsFilterDropdownOpen(!isFilterDropdownOpen)}
- className="h-10 px-4 text-xs gap-2 font-semibold"
- >
- <SlidersHorizontal aria-hidden="true" size={14} />
- <span>Source: {sourceFilter}</span>
- </Button>
-
- {isFilterDropdownOpen && (
- <div className="absolute right-0 mt-2 w-64 bg-surface border border-border-strong rounded-xl shadow-2xl z-50 p-3 space-y-2 animate-in fade-in duration-150">
- <div className="flex items-center justify-between border-b border-border pb-2">
- <span className="text-xs font-semibold uppercase tracking-wider text-text-primary">Filter By Source</span>
- <button 
- type="button"
- onClick={() => { setSourceFilter('All'); setIsFilterDropdownOpen(false); }} 
- className="text-xs text-info hover:underline font-semibold focus:outline-none focus:ring-2 focus:ring-info rounded"
- >
- Reset
- </button>
- </div>
- <div className="space-y-1">
- {sourceOptions.map(src => (
- <button
- key={src}
- type="button"
- onClick={() => { setSourceFilter(src); setIsFilterDropdownOpen(false); }}
- className={`w-full text-left px-3 py-1.5 rounded-md text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-info ${
- sourceFilter === src ? 'bg-surface-hover font-bold text-text-primary' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'
- }`}
- >
- {src === 'All' ? 'All Sources' : src}
- </button>
- ))}
- </div>
- </div>
- )}
- </div>
- </div>
-
- <div className="space-y-3">
- {filteredSignals.length > 0 ? (
- filteredSignals.map(signal => (
- <div 
- key={signal.id} 
- tabIndex={0}
- role="button"
- aria-label={`Signal alert: ${signal.title} for ${signal.vendorName}`}
- onClick={() => setSelectedSignal(signal)}
- onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedSignal(signal); } }}
- className={`bg-surface border rounded-xl p-4 transition-all hover:shadow-md cursor-pointer group focus:outline-none focus:ring-2 focus:ring-info ${
- signal.isNewSinceLastLogin 
- ? 'border-info/30 shadow-sm' 
- : 'border-border'
- }`}
- >
- <div className="flex items-start justify-between gap-4">
- <div className="flex gap-3">
- <div aria-hidden="true" className="p-2 rounded-lg bg-base border border-border shrink-0 self-start">
- {getCategoryIcon(signal.category)}
- </div>
- 
- <div className="space-y-1.5">
- <div className="flex items-center gap-2">
- <span className="text-xs font-mono font-bold text-text-primary bg-base px-2 py-0.5 rounded border border-border">
- {signal.vendorName}
- </span>
- {signal.isNewSinceLastLogin && (
- <span className="text-[9px] font-bold uppercase tracking-wider bg-info/10 text-info px-1.5 py-0.5 rounded">
- New
- </span>
- )}
- </div>
- 
- <h3 className="text-sm font-bold text-text-primary group-hover:text-info transition-colors m-0">
- {signal.title}
- </h3>
-
- {(signal.previousState || signal.newState) && (
- <div className="flex items-center gap-3 pt-1 text-xs">
- {signal.previousState && (
- <div className="text-text-tertiary line-through decoration-text-text-tertiary/50">
- {signal.previousState}
- </div>
- )}
- {signal.previousState && signal.newState && (
- <ArrowRight aria-hidden="true" size={12} className="text-text-tertiary" />
- )}
- {signal.newState && (
- <div className="font-semibold text-text-primary bg-surface-hover px-1.5 py-0.5 rounded">
- {signal.newState}
- </div>
- )}
- </div>
- )}
- </div>
- </div>
-
- <div className="text-right shrink-0 space-y-1">
- <div className="flex items-center justify-end gap-1 text-xs font-mono text-text-tertiary">
- <Clock aria-hidden="true" size={12} /> {signal.timestamp}
- </div>
- <div className="text-[10px] text-text-tertiary uppercase tracking-wider font-semibold">
- Source: {signal.source}
- </div>
- </div>
- </div>
- </div>
- ))
- ) : (
- <EmptyState
- icon={Activity}
- title={deepLink ? `No Results for "${deepLink}"` : "No Monitoring Signals Found"}
- description={deepLink ? "No records match this deep link. The item may have been resolved, archived, or renamed." : "Zero telemetry updates or vendor shifts match your stream or search filters."}
- whatItIs="Real-time monitoring log tracking vendor data breaches, news, and infrastructure signals."
- whyItsEmpty="No signals match the selected stream category or filter criteria."
- actionLabel={deepLink ? "Clear Deep Link" : "Reset All Filters"}
- onAction={() => { setDeepLink(null); setSearchQuery(''); setActiveStream('all'); setSourceFilter('All'); setShowOnlyNew(false); }}
- />
- )}
- </div>
- </div>
- </div>
- {selectedSignal && createPortal(
- <div role="dialog" aria-modal="true" aria-labelledby="signal-title" className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4 animate-in fade-in duration-200" onClick={() => setSelectedSignal(null)}>
- <div className="bg-surface rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.5)]" onClick={(e) => e.stopPropagation()}>
- <div className="flex items-start justify-between">
- <div>
- <h2 id="signal-title" className="text-base font-bold text-text-primary m-0">{selectedSignal.title}</h2>
- <p className="text-sm text-text-secondary mt-1">{selectedSignal.vendorName} · {selectedSignal.timestamp}</p>
- </div>
- <button type="button" onClick={() => setSelectedSignal(null)} className="p-1.5 rounded-lg hover:bg-surface-hover text-text-tertiary hover:text-text-primary focus:outline-none focus:ring-2 focus:ring-info" aria-label="Close">
- <X size={18} />
- </button>
- </div>
- {(selectedSignal.previousState || selectedSignal.newState) && (
- <div className="grid grid-cols-2 gap-3">
- <div className="p-3 bg-base border border-border rounded-lg">
- <div className="text-[11px] font-bold uppercase tracking-wider text-text-tertiary">Previous</div>
- <div className="text-sm text-text-primary mt-1">{selectedSignal.previousState || '—'}</div>
- </div>
- <div className="p-3 bg-base border border-border rounded-lg">
- <div className="text-[11px] font-bold uppercase tracking-wider text-text-tertiary">Current</div>
- <div className="text-sm font-bold text-text-primary mt-1">{selectedSignal.newState || '—'}</div>
- </div>
- </div>
- )}
- <div className="p-3 bg-base border border-border rounded-lg">
- <div className="text-[11px] font-bold uppercase tracking-wider text-text-tertiary">Source</div>
- <div className="text-sm text-text-primary mt-1">{selectedSignal.source}</div>
- </div>
- <div className="flex justify-end gap-2">
- <button type="button" onClick={() => { setSelectedSignal(null); { const vid = resolveVendorId(selectedSignal.vendorName); navigateTo('vendors', vid ? { vendorId: vid } : { vendorName: selectedSignal.vendorName }); } }} className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-border text-text-secondary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-info">
- View Vendor
- </button>
- <button type="button" onClick={() => { setSignals(prev => prev.filter(sg => sg.id !== selectedSignal.id)); setSelectedSignal(null); }} className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-accent text-white hover:bg-accent/90 focus:outline-none focus:ring-2 focus:ring-info">
- Dismiss
- </button>
- </div>
- </div>
- </div>,
- document.body)}
- </div>
  );
 }

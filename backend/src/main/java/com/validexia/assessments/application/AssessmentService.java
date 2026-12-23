@@ -24,8 +24,10 @@ import com.validexia.assessments.application.AssessmentData.FindingType;
 import com.validexia.assessments.application.AssessmentData.ProposedCitation;
 import com.validexia.assessments.application.AssessmentData.ProposedFinding;
 import com.validexia.audit.AuditService;
+import com.validexia.monitoring.application.RiskEventRecorder;
 import com.validexia.platform.errors.ApiException;
 import com.validexia.platform.security.ReviewerRole;
+import com.validexia.platform.tenancy.TenantContext;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -36,6 +38,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -150,16 +154,22 @@ public class AssessmentService {
 
   private final AssessmentStore store;
   private final AuditService audit;
+  private final RiskEventRecorder riskEvents;
+  private final TransactionTemplate transactions;
   private final com.validexia.ai.ModelGateway modelGateway;
   private final EvidenceResolver evidence;
 
   public AssessmentService(
       AssessmentStore store,
       AuditService audit,
+      RiskEventRecorder riskEvents,
+      PlatformTransactionManager transactionManager,
       com.validexia.ai.ModelGateway modelGateway,
       EvidenceResolver evidence) {
     this.store = store;
     this.audit = audit;
+    this.riskEvents = riskEvents;
+    this.transactions = new TransactionTemplate(transactionManager);
     this.modelGateway = modelGateway;
     this.evidence = evidence;
   }
@@ -939,25 +949,55 @@ public class AssessmentService {
     }
     findFinding(tenantId, userId, assessmentId, findingId);
     ReviewerRole.require(deciderRole);
-    Finding updated =
-        store.decideFinding(tenantId, userId, assessmentId, findingId, decision, reason);
-    if (updated == null) {
-      throw new IllegalArgumentException("finding is already decided or not in this tenant");
+    Assessment assessment = requireAssessment(tenantId, userId, assessmentId);
+    // M3.14: the decision, its audit append, and any generated risk event
+    // commit in ONE transaction (the store, audit, and recorder templates
+    // join by REQUIRED propagation).
+    TenantContext.set(tenantId.toString(), userId.toString());
+    try {
+      return transactions.execute(
+          tx -> {
+            Finding updated =
+                store.decideFinding(tenantId, userId, assessmentId, findingId, decision, reason);
+            if (updated == null) {
+              throw new IllegalArgumentException(
+                  "finding is already decided or not in this tenant");
+            }
+            UUID auditEventId =
+                audit.appendForTenant(
+                    tenantId,
+                    userId,
+                    "ASSESSMENT_FINDING_DECIDED",
+                    "assessment_finding",
+                    findingId.toString(),
+                    "{\"assessmentId\":\""
+                        + assessmentId
+                        + "\",\"decision\":\""
+                        + decision.text()
+                        + "\",\"deciderRole\":\""
+                        + deciderRole
+                        + "\"}");
+            riskEvents.record(
+                tenantId,
+                userId,
+                "ASSESSMENT_FINDING",
+                "ASSESSMENT_FINDING_DECIDED",
+                auditEventId,
+                "assessment_finding:" + findingId,
+                "Assessment finding " + decision.text().toLowerCase() + ": " + updated.title(),
+                "An assessment finding was decided ("
+                    + decision.text()
+                    + ") within Validexia. The event severity is unassessed; the finding"
+                    + " severity is unchanged.",
+                "VENDOR",
+                assessment.vendorId(),
+                null,
+                findingId);
+            return updated;
+          });
+    } finally {
+      TenantContext.clear();
     }
-    audit.appendForTenant(
-        tenantId,
-        userId,
-        "ASSESSMENT_FINDING_DECIDED",
-        "assessment_finding",
-        findingId.toString(),
-        "{\"assessmentId\":\""
-            + assessmentId
-            + "\",\"decision\":\""
-            + decision.text()
-            + "\",\"deciderRole\":\""
-            + deciderRole
-            + "\"}");
-    return updated;
   }
 
   public List<Finding> listFindings(UUID tenantId, UUID userId, UUID assessmentId) {

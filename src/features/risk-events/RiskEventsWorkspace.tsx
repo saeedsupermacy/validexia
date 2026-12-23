@@ -1,324 +1,541 @@
-// src/features/risk-events/RiskEventsWorkspace.tsx
-import { useState, useMemo, useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { AlertTriangle, Plus } from 'lucide-react';
+import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Eyebrow, StatusBadge } from '../../shared/ui/core';
+import { Input, Textarea } from '../../shared/ui/forms';
+import { Dialog } from '../../shared/ui/Dialog';
+import { showToast } from '../../shared/ui/toast';
+import type { TenantContext } from '../../shared/api/session';
+import { DocumentEvidenceSection } from '../documents/DocumentEvidenceSection';
+import type { ApiRiskEvent, ApiRiskEventDetail, EventDecisionType, TargetType } from '../monitoring/api';
 import {
- Search, ShieldAlert, ArrowRight, Clock 
-, X} from 'lucide-react';
-import { Card, CardContent, EmptyState, Eyebrow} from '../../shared/ui/core';
-import { navigateTo, getNavParams, clearNavParams } from '../../shared/navigation';
-import { resolveVendorId } from '../../data/vendors';
-import { DeepLinkBanner } from '../../shared/ui/DeepLinkBanner';
+ EVENT_DECISION_LABELS,
+ EVENT_STATUS_LABELS,
+ EVENT_TYPE_LABELS,
+ HONEST_NOTICE,
+ SEVERITY_LABELS,
+ SOURCE_TYPE_LABELS,
+ TARGET_TYPE_LABELS,
+ apiErrorMessage,
+ assignEvent,
+ createEvent,
+ decideEvent,
+ formatInstant,
+ isManager,
+ loadEventDetail,
+ loadEvents,
+ loadTargetOptions,
+ submitEvent,
+ triageEvent,
+ updateEvent,
+ userLabel,
+ type TargetOption,
+} from '../monitoring/service';
 
-export type RiskSeverity = 'Critical' | 'High' | 'Medium' | 'Low';
-export type RiskStatus = 'Open' | 'Mitigating' | 'Resolved' | 'Accepted';
+/**
+ * Real Risk Events workspace (M3.14) — server records only, no demo data.
+ * Monitoring records track review ownership and cadence. Risk events are
+ * generated from supported changes within Validexia or entered by users.
+ * External continuous monitoring is not enabled. Manual events are labelled
+ * user-reported and are not verified; evidence never proves an event.
+ */
 
-export interface RiskEventRecord {
- id: string;
- title: string;
- vendorName: string;
- severity: RiskSeverity;
- status: RiskStatus;
- detectedDate: string;
- source: string;
+const selectCls = 'flex h-9 rounded-md border border-border-strong bg-surface px-3 py-1 text-body shadow-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+const labelCls = 'block text-xs font-medium text-text-secondary mb-1';
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const TERMINAL = ['RESOLVED', 'ACCEPTED', 'FALSE_POSITIVE'];
+
+function severityBadge(severity: string) {
+ const status = severity === 'CRITICAL' ? 'critical'
+ : severity === 'HIGH' ? 'high'
+ : severity === 'MEDIUM' ? 'moderate'
+ : severity === 'LOW' ? 'low' : 'warning';
+ return <StatusBadge status={status} label={SEVERITY_LABELS[severity] ?? severity} />;
 }
 
-const DEV_RISK_EVENTS: RiskEventRecord[] = [
- { id: 'RE-2026-044', title: 'AWS US-East Latency Spike & Data Unavailability', vendorName: 'CloudScale Infrastructure', severity: 'High', status: 'Resolved', detectedDate: 'Oct 01, 2026', source: 'Infrastructure Telemetry' },
- { id: 'RE-2026-118', title: 'Edge Cipher Deprecation Warning (TLS 1.1)', vendorName: 'Fastly Global CDN', severity: 'Medium', status: 'Mitigating', detectedDate: 'Oct 05, 2026', source: 'Vulnerability Scan' },
- { id: 'RE-2026-204', title: 'SMS Carrier Gateway Outage - MFA Bypass Risk', vendorName: 'Twilio Verify', severity: 'Critical', status: 'Open', detectedDate: 'Oct 06, 2026', source: 'NVD Threat Intel API' },
- { id: 'RE-2026-302', title: 'DPA Region Flag - Unauthorized EU Data Transfer', vendorName: 'Snowflake Data Cloud', severity: 'High', status: 'Open', detectedDate: 'Oct 03, 2026', source: 'Legal Term OCR' },
- { id: 'RE-2026-310', title: 'Dark Web Credential Exposure - Institutional Service Accounts', vendorName: 'Apex Gateway', severity: 'High', status: 'Open', detectedDate: 'Oct 09, 2026', source: 'Dark Web Monitoring' }
-];
+function eventBadge(event: ApiRiskEvent) {
+ const status = event.status === 'RESOLVED' ? 'success'
+ : event.status === 'ACCEPTED' ? 'warning'
+ : event.status === 'FALSE_POSITIVE' ? 'low'
+ : event.status === 'NEW' ? 'critical' : 'info';
+ return <StatusBadge status={status} label={EVENT_STATUS_LABELS[event.status] ?? event.status} />;
+}
 
 export function RiskEventsWorkspace() {
- const [events, setEvents] = useState<RiskEventRecord[]>(DEV_RISK_EVENTS);
- const [searchQuery, setSearchQuery] = useState('');
-  const [deepLink, setDeepLink] = useState<string | null>(null);
+ const [events, setEvents] = useState<ApiRiskEvent[] | null>(null);
+ const [tenant, setTenant] = useState<TenantContext | null>(null);
+ const [error, setError] = useState<string | null>(null);
+ const [busy, setBusy] = useState(false);
+ const [statusFilter, setStatusFilter] = useState('');
+ const [severityFilter, setSeverityFilter] = useState('');
+ const [typeFilter, setTypeFilter] = useState('');
+ const [sourceFilter, setSourceFilter] = useState('');
+ const [targetTypeFilter, setTargetTypeFilter] = useState('');
+ const [ownerFilter, setOwnerFilter] = useState('');
+ const [detail, setDetail] = useState<ApiRiskEventDetail | null>(null);
+ const [createOpen, setCreateOpen] = useState(false);
 
-  // Deep link: pre-fill search from another tab (accepts search or vendorName)
-  useEffect(() => {
-    const params = getNavParams();
-    const q = params.search || params.vendorName;
-    if (q && typeof q === 'string') {
-      setSearchQuery(q as string);
-      setDeepLink(q as string);
-      clearNavParams();
-    }
-  }, []);
-  const highlightRowRef = useRef<HTMLTableRowElement | null>(null);
-  useEffect(() => {
-    if (deepLink && highlightRowRef.current) {
-      highlightRowRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-  }, [deepLink]);
- const [severityFilter, setSeverityFilter] = useState<string>('All');
- const [statusFilter, setStatusFilter] = useState<string>('All');
-
- const [selectedEvent, setSelectedEvent] = useState<RiskEventRecord | null>(null);
-
- // Escape closes the detail modal (backdrop click and the X button also close it)
- useEffect(() => {
- const handleKeyDown = (e: KeyboardEvent) => {
- if (e.key === 'Escape' && selectedEvent) setSelectedEvent(null);
- };
- document.addEventListener('keydown', handleKeyDown);
- return () => document.removeEventListener('keydown', handleKeyDown);
- }, [selectedEvent]);
-
- const updateEventStatus = (id: string, status: RiskStatus) => {
- setEvents(prev => prev.map(ev => ev.id === id ? { ...ev, status } : ev));
- setSelectedEvent(prev => prev && prev.id === id ? { ...prev, status } : prev);
- };
-
- const STATUS_TRANSITIONS: Record<RiskStatus, RiskStatus[]> = {
- 'Open': ['Mitigating', 'Accepted', 'Resolved'],
- 'Mitigating': ['Open', 'Resolved'],
- 'Resolved': ['Open'],
- 'Accepted': ['Open'],
- };
-
- const STATUS_ACTION_LABELS: Record<RiskStatus, string> = {
- 'Mitigating': 'Start Mitigation',
- 'Accepted': 'Accept Risk',
- 'Resolved': 'Mark Resolved',
- 'Open': 'Reopen',
- };
-
- const filteredEvents = useMemo(() => {
- return events.filter(ev => {
- const matchesSearch = ev.title.toLowerCase().includes(searchQuery.toLowerCase()) || ev.vendorName.toLowerCase().includes(searchQuery.toLowerCase());
- const matchesSeverity = severityFilter === 'All' || ev.severity === severityFilter;
- const matchesStatus = statusFilter === 'All' || ev.status === statusFilter;
- return matchesSearch && matchesSeverity && matchesStatus;
+ const load = useCallback(async () => {
+ try {
+ const result = await loadEvents({
+ status: statusFilter || undefined,
+ severity: severityFilter || undefined,
+ eventType: typeFilter || undefined,
+ sourceType: sourceFilter || undefined,
+ targetType: targetTypeFilter || undefined,
+ ownerUserId: ownerFilter.trim() || undefined,
  });
- }, [events, searchQuery, severityFilter, statusFilter]);
-
- const getSeverityBadge = (sev: RiskSeverity) => {
- const styles = {
- 'Critical': 'bg-risk-critical/10 text-risk-critical ',
- 'High': 'bg-risk-high/10 text-risk-high ',
- 'Medium': 'bg-status-warning/10 text-status-warning ',
- 'Low': 'bg-status-success/10 text-status-success '
- };
- return <span className={`px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider ${styles[sev]}`}>{sev}</span>;
- };
-
- const getStatusBadge = (status: RiskStatus) => {
- const styles = {
- 'Open': 'text-risk-critical',
- 'Mitigating': 'text-info',
- 'Resolved': 'text-status-success',
- 'Accepted': 'text-text-tertiary'
- };
- return <span className={`font-semibold text-xs ${styles[status]}`}>{status}</span>;
- };
-
- return (
- <div className="space-y-6 max-w-7xl mx-auto pb-28 animate-in fade-in duration-300">
- 
- <div aria-live="polite" className="sr-only">
- Risk events workspace loaded. {filteredEvents.length} risk incidents match your filter criteria.
- </div>
-
- <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-border pb-6">
- <div>
- <Eyebrow>Intelligence</Eyebrow>
- <h1 className="text-page-title">Risk Event Register</h1>
-          {deepLink && (
-            <div className="mt-3">
-              <DeepLinkBanner
-                label={`Search = "${deepLink}"`}
-                source="Command Center"
-                onClear={() => { setDeepLink(null); setSearchQuery(''); }}
-              />
-            </div>
-          )}
- <p className="text-body-secondary mt-1">Track security incidents, vulnerabilities, and materialized risks across your vendors.</p>
- </div>
- </div>
-
- <Card className="shadow-sm">
- <CardContent className="p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
- <div className="relative flex-1 max-w-md">
- <label htmlFor="riskEventsSearchInput" className="sr-only">Search risk events, vendors</label>
- <Search aria-hidden="true" size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-tertiary" />
- <input
- id="riskEventsSearchInput"
- type="search"
- value={searchQuery}
- onChange={(e) => setSearchQuery(e.target.value)}
- placeholder="Search risk events, vendors..."
- className="w-full bg-surface border border-border rounded-lg pl-10 pr-4 py-2 text-sm text-text-primary focus:ring-2 focus:ring-info shadow-sm focus:outline-none"
- />
- </div>
- <div className="flex items-center gap-3">
- <div>
- <label htmlFor="riskSeverityFilterSelect" className="sr-only">Filter by severity</label>
- <select 
- id="riskSeverityFilterSelect"
- value={severityFilter} 
- onChange={(e) => setSeverityFilter(e.target.value)} 
- className="bg-surface border border-border rounded-lg px-3 py-2 text-xs text-text-secondary font-medium focus:outline-none focus:ring-2 focus:ring-info"
- >
- <option value="All">All Severities</option>
- <option value="Critical">Critical</option>
- <option value="High">High</option>
- <option value="Medium">Medium</option>
- <option value="Low">Low</option>
- </select>
- </div>
- <div>
- <label htmlFor="riskStatusFilterSelect" className="sr-only">Filter by status</label>
- <select 
- id="riskStatusFilterSelect"
- value={statusFilter} 
- onChange={(e) => setStatusFilter(e.target.value)} 
- className="bg-surface border border-border rounded-lg px-3 py-2 text-xs text-text-secondary font-medium focus:outline-none focus:ring-2 focus:ring-info"
- >
- <option value="All">All Statuses</option>
- <option value="Open">Open</option>
- <option value="Mitigating">Mitigating</option>
- <option value="Resolved">Resolved</option>
- <option value="Accepted">Accepted</option>
- </select>
- </div>
- </div>
- </CardContent>
- </Card>
-
- {filteredEvents.length > 0 ? (
- <Card className="overflow-hidden shadow-sm">
- <div className="overflow-x-auto">
- <table className="w-full text-left text-sm whitespace-nowrap">
- <caption className="sr-only">Risk Event Register Incident Records</caption>
- <thead className="bg-surface-hover border-b border-border text-label">
- <tr>
- <th scope="col" className="py-3 px-5 font-bold uppercase tracking-wider text-[11px]">Event ID & Title</th>
- <th scope="col" className="py-3 px-4 font-bold uppercase tracking-wider text-[11px]">Vendor Source</th>
- <th scope="col" className="py-3 px-4 font-bold uppercase tracking-wider text-[11px]">Severity</th>
- <th scope="col" className="py-3 px-4 font-bold uppercase tracking-wider text-[11px]">Status</th>
- <th scope="col" className="py-3 px-4 font-bold uppercase tracking-wider text-[11px]">Detected</th>
- <th scope="col" className="py-3 px-5 text-right font-bold uppercase tracking-wider text-[11px]"><span className="sr-only">Details</span></th>
- </tr>
- </thead>
- <tbody className="divide-y divide-border-subtle bg-surface">
- {filteredEvents.map((ev) => {
- const isHighlighted = !!deepLink && (ev.vendorName.toLowerCase().includes(deepLink.toLowerCase()) || ev.title.toLowerCase().includes(deepLink.toLowerCase()));
- return (
- <tr
- key={ev.id}
- ref={isHighlighted ? highlightRowRef : undefined}
- onClick={() => setSelectedEvent(ev)}
- onKeyDown={(e) => {
- if (e.key === 'Enter' || e.key === ' ') {
- e.preventDefault();
- setSelectedEvent(ev);
+ setEvents(result.events);
+ setTenant(result.tenant);
+ setError(null);
+ } catch (loadError) {
+ setError(apiErrorMessage(loadError));
+ setEvents([]);
  }
- }}
- tabIndex={0}
- role="button"
- aria-label={`Inspect risk event ${ev.id}: ${ev.title}`}
- className={`hover:bg-surface-hover transition-colors cursor-pointer group focus:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-inset focus:ring-info ${isHighlighted ? 'bg-info/10 shadow-[inset_3px_0_0_0_var(--color-info)]' : ''}`}
- >
- <td className="py-4 px-5 max-w-xs">
- <div className="font-mono text-xs font-bold text-info mb-1">{ev.id}</div>
- <div className="font-bold text-text-primary group-hover:text-info truncate">{ev.title}</div>
+ }, [statusFilter, severityFilter, typeFilter, sourceFilter, targetTypeFilter, ownerFilter]);
+
+ useEffect(() => { void load(); }, [load]);
+
+ const openDetail = useCallback(async (riskEventId: string) => {
+ try {
+ setDetail(await loadEventDetail(riskEventId));
+ } catch (loadError) {
+ showToast(apiErrorMessage(loadError), 'error');
+ }
+ }, []);
+
+ const refreshDetail = useCallback(async (riskEventId: string) => {
+ await openDetail(riskEventId);
+ await load();
+ }, [openDetail, load]);
+
+ const openCount = (events ?? []).filter(event => !TERMINAL.includes(event.status)).length;
+ const unassessed = (events ?? []).filter(event => event.severity === 'UNASSESSED' && !TERMINAL.includes(event.status)).length;
+
+ return (
+ <div className="space-y-6">
+ <div className="flex flex-wrap items-start justify-between gap-4">
+ <div>
+ <Eyebrow>Risk Operations</Eyebrow>
+ <h2 className="text-2xl font-semibold text-text-primary mt-1">Risk Events</h2>
+ <p className="text-sm text-text-secondary mt-1 max-w-2xl">{HONEST_NOTICE}</p>
+ </div>
+ <Button onClick={() => setCreateOpen(true)}><Plus size={14} className="mr-1.5" /> Report event</Button>
+ </div>
+
+ <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+ <Card><CardContent className="py-4"><p className="text-xs text-text-secondary">Events shown</p><p className="text-2xl font-semibold">{events?.length ?? '—'}</p></CardContent></Card>
+ <Card><CardContent className="py-4"><p className="text-xs text-text-secondary">Open</p><p className="text-2xl font-semibold">{openCount}</p></CardContent></Card>
+ <Card><CardContent className="py-4"><p className="text-xs text-text-secondary">Unassessed severity</p><p className="text-2xl font-semibold">{unassessed}</p></CardContent></Card>
+ <Card><CardContent className="py-4"><p className="text-xs text-text-secondary">Your role</p><p className="text-2xl font-semibold capitalize">{tenant?.role ?? '—'}</p></CardContent></Card>
+ </div>
+
+ <Card>
+ <CardHeader><CardTitle>Portfolio</CardTitle></CardHeader>
+ <CardContent>
+ <div className="flex flex-wrap gap-3 mb-4">
+ <label className="text-xs text-text-secondary">Status
+ <select aria-label="Status filter" className={`${selectCls} mt-1`} value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+ <option value="">All statuses</option>
+ {Object.entries(EVENT_STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+ </select></label>
+ <label className="text-xs text-text-secondary">Severity
+ <select aria-label="Severity filter" className={`${selectCls} mt-1`} value={severityFilter} onChange={e => setSeverityFilter(e.target.value)}>
+ <option value="">All severities</option>
+ {Object.entries(SEVERITY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+ </select></label>
+ <label className="text-xs text-text-secondary">Type
+ <select aria-label="Type filter" className={`${selectCls} mt-1`} value={typeFilter} onChange={e => setTypeFilter(e.target.value)}>
+ <option value="">All types</option>
+ {Object.entries(EVENT_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+ </select></label>
+ <label className="text-xs text-text-secondary">Source
+ <select aria-label="Source filter" className={`${selectCls} mt-1`} value={sourceFilter} onChange={e => setSourceFilter(e.target.value)}>
+ <option value="">All sources</option>
+ {Object.entries(SOURCE_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+ </select></label>
+ <label className="text-xs text-text-secondary">Target type
+ <select aria-label="Target type filter" className={`${selectCls} mt-1`} value={targetTypeFilter} onChange={e => setTargetTypeFilter(e.target.value)}>
+ <option value="">All target types</option>
+ {Object.entries(TARGET_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+ </select></label>
+ <label className="text-xs text-text-secondary">Owner
+ <select aria-label="Owner filter" className={`${selectCls} mt-1`} value={ownerFilter} onChange={e => setOwnerFilter(e.target.value)}>
+ <option value="">All owners</option>
+ {tenant && <option value={tenant.userId}>Mine</option>}
+ </select></label>
+ </div>
+
+ {error && <p className="text-sm text-risk-critical mb-4">{error}</p>}
+ {events === null && <p className="text-sm text-text-secondary">Loading risk events…</p>}
+ {events !== null && events.length === 0 && !error && (
+ <EmptyState icon={AlertTriangle} title="No risk events"
+ description="Risk events appear when a supported change happens to an actively monitored target, or when a user reports one."
+ whatItIs="Generated events come only from supported changes within Validexia. Manual events are user-reported observations, not verified facts."
+ whyItsEmpty="No event matches the current filters, or none has been generated or reported yet."
+ actionLabel="Report event" onAction={() => setCreateOpen(true)} />
+ )}
+ {events !== null && events.length > 0 && (
+ <div className="overflow-x-auto">
+ <table className="w-full text-sm">
+ <thead><tr className="text-left text-xs text-text-secondary border-b border-border">
+ <th className="py-2 pr-3">Event</th><th className="py-2 pr-3">Severity</th>
+ <th className="py-2 pr-3">Source</th><th className="py-2 pr-3">Target</th>
+ <th className="py-2 pr-3">Owner</th><th className="py-2 pr-3">Status</th>
+ <th className="py-2 pr-3">Detected</th><th className="py-2 pr-3">Evidence</th>
+ <th className="py-2" />
+ </tr></thead>
+ <tbody>
+ {events.map(event => (
+ <tr key={event.id} className="border-b border-border/60 hover:bg-surface-hover/40">
+ <td className="py-3 pr-3">
+ <p className="font-medium text-text-primary">{event.title}</p>
+ <p className="text-xs text-text-secondary">
+ {EVENT_TYPE_LABELS[event.eventType] ?? event.eventType}
+ {event.findingTitle ? ` · finding: ${event.findingTitle}` : ''}
+ {event.remediationTitle ? ` · remediation: ${event.remediationTitle}` : ''}
+ </p>
  </td>
- <td className="py-4 px-4 text-xs">
- <span className="font-semibold text-text-secondary block">{ev.vendorName}</span>
- <span className="text-[10px] text-text-tertiary font-mono">{ev.source}</span>
+ <td className="py-3 pr-3">{severityBadge(event.severity)}</td>
+ <td className="py-3 pr-3">{SOURCE_TYPE_LABELS[event.sourceType] ?? event.sourceType}</td>
+ <td className="py-3 pr-3">
+ <p>{event.targetLabel ?? event.targetId.slice(0, 8)}</p>
+ <p className="text-xs text-text-secondary">{TARGET_TYPE_LABELS[event.targetType] ?? event.targetType}</p>
  </td>
- <td className="py-4 px-4">{getSeverityBadge(ev.severity)}</td>
- <td className="py-4 px-4">{getStatusBadge(ev.status)}</td>
- <td className="py-4 px-4 text-xs font-mono flex items-center gap-1.5 text-text-tertiary">
- <Clock aria-hidden="true" size={12} /> {ev.detectedDate}
- </td>
- <td className="py-4 px-5 text-right">
- <button 
- type="button"
- onClick={(e) => { e.stopPropagation(); setSelectedEvent(ev); }}
- onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); }}
- className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-text-secondary bg-base hover:bg-surface-hover border border-border rounded-md transition-colors focus:outline-none focus:ring-2 focus:ring-info"
- >
- Inspect <ArrowRight aria-hidden="true" size={12} />
- </button>
- </td>
+ <td className="py-3 pr-3">{userLabel(event.ownerUserId, tenant)}</td>
+ <td className="py-3 pr-3">{eventBadge(event)}</td>
+ <td className="py-3 pr-3">{formatInstant(event.detectedAt)}</td>
+ <td className="py-3 pr-3">{event.evidenceCount}</td>
+ <td className="py-3"><Button size="sm" variant="outline" onClick={() => void openDetail(event.id)}>Open</Button></td>
  </tr>
- );
- })}
+ ))}
  </tbody>
  </table>
  </div>
+ )}
+ </CardContent>
  </Card>
- ) : (
- <EmptyState 
- icon={ShieldAlert} 
- title={deepLink ? `No Results for "${deepLink}"` : "No Risk Events Found"} 
- description={deepLink ? "No risk events match this deep link. The event may have been resolved or archived." : "No risk incidents match your current filters."} 
- whatItIs="The central ledger for materialized risk incidents and vulnerabilities." 
- whyItsEmpty={deepLink ? "The link points to a record that no longer matches." : "Filters eliminated all matching records."} 
- actionLabel={deepLink ? "Clear Deep Link" : "Clear Filters"} 
- onAction={() => { setDeepLink(null); setSearchQuery(''); setSeverityFilter('All'); setStatusFilter('All'); }} 
+
+ {detail && tenant && (
+ <EventDetail
+ key={`${detail.event.id}-${detail.event.version}`}
+ detail={detail}
+ tenant={tenant}
+ busy={busy}
+ setBusy={setBusy}
+ onChanged={() => refreshDetail(detail.event.id)}
+ onClose={() => setDetail(null)}
  />
  )}
 
- {selectedEvent && createPortal(
- <div role="dialog" aria-modal="true" aria-labelledby="risk-event-title" className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4 animate-in fade-in duration-200" onClick={() => setSelectedEvent(null)}>
- <div className="bg-surface rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.5)]" onClick={(e) => e.stopPropagation()}>
- <div className="flex items-start justify-between">
+ {createOpen && (
+ <CreateEventDialog
+ onClose={() => setCreateOpen(false)}
+ onCreated={async event => { setCreateOpen(false); await load(); await openDetail(event.id); }}
+ />
+ )}
+ </div>
+ );
+}
+
+function CreateEventDialog({ onClose, onCreated }: {
+ onClose: () => void;
+ onCreated: (event: ApiRiskEvent) => Promise<void>;
+}) {
+ const [title, setTitle] = useState('');
+ const [description, setDescription] = useState('');
+ const [eventType, setEventType] = useState('EXTERNAL_OBSERVATION');
+ const [severity, setSeverity] = useState('UNASSESSED');
+ const [targetType, setTargetType] = useState<TargetType>('VENDOR');
+ const [options, setOptions] = useState<TargetOption[]>([]);
+ const [targetId, setTargetId] = useState('');
+ const [observedDate, setObservedDate] = useState('');
+ const [saving, setSaving] = useState(false);
+
+ const loadOptions = async (type: TargetType) => {
+ try {
+ const loaded = await loadTargetOptions(type);
+ setOptions(loaded);
+ setTargetId(loaded[0]?.id ?? '');
+ } catch (loadError) {
+ showToast(apiErrorMessage(loadError), 'error');
+ setOptions([]);
+ setTargetId('');
+ }
+ };
+
+ const submit = async () => {
+ if (!title.trim()) { showToast('A title is required.', 'error'); return; }
+ if (!targetId) { showToast('Choose a target first.', 'error'); return; }
+ setSaving(true);
+ try {
+ const event = await createEvent({
+ title: title.trim(),
+ description: description.trim() || null,
+ eventType,
+ severity,
+ targetType,
+ targetId,
+ monitoringId: null,
+ findingId: null,
+ remediationPlanId: null,
+ observedAt: observedDate ? new Date(`${observedDate}T00:00:00`).toISOString() : null,
+ });
+ showToast('Risk event reported. It is labelled user-reported, not verified.', 'success');
+ await onCreated(event);
+ } catch (createError) {
+ showToast(apiErrorMessage(createError), 'error');
+ } finally {
+ setSaving(false);
+ }
+ };
+
+ return (
+ <Dialog open onClose={onClose} title="Report a risk event">
+ <div className="space-y-4">
+ <p className="text-sm text-text-secondary">
+ Manual events are user-reported observations. You are recorded as the reporter; the event is
+ not verified and cannot be presented as generated by Validexia.
+ </p>
+ <div><label className={labelCls} htmlFor="evt-title">Title</label>
+ <Input id="evt-title" value={title} onChange={e => setTitle(e.target.value)} /></div>
+ <div><label className={labelCls} htmlFor="evt-desc">Description (optional)</label>
+ <Textarea id="evt-desc" value={description} onChange={e => setDescription(e.target.value)} /></div>
+ <div><label className={labelCls} htmlFor="evt-type">Type</label>
+ <select id="evt-type" className={`${selectCls} w-full`} value={eventType} onChange={e => setEventType(e.target.value)}>
+ <option value="EXTERNAL_OBSERVATION">External observation (user-reported)</option>
+ <option value="OTHER">Other (user-reported)</option>
+ </select></div>
+ <div><label className={labelCls} htmlFor="evt-severity">Severity</label>
+ <select id="evt-severity" className={`${selectCls} w-full`} value={severity} onChange={e => setSeverity(e.target.value)}>
+ {Object.entries(SEVERITY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+ </select></div>
+ <div><label className={labelCls} htmlFor="evt-target-type">Target type</label>
+ <select id="evt-target-type" className={`${selectCls} w-full`} value={targetType}
+ onChange={e => {
+ const type = e.target.value as TargetType;
+ setTargetType(type);
+ void loadOptions(type);
+ }}>
+ {Object.entries(TARGET_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+ </select></div>
+ <div><label className={labelCls} htmlFor="evt-target">Target</label>
+ {options.length === 0 ? (
+ <Button size="sm" variant="outline" onClick={() => void loadOptions(targetType)}>Load targets</Button>
+ ) : (
+ <select id="evt-target" className={`${selectCls} w-full`} value={targetId} onChange={e => setTargetId(e.target.value)}>
+ {options.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+ </select>
+ )}</div>
+ <div><label className={labelCls} htmlFor="evt-observed">Observed date (optional)</label>
+ <Input id="evt-observed" type="date" value={observedDate} onChange={e => setObservedDate(e.target.value)} /></div>
+ <div className="flex justify-end gap-2">
+ <Button variant="outline" onClick={onClose}>Cancel</Button>
+ <Button onClick={() => void submit()} isLoading={saving} disabled={!targetId}>Report event</Button>
+ </div>
+ </div>
+ </Dialog>
+ );
+}
+
+function EventDetail({ detail, tenant, busy, setBusy, onChanged, onClose }: {
+ detail: ApiRiskEventDetail;
+ tenant: TenantContext;
+ busy: boolean;
+ setBusy: (busy: boolean) => void;
+ onChanged: () => Promise<void>;
+ onClose: () => void;
+}) {
+ const event = detail.event;
+ const manager = isManager(tenant);
+ const terminal = TERMINAL.includes(event.status);
+ const mine = event.ownerUserId === tenant.userId;
+ const selfBlocked =
+ event.reporterUserId === tenant.userId
+ || event.submittedByUserId === tenant.userId
+ || event.ownerUserId === tenant.userId;
+ const [title, setTitle] = useState(event.title);
+ const [description, setDescription] = useState(event.description ?? '');
+ const [severity, setSeverity] = useState<string>(event.severity);
+ const [notes, setNotes] = useState(event.notes ?? '');
+ const [reason, setReason] = useState('');
+ const [assignOwner, setAssignOwner] = useState(event.ownerUserId ?? '');
+ const [decisionType, setDecisionType] = useState<EventDecisionType>('RESOLVE');
+
+ const run = async (action: () => Promise<unknown>, success: string) => {
+ setBusy(true);
+ try {
+ await action();
+ showToast(success, 'success');
+ await onChanged();
+ } catch (runError) {
+ showToast(apiErrorMessage(runError), 'error');
+ } finally {
+ setBusy(false);
+ }
+ };
+
+ const save = () => {
+ if (!title.trim()) { showToast('A title is required.', 'error'); return; }
+ void run(
+ () => updateEvent(event.id, {
+ expectedVersion: event.version,
+ title: title.trim(),
+ description: description.trim() || null,
+ severity,
+ notes: notes.trim() || null,
+ reason: reason.trim() || null,
+ }),
+ 'Risk event saved.',
+ );
+ };
+
+ const assign = () => {
+ if (!reason.trim()) { showToast('A reason is required to assign.', 'error'); return; }
+ if (assignOwner.trim() && !UUID_PATTERN.test(assignOwner.trim())) {
+ showToast('Owner must be a user ID (UUID), or blank to unassign.', 'error');
+ return;
+ }
+ void run(
+ () => assignEvent(event.id, event.version, assignOwner.trim() || null, reason.trim()),
+ 'Risk event owner updated.',
+ );
+ };
+
+ const decide = () => {
+ if (!reason.trim()) { showToast('A reason is required for every decision.', 'error'); return; }
+ void run(
+ () => decideEvent(event.id, event.version, terminal ? 'REOPEN' : decisionType, reason.trim()),
+ 'Decision recorded.',
+ );
+ };
+
+ return (
+ <Card>
+ <CardHeader>
+ <div className="flex flex-wrap items-start justify-between gap-3">
  <div>
- <span className="font-mono text-xs font-bold text-info bg-info/10 px-2 py-0.5 rounded border border-info/30">{selectedEvent.id}</span>
- <h2 id="risk-event-title" className="text-base font-bold text-text-primary mt-2 m-0">{selectedEvent.title}</h2>
- <p className="text-sm text-text-secondary mt-1">Vendor: {selectedEvent.vendorName}</p>
+ <CardTitle>{event.title}</CardTitle>
+ <p className="text-xs text-text-secondary mt-1">
+ {EVENT_TYPE_LABELS[event.eventType] ?? event.eventType}
+ {' · '}{SOURCE_TYPE_LABELS[event.sourceType] ?? event.sourceType}
+ {event.sourceAction ? ` · source action ${event.sourceAction}` : ''}
+ {event.reporterUserId ? ` · reported by ${userLabel(event.reporterUserId, tenant)}` : ''}
+ {' · target '}{event.targetLabel ?? event.targetId}
+ {' ('}{TARGET_TYPE_LABELS[event.targetType] ?? event.targetType}{')'}
+ </p>
+ {event.findingTitle && <p className="text-xs text-text-secondary mt-1">Linked finding: {event.findingTitle}</p>}
+ {event.remediationTitle && <p className="text-xs text-text-secondary mt-1">Linked remediation: {event.remediationTitle}</p>}
+ <p className="text-xs text-text-secondary mt-1">
+ Detected {formatInstant(event.detectedAt)}
+ {event.observedAt ? ` · observed ${formatInstant(event.observedAt)}` : ''}
+ {' · owner '}{userLabel(event.ownerUserId, tenant)}
+ {event.submittedByUserId
+ ? ` · submitted by ${userLabel(event.submittedByUserId, tenant)} (submission ${event.submissionVersion})`
+ : ''}
+ </p>
  </div>
- <button type="button" onClick={() => setSelectedEvent(null)} className="p-1.5 rounded-lg hover:bg-surface-hover text-text-tertiary hover:text-text-primary focus:outline-none focus:ring-2 focus:ring-info" aria-label="Close">
- <X size={18} />
- </button>
- </div>
- <div className="grid grid-cols-2 gap-3">
- <div className="p-3 bg-base border border-border rounded-lg">
- <div className="text-[11px] font-bold uppercase tracking-wider text-text-tertiary">Severity</div>
- <div className="text-sm font-bold text-text-primary mt-1">{selectedEvent.severity}</div>
- </div>
- <div className="p-3 bg-base border border-border rounded-lg">
- <div className="text-[11px] font-bold uppercase tracking-wider text-text-tertiary">Status</div>
- <div className="text-sm font-bold text-text-primary mt-1">{selectedEvent.status}</div>
- </div>
- <div className="p-3 bg-base border border-border rounded-lg">
- <div className="text-[11px] font-bold uppercase tracking-wider text-text-tertiary">Detected</div>
- <div className="text-sm font-bold text-text-primary mt-1">{selectedEvent.detectedDate}</div>
- </div>
- <div className="p-3 bg-base border border-border rounded-lg">
- <div className="text-[11px] font-bold uppercase tracking-wider text-text-tertiary">Source</div>
- <div className="text-sm font-bold text-text-primary mt-1">{selectedEvent.source}</div>
+ <div className="flex items-center gap-2">
+ {severityBadge(event.severity)}
+ {eventBadge(event)}
+ <Button size="sm" variant="ghost" onClick={onClose}>Close</Button>
  </div>
  </div>
- <div className="flex flex-col gap-3 pt-1 border-t border-border-subtle">
- <div className="text-[11px] font-bold uppercase tracking-wider text-text-tertiary pt-3">Update Status</div>
+ </CardHeader>
+ <CardContent>
+ <div className="grid md:grid-cols-2 gap-6">
+ <div className="space-y-4">
+ <h4 className="text-sm font-semibold">Event</h4>
+ <div><label className={labelCls} htmlFor="evt-edit-title">Title</label>
+ <Input id="evt-edit-title" value={title} onChange={e => setTitle(e.target.value)} /></div>
+ <div><label className={labelCls} htmlFor="evt-edit-desc">Description</label>
+ <Textarea id="evt-edit-desc" value={description} onChange={e => setDescription(e.target.value)} /></div>
+ <div><label className={labelCls} htmlFor="evt-edit-severity">Severity</label>
+ <select id="evt-edit-severity" className={`${selectCls} w-full`} value={severity} onChange={e => setSeverity(e.target.value)}>
+ {Object.entries(SEVERITY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+ </select></div>
+ <div><label className={labelCls} htmlFor="evt-edit-notes">Notes</label>
+ <Textarea id="evt-edit-notes" value={notes} onChange={e => setNotes(e.target.value)} /></div>
+ <div><label className={labelCls} htmlFor="evt-reason">Reason (severity change, assignment, decision)</label>
+ <Input id="evt-reason" value={reason} onChange={e => setReason(e.target.value)} /></div>
  <div className="flex flex-wrap gap-2">
- {STATUS_TRANSITIONS[selectedEvent.status].map((next) => (
- <button
- key={next}
- type="button"
- onClick={() => updateEventStatus(selectedEvent.id, next)}
- className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-accent text-white hover:bg-accent/90 focus:outline-none focus:ring-2 focus:ring-info"
- >
- {STATUS_ACTION_LABELS[next]}
- </button>
+ <Button size="sm" disabled={busy || terminal} onClick={save}>Save</Button>
+ {event.status === 'NEW' && (
+ <Button size="sm" variant="outline" disabled={busy || !(mine || manager)}
+ onClick={() => void run(() => triageEvent(event.id, event.version), 'Event triaged.')}>Triage</Button>
+ )}
+ {(event.status === 'TRIAGED' || event.status === 'IN_REVIEW') && !event.submittedByUserId && (
+ <Button size="sm" variant="outline" disabled={busy || !(mine || manager)}
+ onClick={() => void run(() => submitEvent(event.id, event.version), 'Submitted for decision.')}>
+ Submit for decision
+ </Button>
+ )}
+ </div>
+ {event.submittedByUserId && (
+ <p className="text-xs text-text-secondary">
+ A submission is pending. Editing, reassigning, changing severity, or changing evidence clears
+ it and requires resubmission.
+ </p>
+ )}
+
+ <h4 className="text-sm font-semibold pt-2">Assignment</h4>
+ <div><label className={labelCls} htmlFor="evt-assign-owner">Owner user ID (blank unassigns; manager only)</label>
+ <Input id="evt-assign-owner" value={assignOwner} disabled={!manager} onChange={e => setAssignOwner(e.target.value)} /></div>
+ <Button size="sm" variant="outline" disabled={busy || terminal || !manager} onClick={assign}>Assign</Button>
+
+ <h4 className="text-sm font-semibold pt-2">Decision</h4>
+ {!manager && <p className="text-sm text-text-secondary">Final decisions require an owner or admin role.</p>}
+ {manager && selfBlocked && !terminal && (
+ <p className="text-sm text-text-secondary">
+ You reported, submitted, or own this event, so you cannot decide it. Another owner or admin
+ must decide — self-decision is blocked by the server.
+ </p>
+ )}
+ {manager && (
+ <>
+ <div><label className={labelCls} htmlFor="evt-decision">Decision</label>
+ <select id="evt-decision" className={`${selectCls} w-full`} value={decisionType}
+ onChange={e => setDecisionType(e.target.value as EventDecisionType)}>
+ {terminal
+ ? <option value="REOPEN">Reopen</option>
+ : <>
+ <option value="RESOLVE">Resolve</option>
+ <option value="ACCEPT_RISK">Accept risk</option>
+ <option value="FALSE_POSITIVE">False positive</option>
+ </>}
+ </select></div>
+ <Button size="sm" disabled={busy || (!terminal && (selfBlocked || !event.submittedByUserId))} onClick={decide}>
+ Record decision
+ </Button>
+ {!terminal && !event.submittedByUserId && (
+ <p className="text-xs text-text-secondary">A pending submission is required before a final decision.</p>
+ )}
+ <p className="text-xs text-text-secondary">
+ Closing or accepting this event never closes a linked remediation plan or finding.
+ </p>
+ </>
+ )}
+ </div>
+
+ <div className="space-y-4">
+ <h4 className="text-sm font-semibold">Decision history</h4>
+ {detail.decisions.length === 0 && <p className="text-sm text-text-secondary">No decisions yet.</p>}
+ {detail.decisions.map(decision => (
+ <div key={decision.id} className="border-b border-border/60 pb-2">
+ <p className="text-sm font-medium">{EVENT_DECISION_LABELS[decision.decisionType] ?? decision.decisionType}</p>
+ <p className="text-xs text-text-secondary">
+ {formatInstant(decision.decidedAt)} · {userLabel(decision.decidedByUserId, tenant)}
+ {' · from '}{EVENT_STATUS_LABELS[decision.previousStatus] ?? decision.previousStatus}
+ {' · submission '}{decision.submissionVersion}
+ </p>
+ <p className="text-sm text-text-secondary mt-1">{decision.reason}</p>
+ </div>
  ))}
  </div>
  </div>
- <div className="flex justify-end gap-2">
- <button type="button" onClick={() => { setSelectedEvent(null); { const vid = resolveVendorId(selectedEvent.vendorName); navigateTo('vendors', vid ? { vendorId: vid } : { vendorName: selectedEvent.vendorName }); } }} className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-border text-text-secondary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-info">
- View Vendor
- </button>
- <button type="button" onClick={() => setSelectedEvent(null)} className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-accent text-white hover:bg-accent/90 focus:outline-none focus:ring-2 focus:ring-info">
- Close
- </button>
+ <div className="mt-6">
+ <DocumentEvidenceSection targetType="RISK_EVENT" targetId={event.id} />
  </div>
- </div>
- </div>,
- document.body)}
- </div>
+ </CardContent>
+ </Card>
  );
 }
