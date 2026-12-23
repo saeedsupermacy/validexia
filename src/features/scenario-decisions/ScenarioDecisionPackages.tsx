@@ -34,6 +34,7 @@ import {
  withdrawPackage,
 } from './service';
 import { ExecutionPanel } from '../scenario-execution/ExecutionPanel';
+import { OutcomesReviewPanel } from '../outcomes-review/OutcomesReviewPanel';
 
 /**
  * Scenario decision packages (M3.18) — documented human preparation around a
@@ -822,6 +823,8 @@ export function ScenarioDecisionPackages({
  </div>
 
  <ExecutionPanel packageId={pkg.id} packageStatus={pkg.status} tenant={tenant} />
+
+ <OutcomesReviewPanel packageId={pkg.id} tenant={tenant} />
  </Card>
  )}
  </div>
