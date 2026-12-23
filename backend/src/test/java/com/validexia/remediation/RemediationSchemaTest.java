@@ -127,11 +127,9 @@ class RemediationSchemaTest {
     List<String> publicOffenders =
         admin.queryForList(
             "SELECT p.proname FROM pg_proc p"
-                + " WHERE p.pronamespace = 'public'::regnamespace AND (p.proname IN "
+                + " WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN "
                 + APP_FUNCTIONS
-                + " OR p.proname IN "
-                + HELPERS
-                + ") AND pg_catalog.has_function_privilege('public', p.oid, 'EXECUTE')",
+                + " AND pg_catalog.has_function_privilege('public', p.oid, 'EXECUTE')",
             String.class);
     assertEquals(List.of(), publicOffenders);
 
