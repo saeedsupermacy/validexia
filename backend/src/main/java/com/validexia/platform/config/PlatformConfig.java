@@ -13,7 +13,13 @@ public class PlatformConfig {
   /** The single transaction manager for the app: tenant-context aware, per M02-1 v2.6 §1. */
   @Bean
   public PlatformTransactionManager transactionManager(DataSource dataSource) {
-    return new TenantTransactionManager(dataSource);
+    TenantTransactionManager manager = new TenantTransactionManager(dataSource);
+    // Savepoint (nested) transactions let M3.19 decision execution run a domain
+    // operation inside the execution transaction and still record a FAILED /
+    // BLOCKED outcome when the domain operation refuses, instead of losing the
+    // outcome record to a full rollback. REQUIRED propagation is unchanged.
+    manager.setNestedTransactionAllowed(true);
+    return manager;
   }
 
   @Bean
