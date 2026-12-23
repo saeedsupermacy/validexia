@@ -16,12 +16,13 @@ import {
 import { showToast } from '../../shared/ui/toast';
 import { VendorBriefHistory } from './VendorBriefHistory';
 import { VendorFourthPartiesSection } from '../fourth-parties/VendorFourthPartiesSection';
+import { DocumentEvidenceSection } from '../documents/DocumentEvidenceSection';
 
 /**
  * Detail view for a REAL backend vendor record. Everything shown comes from
  * the API: identity, lifecycle, contract and dependent systems. There are no
- * risk scores, evidence or remediation sections — those do not exist for API
- * records yet, and this view says so instead of borrowing the demo story.
+ * risk scores or remediation sections — those do not exist for API records
+ * yet. Document evidence (M3.12) is real and shown via the shared section.
  */
 
 const dash = (v: string | null | undefined) => (v && v.trim() ? v : '—');
@@ -346,6 +347,8 @@ export function LiveVendorDetail({ initialVendor, onBack }: { initialVendor: Api
  </Card>
 
  <VendorFourthPartiesSection vendorId={vendor.id} />
+
+ <DocumentEvidenceSection targetType="VENDOR" targetId={vendor.id} />
 
  <VendorBriefHistory vendorId={vendor.id} vendorName={vendor.name} />
 

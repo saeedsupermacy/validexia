@@ -15,10 +15,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 
 /**
- * V13 schema shape: the three documents tables exist under the documents owner role with row-level
- * security enabled AND forced, the expected tenant policies are in place, the eight SECURITY
- * DEFINER functions are owned by that role with a pinned search_path, and neither PUBLIC nor the
- * application role holds access it should not have.
+ * V13+V24 schema shape: the four documents tables exist under the documents owner role with
+ * row-level security enabled AND forced, the expected tenant policies are in place, the twelve
+ * SECURITY DEFINER functions are owned by that role with a pinned search_path, and neither PUBLIC
+ * nor the application role holds access it should not have.
  *
  * <p>Schema assertions run as the admin (migrator) role; the last test connects as admin, {@code
  * SET ROLE}s to the table owner and proves that FORCE ROW LEVEL SECURITY binds even the owner.
@@ -28,12 +28,14 @@ class DocumentsSchemaTest {
   private static final String OWNER = "validexia_documents_owner";
   private static final String APP = "validexia_app";
 
-  private static final String TABLES = "('documents', 'document_pages', 'evidence_records')";
+  private static final String TABLES =
+      "('documents', 'document_pages', 'evidence_records', 'document_evidence_links')";
 
   private static final String FUNCTION_NAMES =
       "('create_document', 'get_document', 'list_documents', 'set_document_status',"
           + " 'replace_document_pages', 'list_document_pages', 'create_evidence',"
-          + " 'list_evidence')";
+          + " 'list_evidence', 'link_document_evidence', 'unlink_document_evidence',"
+          + " 'list_document_evidence_links', 'list_documents_page')";
 
   private final JdbcTemplate app = TestDatabase.appJdbc();
   private final JdbcTemplate admin = TestDatabase.adminJdbc();
@@ -47,7 +49,7 @@ class DocumentsSchemaTest {
                 + TABLES
                 + " AND relrowsecurity = true AND relforcerowsecurity = true",
             Integer.class);
-    assertEquals(3, count);
+    assertEquals(4, count);
   }
 
   @Test
@@ -61,7 +63,7 @@ class DocumentsSchemaTest {
                 + OWNER
                 + "'",
             Integer.class);
-    assertEquals(3, count);
+    assertEquals(4, count);
   }
 
   @Test
@@ -81,7 +83,8 @@ class DocumentsSchemaTest {
 
   @Test
   void appRoleHasNoDirectTableAccess() {
-    for (String table : List.of("documents", "document_pages", "evidence_records")) {
+    for (String table :
+        List.of("documents", "document_pages", "evidence_records", "document_evidence_links")) {
       assertThrows(
           DataAccessException.class,
           () -> app.queryForObject("SELECT count(*) FROM public." + table, Integer.class),
@@ -107,7 +110,7 @@ class DocumentsSchemaTest {
                 + OWNER
                 + "'",
             Integer.class);
-    assertEquals(8, count);
+    assertEquals(12, count);
   }
 
   @Test
@@ -192,13 +195,13 @@ class DocumentsSchemaTest {
   }
 
   @Test
-  void tenantPoliciesExistOnAllThreeTables() {
+  void tenantPoliciesExistOnAllDocumentsTables() {
     List<Map<String, Object>> policies =
         admin.queryForList(
             "SELECT tablename, policyname, cmd, qual, with_check FROM pg_policies"
                 + " WHERE schemaname = 'public' AND tablename IN "
                 + TABLES);
-    assertEquals(3, policies.size(), "expected exactly one policy per documents table");
+    assertEquals(4, policies.size(), "expected exactly one policy per documents table");
     for (Map<String, Object> policy : policies) {
       String table = (String) policy.get("tablename");
       assertEquals(table + "_owner_tenant", policy.get("policyname"));

@@ -70,7 +70,8 @@ import tools.jackson.databind.node.ObjectNode;
       "validexia.ai.provider=stub",
       "validexia.ai.api-key=stub-key",
       "validexia.ai.model=stub-model",
-      "validexia.documents.storage-base-path=./build/test-assessment-documents"
+      "validexia.documents.storage-enabled=true",
+      "validexia.documents.storage-base-path=${java.io.tmpdir}/validexia-test-assessment-documents"
     })
 @AutoConfigureMockMvc
 @Import({TestClerkConfig.class, AssessmentsFlowTest.StubAiConfig.class})
@@ -248,7 +249,12 @@ class AssessmentsFlowTest {
                     .header("X-Tenant-Id", tenantId))
             .andExpect(status().isOk())
             .andReturn();
-    return mapper.readTree(list.getResponse().getContentAsString()).get(0).get("id").asText();
+    return mapper
+        .readTree(list.getResponse().getContentAsString())
+        .get("items")
+        .get(0)
+        .get("id")
+        .asText();
   }
 
   private String assessment(String token, UUID tenantId, String vendorId) throws Exception {

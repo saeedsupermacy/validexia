@@ -3,7 +3,7 @@ import React, { useState, useEffect } from "react";
 import { 
  LayoutDashboard, Building2, ClipboardCheck, FileCheck, Activity, Wrench,
  Search, Bell, HelpCircle, Menu, Network, Waypoints, FlaskConical, AlertTriangle,
- Gavel, BarChart2, History, Blocks, Users, Settings, Sun, Moon, X, PanelRightClose, PanelRightOpen, Sparkles, DoorOpen, Server, KeyRound, ClipboardList
+ Gavel, BarChart2, FolderOpen, History, Blocks, Users, Settings, Sun, Moon, X, PanelRightClose, PanelRightOpen, Sparkles, DoorOpen, Server, KeyRound, ClipboardList
 } from "lucide-react";
 import { WorkspaceSwitcher } from "../../shared/ui/WorkspaceSwitcher";
 import { CommandPalette } from "../../shared/ui/CommandPalette";
@@ -97,6 +97,13 @@ function SidebarContent({ isDesktopCollapsed, isMobileMenuOpen, setIsDesktopColl
  isOpen={isExpanded} 
  active={currentView === 'assessments'} 
  onClick={() => { onSelectView?.('assessments'); setIsMobileMenuOpen(false); }}
+ />
+ <NavItem 
+ icon={<FolderOpen size={18} strokeWidth={1.5} />} 
+ label="Documents" 
+ isOpen={isExpanded} 
+ active={currentView === 'documents'} 
+ onClick={() => { onSelectView?.('documents'); setIsMobileMenuOpen(false); }}
  />
  <NavItem 
  icon={<FileCheck size={18} strokeWidth={1.5} />} 

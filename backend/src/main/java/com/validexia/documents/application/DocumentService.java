@@ -1,63 +1,124 @@
 package com.validexia.documents.application;
 
+import com.validexia.audit.AuditService;
+import com.validexia.documents.application.DocumentData.Detail;
+import com.validexia.documents.application.DocumentData.Download;
 import com.validexia.documents.application.DocumentData.Evidence;
 import com.validexia.documents.application.DocumentData.ExtractedPage;
+import com.validexia.documents.application.DocumentData.Link;
+import com.validexia.documents.application.DocumentData.ListQuery;
+import com.validexia.documents.application.DocumentData.PageResult;
+import com.validexia.documents.application.DocumentData.StorageStatus;
 import com.validexia.documents.application.DocumentData.UploadCommand;
+import com.validexia.documents.application.DocumentData.View;
 import com.validexia.documents.infrastructure.DocumentStorageService;
 import com.validexia.documents.infrastructure.DocumentsRepository;
 import com.validexia.documents.infrastructure.PdfPageExtractor;
 import com.validexia.platform.errors.ApiException;
+import com.validexia.platform.tenancy.TenantContext;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
+import org.postgresql.util.PSQLException;
+import org.postgresql.util.ServerErrorMessage;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Application layer for the documents slice: the API layer talks to this service, never to the
  * repository or the storage adapter directly (architecture rule: controllers do not use data
- * access). Upload is a single workflow — store the bytes, register the metadata, extract one row
- * per page, persist them, mark the document Ready — so a caller never observes a half-registered
- * document.
+ * access).
+ *
+ * <p>Upload sequence (M3.12): authorize (tenant context) → require configured local development
+ * storage → validate type/size/signature before anything persists → temp-write, verify, atomic move
+ * to an opaque key → persist metadata → extract PDF pages → mark {@code Ready}. Text-family
+ * documents (plain text, Markdown, CSV) have no pages: {@code pageCount} stays 0 and they are
+ * {@code Ready} once stored. A PDF that cannot be extracted is kept with status {@code Failed} —
+ * the bytes and the failure are both audit-relevant — and the caller gets a 422. Only a failure to
+ * register metadata removes the stored bytes, because at that point no row references them; if that
+ * cleanup also fails the caller gets a safe operational error with no paths or keys.
+ *
+ * <p>Evidence links (V24) attach a document to a vendor, arrangement, assessment, or fourth party.
+ * Linking never confirms, approves, or otherwise changes the target record; unlinking preserves the
+ * document and every other link. Link/unlink and their audit appends commit in one transaction,
+ * following the access-grant / fourth-party pattern.
  */
 @Service
 public class DocumentService {
 
   private static final String PDF_FILE_TYPE = "application/pdf";
 
+  private static final Set<String> TARGET_TYPES =
+      Set.of("VENDOR", "ARRANGEMENT", "ASSESSMENT", "FOURTH_PARTY");
+
   private final DocumentsRepository documents;
   private final DocumentStorageService storage;
   private final PdfPageExtractor extractor;
+  private final DocumentStorageProperties properties;
+  private final AuditService audit;
+  private final TransactionTemplate transactions;
 
   public DocumentService(
-      DocumentsRepository documents, DocumentStorageService storage, PdfPageExtractor extractor) {
+      DocumentsRepository documents,
+      DocumentStorageService storage,
+      PdfPageExtractor extractor,
+      DocumentStorageProperties properties,
+      AuditService audit,
+      PlatformTransactionManager transactionManager) {
     this.documents = documents;
     this.storage = storage;
     this.extractor = extractor;
+    this.properties = properties;
+    this.audit = audit;
+    this.transactions = new TransactionTemplate(transactionManager);
   }
 
-  /**
-   * Stores the upload, registers its metadata, extracts and persists one page row per PDF page, and
-   * marks the document {@code Ready}.
-   *
-   * <p>A file that cannot be extracted is kept with status {@code Failed} — the bytes and the
-   * failure are both audit-relevant — and the caller gets a 422. Only a failure to register the
-   * metadata removes the stored bytes, because at that point no row references them.
-   */
-  public DocumentData upload(
-      UUID tenantId, UUID userId, @Nullable UUID vendorId, UploadCommand upload) {
+  /** Storage capability for the API/UI. Never carries a path. */
+  public StorageStatus storageStatus() {
+    return new StorageStatus(
+        storage.configured(),
+        DocumentStorageService.MODE,
+        DocumentStorageService.WARNING,
+        properties.maxFileSizeBytes(),
+        properties.maxPageCount(),
+        DocumentStorageService.SUPPORTED_MEDIA_TYPES,
+        DocumentStorageService.SUPPORTED_EXTENSIONS);
+  }
+
+  public View upload(UUID tenantId, UUID userId, @Nullable UUID vendorId, UploadCommand upload) {
+    try {
+      storage.requireConfigured();
+    } catch (DocumentStorageUnavailableException e) {
+      throw storageNotConfigured(e);
+    }
+    String mediaType;
+    String displayName;
+    try {
+      mediaType = storage.validate(upload);
+      displayName = DocumentStorageService.displayFileName(upload.fileName());
+    } catch (DocumentUploadException e) {
+      throw ApiException.validation(messageOr(e, "the file was rejected"));
+    }
+
     UUID documentId = UUID.randomUUID();
     String storageKey;
     try {
       storageKey = storage.store(tenantId, documentId, upload);
     } catch (DocumentUploadException e) {
-      throw ApiException.validation(e.getMessage());
+      throw ApiException.validation(messageOr(e, "the file was rejected"));
+    } catch (DocumentStorageUnavailableException e) {
+      throw storageNotConfigured(e);
     }
 
     UUID id;
@@ -68,8 +129,8 @@ public class DocumentService {
               userId,
               documentId,
               vendorId,
-              upload.fileName(),
-              PDF_FILE_TYPE,
+              displayName,
+              mediaType,
               upload.content().length,
               sha256Hex(upload.content()),
               storageKey,
@@ -80,42 +141,221 @@ public class DocumentService {
       // V14 makes documents.vendor_id a composite foreign key to vendors (tenant_id, id). A vendor
       // that does not exist in this tenant is therefore rejected here instead of being stored as a
       // dangling reference; report it as the client error it is.
-      storage.delete(tenantId, documentId);
+      cleanupAfterMetadataFailure(tenantId, documentId, storageKey, e);
       throw ApiException.validation("vendorId does not belong to this tenant");
     } catch (RuntimeException e) {
-      storage.delete(tenantId, documentId);
+      cleanupAfterMetadataFailure(tenantId, documentId, storageKey, e);
       throw e;
     }
 
-    try {
-      List<ExtractedPage> pages = extractor.extract(upload.content());
-      documents.replaceDocumentPages(tenantId, userId, id, pagesJson(pages));
-      documents.setDocumentStatus(tenantId, userId, id, "Ready");
-    } catch (RuntimeException e) {
+    if (PDF_FILE_TYPE.equals(mediaType)) {
       try {
-        documents.setDocumentStatus(tenantId, userId, id, "Failed");
-      } catch (RuntimeException ignored) {
-        // The original failure is the one that matters; the status flip is best effort.
+        List<ExtractedPage> pages = extractor.extract(upload.content());
+        documents.replaceDocumentPages(tenantId, userId, id, pagesJson(pages));
+        documents.setDocumentStatus(tenantId, userId, id, "Ready");
+      } catch (RuntimeException e) {
+        try {
+          documents.setDocumentStatus(tenantId, userId, id, "Failed");
+        } catch (RuntimeException ignored) {
+          // The original failure is the one that matters; the status flip is best effort.
+        }
+        if (e instanceof PdfPageExtractor.DocumentExtractionException) {
+          throw new ApiException(
+              HttpStatus.UNPROCESSABLE_ENTITY,
+              "DOCUMENT_EXTRACTION_FAILED",
+              "The PDF could not be processed: " + e.getMessage());
+        }
+        throw e;
       }
-      if (e instanceof PdfPageExtractor.DocumentExtractionException) {
-        throw new ApiException(
-            HttpStatus.UNPROCESSABLE_ENTITY,
-            "DOCUMENT_EXTRACTION_FAILED",
-            "The PDF could not be processed: " + e.getMessage());
-      }
-      throw e;
+    } else {
+      // Text-family documents have no page extraction: pageCount stays 0, Ready once stored.
+      documents.setDocumentStatus(tenantId, userId, id, "Ready");
     }
-    return documents
-        .getDocument(tenantId, userId, id)
-        .orElseThrow(() -> new IllegalStateException("Document vanished after upload"));
+    return view(requireDocument(tenantId, userId, id));
+  }
+
+  /**
+   * Metadata registration failed after bytes were stored: remove the bytes so nothing unreferenced
+   * remains. A cleanup failure replaces the outcome with a safe operational error (no paths/keys).
+   */
+  private void cleanupAfterMetadataFailure(
+      UUID tenantId, UUID documentId, String storageKey, RuntimeException primary) {
+    if (!storage.delete(tenantId, documentId, storageKey)) {
+      ApiException failure =
+          new ApiException(
+              HttpStatus.INTERNAL_SERVER_ERROR,
+              "DOCUMENT_STORAGE_CLEANUP_FAILED",
+              "the upload could not be registered and its stored file could not be cleaned up; "
+                  + "contact the operator");
+      failure.addSuppressed(primary);
+      throw failure;
+    }
   }
 
   public Optional<DocumentData> getDocument(UUID tenantId, UUID userId, UUID documentId) {
     return documents.getDocument(tenantId, userId, documentId);
   }
 
-  public List<DocumentData> listDocuments(UUID tenantId, UUID userId, @Nullable UUID vendorId) {
-    return documents.listDocuments(tenantId, userId, vendorId);
+  /** Returns the document or throws the 404 the API should surface for a missing document. */
+  public DocumentData requireDocument(UUID tenantId, UUID userId, UUID documentId) {
+    return documents
+        .getDocument(tenantId, userId, documentId)
+        .orElseThrow(() -> notFound(documentId));
+  }
+
+  public View view(DocumentData document) {
+    return View.of(document, DocumentStorageService.MODE);
+  }
+
+  /** Detail with the active evidence-link summary. */
+  public Detail detail(UUID tenantId, UUID userId, UUID documentId) {
+    DocumentData document = requireDocument(tenantId, userId, documentId);
+    return Detail.of(
+        document, DocumentStorageService.MODE, activeLinks(tenantId, userId, documentId));
+  }
+
+  /** Bounded, filtered list. The query's limit/offset are clamped by the controller. */
+  public PageResult listDocuments(UUID tenantId, UUID userId, ListQuery query) {
+    if (query.targetType() != null && !TARGET_TYPES.contains(query.targetType())) {
+      throw ApiException.validation(
+          "targetType must be one of VENDOR, ARRANGEMENT, ASSESSMENT, FOURTH_PARTY");
+    }
+    List<DocumentsRepository.DocumentRow> rows =
+        documents.listDocumentsPage(tenantId, userId, query);
+    long total;
+    if (!rows.isEmpty()) {
+      total = rows.get(0).total();
+    } else if (query.offset() > 0) {
+      // An empty page past the end carries no total; one bounded probe recovers it.
+      ListQuery probe =
+          new ListQuery(
+              query.vendorId(),
+              query.fileName(),
+              query.fileType(),
+              query.uploadedByUserId(),
+              query.createdFrom(),
+              query.createdTo(),
+              query.targetType(),
+              query.targetId(),
+              1,
+              0);
+      List<DocumentsRepository.DocumentRow> first =
+          documents.listDocumentsPage(tenantId, userId, probe);
+      total = first.isEmpty() ? 0 : first.get(0).total();
+    } else {
+      total = 0;
+    }
+    return new PageResult(
+        rows.stream().map(row -> view(row.document())).toList(),
+        total,
+        query.limit(),
+        query.offset());
+  }
+
+  /**
+   * Authorized download: the document must belong to the caller's tenant (404 otherwise, so foreign
+   * ids are indistinguishable from missing ones), storage must be configured, and the stored bytes
+   * must still match the recorded size and SHA-256. A missing or altered file is an explicit
+   * unavailable error, never a partial or substituted response.
+   */
+  public Download download(UUID tenantId, UUID userId, UUID documentId) {
+    DocumentData document = requireDocument(tenantId, userId, documentId);
+    byte[] content;
+    try {
+      content = storage.read(tenantId, documentId, document.storageKey());
+    } catch (DocumentStorageUnavailableException e) {
+      String message = e.getMessage();
+      throw new ApiException(
+          HttpStatus.SERVICE_UNAVAILABLE,
+          "DOCUMENT_FILE_UNAVAILABLE",
+          message == null ? "the stored file is unavailable on this server" : message);
+    }
+    if (content.length != document.fileSize() || !sha256Hex(content).equals(document.sha256())) {
+      throw new ApiException(
+          HttpStatus.SERVICE_UNAVAILABLE,
+          "DOCUMENT_FILE_UNAVAILABLE",
+          "the stored file does not match its recorded checksum and cannot be downloaded");
+    }
+    return new Download(document.fileName(), document.fileType(), content);
+  }
+
+  /** Active evidence links for one document (unlinked history stays in the table). */
+  public List<Link> activeLinks(UUID tenantId, UUID userId, UUID documentId) {
+    requireDocument(tenantId, userId, documentId);
+    return documents.listLinks(tenantId, userId, documentId).stream()
+        .filter(link -> link.unlinkedAt() == null)
+        .toList();
+  }
+
+  /**
+   * Links a document as evidence for a tenant record. This records the link only — it never
+   * confirms, approves, or changes the target's materiality, risk, or status.
+   */
+  public Link linkEvidence(
+      UUID tenantId, UUID userId, UUID documentId, String targetType, UUID targetId) {
+    if (targetType == null || !TARGET_TYPES.contains(targetType)) {
+      throw ApiException.validation(
+          "targetType must be one of VENDOR, ARRANGEMENT, ASSESSMENT, FOURTH_PARTY");
+    }
+    if (targetId == null) {
+      throw ApiException.validation("targetId is required");
+    }
+    UUID linkId =
+        inTransaction(
+            tenantId,
+            userId,
+            () -> {
+              UUID id = documents.linkEvidence(tenantId, userId, documentId, targetType, targetId);
+              audit.appendForTenant(
+                  tenantId,
+                  userId,
+                  "DOCUMENT_EVIDENCE_LINKED",
+                  "document",
+                  documentId.toString(),
+                  "{\"linkId\":\""
+                      + id
+                      + "\",\"targetType\":\""
+                      + targetType
+                      + "\",\"targetId\":\""
+                      + targetId
+                      + "\"}");
+              return id;
+            });
+    return activeLinks(tenantId, userId, documentId).stream()
+        .filter(link -> link.id().equals(linkId))
+        .findFirst()
+        .orElseThrow(() -> new IllegalStateException("Evidence link vanished after creation"));
+  }
+
+  /**
+   * Unlinks one evidence link. The document, its bytes, and every other link are preserved. Returns
+   * false when the link was already unlinked (idempotent).
+   */
+  public boolean unlinkEvidence(UUID tenantId, UUID userId, UUID documentId, UUID linkId) {
+    requireDocument(tenantId, userId, documentId);
+    boolean belongs =
+        documents.listLinks(tenantId, userId, documentId).stream()
+            .anyMatch(link -> link.id().equals(linkId));
+    if (!belongs) {
+      throw new ApiException(
+          HttpStatus.NOT_FOUND, "EVIDENCE_LINK_NOT_FOUND", "No evidence link " + linkId);
+    }
+    return inTransaction(
+        tenantId,
+        userId,
+        () -> {
+          boolean unlinked = documents.unlinkEvidence(tenantId, userId, linkId);
+          if (unlinked) {
+            audit.appendForTenant(
+                tenantId,
+                userId,
+                "DOCUMENT_EVIDENCE_UNLINKED",
+                "document",
+                documentId.toString(),
+                "{\"linkId\":\"" + linkId + "\"}");
+          }
+          return unlinked;
+        });
   }
 
   public List<DocumentData.Page> listPages(UUID tenantId, UUID userId, UUID documentId) {
@@ -124,13 +364,6 @@ public class DocumentService {
 
   public List<Evidence> listEvidence(UUID tenantId, UUID userId, UUID documentId) {
     return documents.listEvidence(tenantId, userId, documentId);
-  }
-
-  /** Returns the document or throws the 404 the API should surface for a missing document. */
-  public DocumentData requireDocument(UUID tenantId, UUID userId, UUID documentId) {
-    return documents
-        .getDocument(tenantId, userId, documentId)
-        .orElseThrow(() -> notFound(documentId));
   }
 
   /**
@@ -214,6 +447,75 @@ public class DocumentService {
     if (byId != null && byNumber != null && !byId.id().equals(byNumber.id())) {
       throw ApiException.validation("pageId and pageNumber refer to different pages");
     }
+  }
+
+  private <T> T inTransaction(UUID tenantId, UUID userId, Supplier<T> work) {
+    TenantContext.set(tenantId.toString(), userId == null ? null : userId.toString());
+    try {
+      return transactions.execute(tx -> work.get());
+    } catch (DataAccessException e) {
+      throw translate(e);
+    } finally {
+      TenantContext.clear();
+    }
+  }
+
+  /** Maps V24 guard/constraint failures onto accurate API errors; never a bare 500 for input. */
+  static ApiException translate(DataAccessException failure) {
+    PSQLException pg = findPostgresError(failure);
+    if (pg != null) {
+      ServerErrorMessage serverError = pg.getServerErrorMessage();
+      if (serverError != null) {
+        String constraint = serverError.getConstraint();
+        if ("document_evidence_links_active_link_key".equals(constraint)) {
+          return new ApiException(
+              HttpStatus.CONFLICT,
+              "EVIDENCE_ALREADY_LINKED",
+              "evidence is already linked to this record");
+        }
+        String message = serverError.getMessage() == null ? "" : serverError.getMessage();
+        if (message.contains("already linked")) {
+          return new ApiException(HttpStatus.CONFLICT, "EVIDENCE_ALREADY_LINKED", message);
+        }
+        if (message.contains("not found in tenant")) {
+          return new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", message);
+        }
+        if (message.contains("actor context mismatch")
+            || message.contains("not an active member")) {
+          return ApiException.forbidden("FORBIDDEN", message);
+        }
+        if (message.contains("document is not Ready")
+            || message.contains("different vendor")
+            || message.contains("unknown evidence target type")) {
+          return ApiException.validation(message);
+        }
+      }
+    }
+    return ApiException.validation("the request violates a data constraint");
+  }
+
+  private static @Nullable PSQLException findPostgresError(Throwable failure) {
+    Throwable current = failure;
+    while (current != null) {
+      if (current instanceof PSQLException pg) {
+        return pg;
+      }
+      current = current.getCause();
+    }
+    return null;
+  }
+
+  private static String messageOr(RuntimeException e, String fallback) {
+    String message = e.getMessage();
+    return message == null ? fallback : message;
+  }
+
+  private static ApiException storageNotConfigured(DocumentStorageUnavailableException e) {
+    String message = e.getMessage();
+    return new ApiException(
+        HttpStatus.SERVICE_UNAVAILABLE,
+        "DOCUMENT_STORAGE_NOT_CONFIGURED",
+        message == null ? "document storage is not configured on this server" : message);
   }
 
   /**

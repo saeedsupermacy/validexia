@@ -12,6 +12,7 @@ import { EvidenceInbox } from "./features/evidence/EvidenceInbox";
 import { ExtractedFactsWorkspace } from "./features/evidence/ExtractedFactsWorkspace";
 import { EvidenceConfidenceView } from "./features/evidence/EvidenceConfidenceView";
 import { AssessmentsWorkspace } from "./features/assessments/AssessmentsWorkspace";
+import { DocumentsWorkspace } from "./features/documents/DocumentsWorkspace";
 import { RiskEventsWorkspace } from "./features/risk-events/RiskEventsWorkspace";
 import { VendorPortalWorkspace } from "./features/vendor-portal/VendorPortalWorkspace";
 import { MonitoringWorkspace } from "./features/monitoring/MonitoringWorkspace";
@@ -33,7 +34,7 @@ type ViewKey = NavViewKey;
 const HIERARCHY = {
  'Risk Operations': ['command', 'risk-events', 'monitoring', 'remediation'],
  'Vendor Portfolio': ['vendors', 'internal-systems', 'access-grants', 'arrangements', 'dependencies', 'fourth-parties', 'risk-simulator', 'vendor-portal'],
- 'Assurance & Audits': ['assessments', 'decisions', 'audit-log', 'reports'],
+ 'Assurance & Audits': ['assessments', 'documents', 'decisions', 'audit-log', 'reports'],
  'Evidence Engine': ['evidence', 'evidence-inbox', 'extracted-facts', 'confidence'],
  'System': ['integrations', 'team', 'settings', 'ai-playground']
 };
@@ -76,6 +77,7 @@ export default function App() {
  'access-grants': "Access Grants",
  'arrangements': "Arrangements Register",
  'assessments': "Assessments",
+ 'documents': "Documents",
  'evidence': "Evidence Repository",
  'evidence-inbox': "Intake & Processing",
  'extracted-facts': "Extracted Facts",
@@ -171,6 +173,7 @@ export default function App() {
  {currentView === 'access-grants' && <AccessGrantsWorkspace />}
  {currentView === 'arrangements' && <ArrangementsWorkspace />}
  {currentView === 'assessments' && <AssessmentsWorkspace />}
+ {currentView === 'documents' && <DocumentsWorkspace />}
  {currentView === 'evidence' && <EvidenceWorkspace />}
  {currentView === 'evidence-inbox' && <EvidenceInbox />}
  {currentView === 'extracted-facts' && <ExtractedFactsWorkspace />}
