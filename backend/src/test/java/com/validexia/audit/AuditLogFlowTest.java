@@ -273,16 +273,16 @@ class AuditLogFlowTest {
     assertEquals(1, verifyB.get("totalEvents").asLong());
     assertTrue(verifyB.get("firstBadSeq").isNull());
 
-    // No mutation endpoints exist.
-    assertEquals(
-        405,
+    // No mutation endpoints exist (404/405 depending on handler matching; never success).
+    int mutationStatus =
         mvc.perform(
                 post("/api/v1/audit-log")
                     .header("Authorization", "Bearer " + token(a.ownerSubject()))
                     .header("X-Tenant-Id", a.tenantId()))
             .andReturn()
             .getResponse()
-            .getStatus());
+            .getStatus();
+    assertTrue(mutationStatus == 404 || mutationStatus == 405, "status=" + mutationStatus);
   }
 
   @Test
