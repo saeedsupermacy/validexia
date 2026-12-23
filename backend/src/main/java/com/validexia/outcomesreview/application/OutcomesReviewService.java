@@ -4,6 +4,9 @@ import com.validexia.documents.application.DocumentData;
 import com.validexia.documents.application.DocumentService;
 import com.validexia.monitoring.application.MonitoringData;
 import com.validexia.monitoring.application.MonitoringService;
+import com.validexia.outcomeassessment.application.OutcomeAssessmentData;
+import com.validexia.outcomeassessment.application.OutcomeAssessmentService;
+import com.validexia.outcomesreview.application.OutcomesReviewData.AssessmentSummary;
 import com.validexia.outcomesreview.application.OutcomesReviewData.Capability;
 import com.validexia.outcomesreview.application.OutcomesReviewData.ComparisonRef;
 import com.validexia.outcomesreview.application.OutcomesReviewData.ComparisonScenario;
@@ -124,18 +127,21 @@ public class OutcomesReviewService {
   private final RemediationService remediation;
   private final MonitoringService monitoring;
   private final DocumentService documents;
+  private final OutcomeAssessmentService outcomeAssessments;
 
   public OutcomesReviewService(
       ScenarioDecisionService packages,
       ScenarioExecutionService execution,
       RemediationService remediation,
       MonitoringService monitoring,
-      DocumentService documents) {
+      DocumentService documents,
+      OutcomeAssessmentService outcomeAssessments) {
     this.packages = packages;
     this.execution = execution;
     this.remediation = remediation;
     this.monitoring = monitoring;
     this.documents = documents;
+    this.outcomeAssessments = outcomeAssessments;
   }
 
   /** The review Capability Matrix: what each source can establish, and what it cannot. */
@@ -204,6 +210,16 @@ public class OutcomesReviewService {
             "Completion, closure, risk acceptance, evidence attachment, approval, monitoring"
                 + " review outcomes, and instruction success are not effectiveness evidence."),
         new Capability(
+            "Human effectiveness assessment (M3.21)",
+            "Outcome assessments with independent review, displayed separately below",
+            "PARTIAL",
+            "A human assessor's structured observation (baseline/current sources, M3.12 evidence,"
+                + " limitations) and proposed conclusion, plus the independent reviewer's"
+                + " decision on the exact submitted version. An approved conclusion is a human"
+                + " conclusion, shown separately from the derived outcomes.",
+            "The assessment never rewrites execution or operational states, evidence presence is"
+                + " not proof, and approval establishes no causality."),
+        new Capability(
             "Causal attribution",
             "Explicit causal evidence plus an independent decision",
             "UNSUPPORTED",
@@ -234,6 +250,7 @@ public class OutcomesReviewService {
         review.executionSummary(),
         review.outstanding(),
         review.effectiveness(),
+        review.assessments(),
         review.coverage(),
         review.limitations(),
         review.generatedAt());
@@ -591,6 +608,22 @@ public class OutcomesReviewService {
       limitations.add("Outstanding items are bounded to the first " + MAX_OUTSTANDING + ".");
     }
 
+    // Human outcome assessments (M3.21), displayed separately: they never
+    // feed the derived effectiveness classification below.
+    OutcomeAssessmentData.Page assessmentPage =
+        outcomeAssessments.list(
+            tenantId, userId, new OutcomeAssessmentData.ListQuery(packageId, null, null, 100, 0));
+    List<AssessmentSummary> assessments =
+        assessmentPage.items().stream().map(OutcomesReviewService::assessmentSummary).toList();
+    if (assessmentPage.total() > assessments.size()) {
+      limitations.add(
+          "Only the first "
+              + assessments.size()
+              + " outcome assessments were shown; "
+              + assessmentPage.total()
+              + " exist for this package.");
+    }
+
     Effectiveness effectiveness =
         effectiveness(
             decisionContext, instructions, remediationReviews, monitoringReviews, outstanding);
@@ -687,6 +720,14 @@ public class OutcomesReviewService {
                 + " evidence history. Linked is not proof."));
     sections.add(
         new CoverageSection(
+            "outcome_assessments",
+            assessments.size(),
+            assessmentPage.total(),
+            assessmentPage.total() > assessments.size(),
+            "Human outcome assessments for this package, separate from derived outcomes;"
+                + " causal attribution NOT_ESTABLISHED."));
+    sections.add(
+        new CoverageSection(
             "outstanding",
             outstanding.size(),
             null,
@@ -708,10 +749,43 @@ public class OutcomesReviewService {
             evidence,
             outstanding,
             effectiveness,
+            assessments,
             coverage,
             limitations,
             Instant.now()),
         instructionTotal);
+  }
+
+  private static AssessmentSummary assessmentSummary(OutcomeAssessmentData.Assessment assessment) {
+    List<String> limitations = new ArrayList<>();
+    JsonNode limitationNode = assessment.content().get("limitations");
+    if (limitationNode != null && limitationNode.isArray()) {
+      limitationNode.forEach(item -> limitations.add(item.asText()));
+    }
+    JsonNode noteNode = assessment.content().get("limitationNote");
+    boolean approved = "APPROVED".equals(assessment.status());
+    return new AssessmentSummary(
+        assessment.id(),
+        assessment.executionPlanId(),
+        assessment.approvedSubmissionVersion(),
+        assessment.scopeType(),
+        assessment.status(),
+        assessment.submissionVersion(),
+        assessment.assessorUserId(),
+        assessment.submittedByUserId(),
+        assessment.submittedAt(),
+        assessment.observedClassification(),
+        assessment.conclusion(),
+        approved ? assessment.conclusion() : null,
+        assessment.latestDecidedByUserId(),
+        assessment.latestDecidedAt(),
+        assessment.latestDecisionType(),
+        assessment.evidenceCount(),
+        limitations,
+        noteNode == null || noteNode.isNull() ? null : noteNode.asText(),
+        assessment.causalAttribution(),
+        assessment.createdAt(),
+        assessment.updatedAt());
   }
 
   private static List<String> staticLimitations() {
@@ -730,7 +804,11 @@ public class OutcomesReviewService {
         "No score, percentage, probability, risk-reduction figure, financial avoided-loss, ROI,"
             + " confidence value, vendor-safety claim, or predictive ranking is produced.",
         "The comparison snapshot is historical preparation material captured when the package was"
-            + " created; it is not recalculated and is not a before/after effectiveness baseline.");
+            + " created; it is not recalculated and is not a before/after effectiveness baseline.",
+        "Human outcome assessments (M3.21) are shown separately from these derived outcomes: an"
+            + " approved effectiveness conclusion is an independent reviewer's human conclusion,"
+            + " not an execution result, and it changes no operational record. Causal"
+            + " attribution remains NOT_ESTABLISHED.");
   }
 
   // -- Decision context ---------------------------------------------------------

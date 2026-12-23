@@ -18,6 +18,7 @@ import { monitoringApi, riskEventsApi } from '../monitoring/api';
 import { scenarioDecisionsApi } from '../scenario-decisions/api';
 import { ensureTenantContext, type TenantContext } from '../../shared/api/session';
 import { normalizeApiError } from '../../shared/api/errorHandler';
+import { outcomeAssessmentsApi } from '../outcome-assessments/api';
 
 /**
  * Adapter seam between the Documents UI and the real backend (M3.12).
@@ -37,6 +38,7 @@ export const TARGET_TYPE_LABELS: Record<DocumentTargetType, string> = {
  RISK_EVENT: 'Risk event',
  MONITORING_RECORD: 'Monitoring record',
  SCENARIO_DECISION_PACKAGE: 'Scenario decision package',
+ OUTCOME_ASSESSMENT: 'Outcome assessment',
 };
 
 export interface TargetOption {
@@ -275,6 +277,13 @@ export async function loadTargetOptions(
  return page.items.map(item => ({
  id: item.id,
  label: `${item.title} — ${item.status}`,
+ }));
+ }
+ case 'OUTCOME_ASSESSMENT': {
+ const page = await outcomeAssessmentsApi.list({ limit: 100, offset: 0 }, signal);
+ return page.items.map(item => ({
+ id: item.id,
+ label: `${item.packageTitle} — ${item.status}`,
  }));
  }
  }
