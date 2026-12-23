@@ -539,4 +539,236 @@ class SimulationFlowTest {
     assertEquals(0, otherTargets.get("totalTargets").asLong());
     assertEquals(0, otherTargets.get("targets").size());
   }
+
+  // --- M3.17 scenario comparison -------------------------------------------
+
+  private MvcResult compareRaw(Fixture f, String body) throws Exception {
+    return mvc.perform(
+            post("/api/v1/risk-simulator/compare")
+                .header("Authorization", "Bearer " + f.proposer())
+                .header("X-Tenant-Id", f.tenantId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andReturn();
+  }
+
+  private JsonNode compare(Fixture f, String body) throws Exception {
+    MvcResult result = compareRaw(f, body);
+    assertEquals(200, result.getResponse().getStatus(), result.getResponse().getContentAsString());
+    return json.readTree(result.getResponse().getContentAsString());
+  }
+
+  private void assertCompareError(Fixture f, String body, int status, String code)
+      throws Exception {
+    MvcResult result = compareRaw(f, body);
+    assertEquals(
+        status, result.getResponse().getStatus(), result.getResponse().getContentAsString());
+    assertEquals(
+        code, json.readTree(result.getResponse().getContentAsString()).get("code").asText());
+  }
+
+  private static String scenario(String type, UUID targetId) {
+    return "{\"scenarioType\":\"" + type + "\",\"targetId\":\"" + targetId + "\"}";
+  }
+
+  @Test
+  void comparesScenariosAndWritesNothing() throws Exception {
+    Fixture f = fixture("sim-compare");
+    World w = world(f);
+    Map<String, Long> before = tableCounts(f.tenantId());
+
+    JsonNode result =
+        compare(
+            f,
+            "{\"scenarios\":["
+                + scenario("VENDOR_UNAVAILABLE", w.vendor())
+                + ","
+                + scenario("FOURTH_PARTY_UNAVAILABLE", w.entity())
+                + ","
+                + scenario("GRANT_REVOKED", w.grant())
+                + ",{\"scenarioType\":\"MATERIALITY_CHANGED\",\"targetId\":\""
+                + w.arrangement()
+                + "\",\"newMateriality\":\"Not Material\"}]}");
+
+    assertTrue(result.hasNonNull("comparisonId"));
+    assertTrue(result.hasNonNull("generatedAt"));
+    assertEquals(
+        "Scenario comparisons are deterministic simulations based on currently stored Validexia"
+            + " records and explicit user-selected assumptions. They do not predict likelihood,"
+            + " establish financial loss or represent external monitoring.",
+        result.get("notice").asText());
+    assertEquals(4, result.get("scenarioResults").size());
+    assertEquals("scenario-1", result.get("scenarioResults").get(0).get("scenarioId").asText());
+    assertEquals("COMPLETED", result.get("scenarioResults").get(0).get("status").asText());
+    assertTrue(result.get("scenarioResults").get(0).get("affectedCountsByCategory").size() > 0);
+    assertTrue(result.get("sourceConsistency").get("sharedSnapshot").asBoolean());
+    assertTrue(result.get("sourceConsistency").get("description").asText().contains("loaded once"));
+    assertTrue(result.has("shared"));
+    assertTrue(result.has("scenarioSpecific"));
+    assertTrue(result.get("quantitativeDifferences").size() > 0);
+    assertTrue(result.get("limitations").size() > 0);
+    assertEquals(true, result.get("completeness").get("complete").asBoolean());
+    // The association is scenario-specific here (the grant scenario does not list it), with
+    // explicit membership for every scenario.
+    boolean associationSpecific = false;
+    for (JsonNode impact : result.get("scenarioSpecific")) {
+      if (impact.get("recordId").asText().equals(w.association().toString())) {
+        associationSpecific = true;
+        assertEquals(4, impact.get("membership").size());
+        assertEquals("NOT_AFFECTED", impact.get("membership").get(2).get("state").asText());
+      }
+    }
+    assertTrue(associationSpecific);
+
+    // Two-scenario comparison: relationship and association are shared by stable id.
+    JsonNode two =
+        compare(
+            f,
+            "{\"scenarios\":["
+                + scenario("VENDOR_UNAVAILABLE", w.vendor())
+                + ","
+                + scenario("FOURTH_PARTY_UNAVAILABLE", w.entity())
+                + "]}");
+    boolean relationshipShared = false;
+    for (JsonNode impact : two.get("shared")) {
+      if (impact.get("recordId").asText().equals(w.relationship().toString())) {
+        relationshipShared = true;
+        assertEquals("VENDOR_RELATIONSHIP", impact.get("category").asText());
+        assertEquals(2, impact.get("presentInScenarioIds").size());
+      }
+    }
+    assertTrue(relationshipShared);
+
+    // No-write proof for successful comparisons: row counts and audit identical.
+    assertEquals(before, tableCounts(f.tenantId()));
+  }
+
+  @Test
+  void refusedComparisonWritesNothingAndIsNotZero() throws Exception {
+    Fixture f = fixture("sim-compare-refused");
+    World w = world(f);
+    UUID unverifiedEntity =
+        UUID.fromString(
+            postJson(
+                    f.proposer(),
+                    f.tenantId(),
+                    "/api/v1/fourth-parties",
+                    "{\"name\":\"Unverified Party\",\"partyType\":\"SUBPROCESSOR\"}")
+                .get("id")
+                .asText());
+    Map<String, Long> before = tableCounts(f.tenantId());
+
+    JsonNode result =
+        compare(
+            f,
+            "{\"scenarios\":["
+                + scenario("VENDOR_UNAVAILABLE", w.vendor())
+                + ","
+                + scenario("FOURTH_PARTY_UNAVAILABLE", unverifiedEntity)
+                + "]}");
+    JsonNode refused = result.get("scenarioResults").get(1);
+    assertEquals("REFUSED", refused.get("status").asText());
+    assertEquals("TARGET_INELIGIBLE", refused.get("refusal").get("code").asText());
+    assertEquals(0, refused.get("affectedCountsByCategory").size());
+    assertTrue(refused.get("totalAffectedRecords").isNull());
+    assertEquals(0, result.get("shared").size());
+    assertEquals(false, result.get("completeness").get("complete").asBoolean());
+    assertEquals(
+        "scenario-2", result.get("completeness").get("refusedScenarioIds").get(0).asText());
+
+    // No-write proof for a comparison containing a refusal.
+    assertEquals(before, tableCounts(f.tenantId()));
+  }
+
+  @Test
+  void comparisonValidationAuthAndTenantIsolation() throws Exception {
+    Fixture f = fixture("sim-compare-validation");
+    World w = world(f);
+    String vendor = scenario("VENDOR_UNAVAILABLE", w.vendor());
+    String grant = scenario("GRANT_REVOKED", w.grant());
+
+    // Count bounds: fewer than 2, more than 4, missing list.
+    assertCompareError(f, "{\"scenarios\":[" + vendor + "]}", 400, "VALIDATION_FAILED");
+    assertCompareError(
+        f,
+        "{\"scenarios\":["
+            + vendor
+            + ","
+            + grant
+            + ","
+            + vendor
+            + ","
+            + grant
+            + ","
+            + vendor
+            + "]}",
+        400,
+        "VALIDATION_FAILED");
+    assertCompareError(f, "{}", 400, "VALIDATION_FAILED");
+    // Exact duplicates rejected; distinct targets of one type are not duplicates (covered by the
+    // engine-level tests and the two-vendor case would need a second vendor here).
+    assertCompareError(
+        f, "{\"scenarios\":[" + vendor + "," + vendor + "]}", 400, "VALIDATION_FAILED");
+    // Unsupported type and unsupported parameters.
+    assertCompareError(
+        f,
+        "{\"scenarios\":[" + scenario("VENDOR_GONE", w.vendor()) + "," + grant + "]}",
+        400,
+        "VALIDATION_FAILED");
+    assertCompareError(
+        f,
+        "{\"scenarios\":[{\"scenarioType\":\"VENDOR_UNAVAILABLE\",\"targetId\":\""
+            + w.vendor()
+            + "\",\"newMateriality\":\"Material\"},"
+            + grant
+            + "]}",
+        400,
+        "VALIDATION_FAILED");
+    assertCompareError(
+        f,
+        "{\"scenarios\":[{\"scenarioType\":\"MATERIALITY_CHANGED\",\"targetId\":\""
+            + w.arrangement()
+            + "\"},"
+            + grant
+            + "]}",
+        400,
+        "VALIDATION_FAILED");
+    assertCompareError(
+        f,
+        "{\"scenarios\":[{\"scenarioType\":\"GRANT_REVOKED\"}," + vendor + "]}",
+        400,
+        "VALIDATION_FAILED");
+
+    // Missing tenant header fails closed; no token is unauthorized.
+    mvc.perform(
+            post("/api/v1/risk-simulator/compare")
+                .header("Authorization", "Bearer " + f.proposer())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"scenarios\":[" + vendor + "," + grant + "]}"))
+        .andExpect(status().isBadRequest());
+    mvc.perform(
+            post("/api/v1/risk-simulator/compare")
+                .header("X-Tenant-Id", f.tenantId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"scenarios\":[" + vendor + "," + grant + "]}"))
+        .andExpect(status().isUnauthorized());
+
+    // Cross-tenant target ids are refused as not found inside the comparison and disclose no
+    // record data; the caller's own scenario still completes over its own tenant only.
+    Fixture other = fixture("sim-compare-other");
+    World otherWorld = world(other);
+    JsonNode crossTenant =
+        compare(
+            f,
+            "{\"scenarios\":["
+                + vendor
+                + ","
+                + scenario("VENDOR_UNAVAILABLE", otherWorld.vendor())
+                + "]}");
+    JsonNode refused = crossTenant.get("scenarioResults").get(1);
+    assertEquals("REFUSED", refused.get("status").asText());
+    assertEquals("TARGET_NOT_FOUND", refused.get("refusal").get("code").asText());
+    assertTrue(refused.get("targetName").isNull());
+    assertTrue(refused.get("result").isNull());
+  }
 }

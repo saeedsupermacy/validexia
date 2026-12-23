@@ -2,6 +2,7 @@ package com.validexia.simulator.api;
 
 import com.validexia.platform.errors.ApiException;
 import com.validexia.platform.security.RequestContext;
+import com.validexia.simulator.application.ComparisonData.Comparison;
 import com.validexia.simulator.application.SimulationData.Result;
 import com.validexia.simulator.application.SimulationData.ScenarioTypeInfo;
 import com.validexia.simulator.application.SimulationData.Targets;
@@ -64,6 +65,35 @@ public class SimulationController {
         request.scenarioType(),
         request.targetId(),
         request.newMateriality());
+  }
+
+  /**
+   * Comparison request (M3.17): 2–4 scenario selections of the same shape as {@link
+   * PreviewRequest}. No tenant is accepted from the client — the tenant comes from the
+   * authenticated request context — and no other parameters exist. Malformed selections (unknown
+   * type, missing target, materiality where the scenario takes none, exact duplicates, fewer than 2
+   * or more than 4 scenarios) are rejected whole; a scenario the engine refuses is reported as
+   * refused inside the comparison.
+   */
+  public record CompareRequest(@Nullable List<@Nullable PreviewRequest> scenarios) {}
+
+  @PostMapping("/compare")
+  public Comparison compare(@RequestBody CompareRequest request) {
+    RequestContext.Context context = RequestContext.require();
+    List<SimulationService.ScenarioSelection> selections =
+        request.scenarios() == null
+            ? null
+            : request.scenarios().stream()
+                .map(
+                    scenario ->
+                        scenario == null
+                            ? null
+                            : new SimulationService.ScenarioSelection(
+                                scenario.scenarioType(),
+                                scenario.targetId(),
+                                scenario.newMateriality()))
+                .toList();
+    return simulator.compare(requireTenant(context), context.userId(), selections);
   }
 
   private static UUID requireTenant(RequestContext.Context context) {

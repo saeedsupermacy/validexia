@@ -2,6 +2,13 @@
 import {
  simulatorApi,
  type ApiBeforeAfterCount,
+ type ApiCategoryCount,
+ type ApiComparisonImpact,
+ type ApiCompareRequest,
+ type ApiImpactEffectRef,
+ type ApiQuantitativeDifference,
+ type ApiScenarioComparison,
+ type ApiScenarioResult,
  type ApiMaterialityDistributionEntry,
  type ApiPreviewRequest,
  type ApiScenarioType,
@@ -241,6 +248,215 @@ export function parsePreview(raw: unknown, request: ApiPreviewRequest): ApiSimul
  };
 }
 
+function nullableCount(record: Record<string, unknown>, field: string, what: string): number | null {
+ const value = record[field];
+ if (value === null) return null;
+ if (typeof value === 'number' && Number.isFinite(value) && value >= 0) return value;
+ throw new Error(`${what} has an invalid ${field}`);
+}
+
+function nullableSigned(record: Record<string, unknown>, field: string, what: string): number | null {
+ const value = record[field];
+ if (value === null) return null;
+ if (typeof value === 'number' && Number.isFinite(value)) return value;
+ throw new Error(`${what} has an invalid ${field}`);
+}
+
+function parseCategoryCount(raw: unknown): ApiCategoryCount {
+ const record = asRecord(raw, 'category count');
+ return {
+ category: requireString(record, 'category', 'category count'),
+ distinctRecords: requireCount(record, 'distinctRecords', 'category count'),
+ directRecords: requireCount(record, 'directRecords', 'category count'),
+ downstreamRecords: requireCount(record, 'downstreamRecords', 'category count'),
+ };
+}
+
+function parseScenarioResult(raw: unknown, request: ApiPreviewRequest): ApiScenarioResult {
+ const record = asRecord(raw, 'scenario result');
+ const scenarioType = requireString(record, 'scenarioType', 'scenario result');
+ const targetId = requireString(record, 'targetId', 'scenario result');
+ if (scenarioType !== request.scenarioType || targetId !== request.targetId) {
+ throw new Error('comparison scenario result does not match the requested scenario and target');
+ }
+ const status = requireString(record, 'status', 'scenario result');
+ if (status !== 'COMPLETED' && status !== 'REFUSED') {
+ throw new Error('scenario result has an unknown status');
+ }
+ if (!Array.isArray(record.affectedCountsByCategory)) {
+ throw new Error('scenario result is missing affected counts');
+ }
+ let refusal: ApiScenarioResult['refusal'] = null;
+ if (record.refusal !== null) {
+ const refusalRecord = asRecord(record.refusal, 'scenario refusal');
+ refusal = {
+ code: requireString(refusalRecord, 'code', 'scenario refusal'),
+ message: requireString(refusalRecord, 'message', 'scenario refusal'),
+ };
+ }
+ let completeness: ApiScenarioResult['completeness'] = null;
+ if (record.completeness !== null) {
+ const completenessRecord = asRecord(record.completeness, 'scenario completeness');
+ completeness = {
+ complete: requireBoolean(completenessRecord, 'complete', 'scenario completeness'),
+ limitations: stringList(completenessRecord.limitations, 'scenario completeness limitations'),
+ };
+ }
+ // A refused scenario must carry a refusal and no result; a completed one the reverse.
+ if (status === 'REFUSED' && (refusal === null || record.result !== null)) {
+ throw new Error('refused scenario result is malformed');
+ }
+ if (status === 'COMPLETED' && (refusal !== null || record.result === null)) {
+ throw new Error('completed scenario result is malformed');
+ }
+ return {
+ scenarioId: requireString(record, 'scenarioId', 'scenario result'),
+ name: requireString(record, 'name', 'scenario result'),
+ scenarioType,
+ targetId,
+ targetName: nullableString(record, 'targetName', 'scenario result'),
+ newMateriality: nullableString(record, 'newMateriality', 'scenario result'),
+ status,
+ refusal,
+ affectedCountsByCategory: record.affectedCountsByCategory.map(parseCategoryCount),
+ totalAffectedRecords: nullableCount(record, 'totalAffectedRecords', 'scenario result'),
+ result: record.result === null ? null : parsePreview(record.result, request),
+ completeness,
+ limitations: stringList(record.limitations, 'scenario limitations'),
+ sourceRefs: stringList(record.sourceRefs, 'scenario source refs'),
+ };
+}
+
+function parseImpactEffectRef(raw: unknown): ApiImpactEffectRef {
+ const record = asRecord(raw, 'impact effect');
+ return {
+ direct: requireBoolean(record, 'direct', 'impact effect'),
+ before: stateString(record, 'before', 'impact effect'),
+ after: stateString(record, 'after', 'impact effect'),
+ explanation: requireString(record, 'explanation', 'impact effect'),
+ path: stateString(record, 'path', 'impact effect'),
+ };
+}
+
+function parseImpact(raw: unknown, scenarioIds: string[]): ApiComparisonImpact {
+ const record = asRecord(raw, 'comparison impact');
+ if (!Array.isArray(record.membership) || record.membership.length !== scenarioIds.length) {
+ throw new Error('comparison impact membership does not cover every scenario');
+ }
+ const membership = record.membership.map(entry => {
+ const membershipRecord = asRecord(entry, 'impact membership');
+ const state = requireString(membershipRecord, 'state', 'impact membership');
+ if (state !== 'PRESENT' && state !== 'NOT_AFFECTED' && state !== 'NOT_EVALUATED') {
+ throw new Error('impact membership has an unknown state');
+ }
+ if (!Array.isArray(membershipRecord.effects)) {
+ throw new Error('impact membership is missing effects');
+ }
+ return {
+ scenarioId: requireString(membershipRecord, 'scenarioId', 'impact membership'),
+ state,
+ effects: membershipRecord.effects.map(parseImpactEffectRef),
+ };
+ });
+ if (membership.some((entry, index) => entry.scenarioId !== scenarioIds[index])) {
+ throw new Error('comparison impact membership is out of order');
+ }
+ return {
+ category: requireString(record, 'category', 'comparison impact'),
+ recordId: requireString(record, 'recordId', 'comparison impact'),
+ label: requireString(record, 'label', 'comparison impact'),
+ presentInScenarioIds: stringList(record.presentInScenarioIds, 'impact present-in list'),
+ membership,
+ sourceRefs: stringList(record.sourceRefs, 'impact source refs'),
+ };
+}
+
+function parseQuantitativeDifference(
+ raw: unknown,
+ scenarioIds: string[],
+): ApiQuantitativeDifference {
+ const record = asRecord(raw, 'quantitative difference');
+ if (!Array.isArray(record.values) || record.values.length !== scenarioIds.length) {
+ throw new Error('quantitative difference does not cover every scenario');
+ }
+ const values = record.values.map(entry => {
+ const valueRecord = asRecord(entry, 'quantitative value');
+ const state = requireString(valueRecord, 'state', 'quantitative value');
+ if (state !== 'VALUE' && state !== 'NOT_EVALUATED') {
+ throw new Error('quantitative value has an unknown state');
+ }
+ const value = nullableCount(valueRecord, 'value', 'quantitative value');
+ // Missing is never zero: VALUE carries a number (possibly explicit 0),
+ // NOT_EVALUATED carries none.
+ if ((state === 'VALUE') !== (value !== null)) {
+ throw new Error('quantitative value state does not match its value');
+ }
+ return {
+ scenarioId: requireString(valueRecord, 'scenarioId', 'quantitative value'),
+ state,
+ value,
+ changeFromStarting: nullableSigned(valueRecord, 'changeFromStarting', 'quantitative value'),
+ };
+ });
+ if (values.some((entry, index) => entry.scenarioId !== scenarioIds[index])) {
+ throw new Error('quantitative difference values are out of order');
+ }
+ return {
+ metric: requireString(record, 'metric', 'quantitative difference'),
+ definition: requireString(record, 'definition', 'quantitative difference'),
+ unit: requireString(record, 'unit', 'quantitative difference'),
+ comparable: requireBoolean(record, 'comparable', 'quantitative difference'),
+ values,
+ note: requireString(record, 'note', 'quantitative difference'),
+ };
+}
+
+export function parseComparison(
+ raw: unknown,
+ request: ApiCompareRequest,
+): ApiScenarioComparison {
+ const record = asRecord(raw, 'scenario comparison');
+ if (!Array.isArray(record.scenarioResults)
+ || record.scenarioResults.length !== request.scenarios.length
+ || !Array.isArray(record.shared)
+ || !Array.isArray(record.scenarioSpecific)
+ || !Array.isArray(record.quantitativeDifferences)) {
+ throw new Error('scenario comparison is missing scenario, impact or metric lists');
+ }
+ const scenarioResults = record.scenarioResults.map(
+ (entry, index) => parseScenarioResult(entry, request.scenarios[index]),
+ );
+ const scenarioIds = scenarioResults.map(result => result.scenarioId);
+ requireUnique(scenarioIds, 'comparison scenario ids');
+ const consistencyRecord = asRecord(record.sourceConsistency, 'source consistency');
+ const completenessRecord = asRecord(record.completeness, 'comparison completeness');
+ return {
+ comparisonId: requireString(record, 'comparisonId', 'scenario comparison'),
+ generatedAt: requireString(record, 'generatedAt', 'scenario comparison'),
+ notice: requireString(record, 'notice', 'scenario comparison'),
+ scenarioResults,
+ shared: record.shared.map(entry => parseImpact(entry, scenarioIds)),
+ scenarioSpecific: record.scenarioSpecific.map(entry => parseImpact(entry, scenarioIds)),
+ quantitativeDifferences: record.quantitativeDifferences.map(
+ entry => parseQuantitativeDifference(entry, scenarioIds),
+ ),
+ sourceConsistency: {
+ sharedSnapshot: requireBoolean(consistencyRecord, 'sharedSnapshot', 'source consistency'),
+ snapshotRecords: requireCount(consistencyRecord, 'snapshotRecords', 'source consistency'),
+ description: requireString(consistencyRecord, 'description', 'source consistency'),
+ },
+ completeness: {
+ complete: requireBoolean(completenessRecord, 'complete', 'comparison completeness'),
+ refusedScenarioIds: stringList(completenessRecord.refusedScenarioIds, 'refused scenario ids'),
+ incompleteScenarioIds: stringList(
+ completenessRecord.incompleteScenarioIds, 'incomplete scenario ids',
+ ),
+ limitations: stringList(completenessRecord.limitations, 'comparison completeness limitations'),
+ },
+ limitations: stringList(record.limitations, 'comparison limitations'),
+ };
+}
+
 export interface ScenarioTypesResult {
  scenarioTypes: ApiScenarioType[];
  tenant: TenantContext;
@@ -268,6 +484,14 @@ export async function runPreview(
 ): Promise<ApiSimulatorPreview> {
  await ensureTenantContext();
  return parsePreview(await simulatorApi.preview(request, signal), request);
+}
+
+export async function runComparison(
+ request: ApiCompareRequest,
+ signal?: AbortSignal,
+): Promise<ApiScenarioComparison> {
+ await ensureTenantContext();
+ return parseComparison(await simulatorApi.compare(request, signal), request);
 }
 
 /** User-facing message for any API failure (the backend's messages are accurate). */
