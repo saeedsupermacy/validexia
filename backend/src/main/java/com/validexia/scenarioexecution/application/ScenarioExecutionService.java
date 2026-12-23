@@ -926,7 +926,7 @@ public class ScenarioExecutionService {
    */
   private void recomputePlanStatus(UUID tenantId, UUID userId, UUID planId) {
     Plan plan = requirePlan(tenantId, userId, planId);
-    if ("COMPLETED".equals(plan.status()) || "CANCELLED".equals(plan.status())) {
+    if ("CANCELLED".equals(plan.status())) {
       return;
     }
     List<Instruction> instructions = execution.listInstructions(tenantId, userId, planId);

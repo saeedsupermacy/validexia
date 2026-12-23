@@ -41,8 +41,11 @@
 --
 -- LIFECYCLES. Plan: DRAFT / READY / PARTIALLY_EXECUTED / COMPLETED /
 -- CANCELLED / BLOCKED, derived by the application from instruction states
--- after every transition and persisted through one function; COMPLETED and
--- CANCELLED are terminal (trigger-enforced). Instruction: PROPOSED ->
+-- after every transition and persisted through one function. CANCELLED is
+-- terminal (trigger-enforced); COMPLETED means every instruction succeeded
+-- or was explicitly cancelled, and proposing a further instruction reopens
+-- the plan through the same derivation (follow-through continues).
+-- Instruction: PROPOSED ->
 -- AUTHORIZED -> EXECUTING -> SUCCEEDED / FAILED / BLOCKED; FAILED and
 -- BLOCKED may be explicitly retried (back through EXECUTING) or cancelled;
 -- PROPOSED / AUTHORIZED may be cancelled; SUCCEEDED is terminal and can
@@ -272,7 +275,7 @@ CREATE POLICY scenario_execution_history_owner_tenant ON public.scenario_executi
 
 -- Lifecycle and immutability guards, enforced in the database so no caller
 -- (application bug included) can rewrite provenance: plan identity and its
--- approved-version binding never change, terminal plan states are sticky,
+-- approved-version binding never change, a cancelled plan is sticky,
 -- instruction identity/parameters freeze once authorized, and instruction
 -- status moves only along the documented lifecycle.
 CREATE FUNCTION public.scenario_execution_plans_guard()
@@ -289,7 +292,7 @@ BEGIN
        OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
         RAISE EXCEPTION 'execution plan provenance is immutable';
     END IF;
-    IF OLD.status IN ('COMPLETED', 'CANCELLED')
+    IF OLD.status = 'CANCELLED'
        AND NEW.status IS DISTINCT FROM OLD.status THEN
         RAISE EXCEPTION 'a % execution plan is terminal', OLD.status
             USING ERRCODE = '22023';
@@ -660,7 +663,8 @@ REVOKE ALL ON FUNCTION public.create_scenario_execution_plan(uuid, uuid, uuid) F
 GRANT EXECUTE ON FUNCTION public.create_scenario_execution_plan(uuid, uuid, uuid) TO validexia_app;
 ALTER FUNCTION public.create_scenario_execution_plan(uuid, uuid, uuid) OWNER TO validexia_scenario_execution_owner;
 
--- Proposes one instruction on a non-terminal plan. Only the plan creator or
+-- Proposes one instruction on a non-cancelled plan (a completed plan
+-- reopens through status derivation). Only the plan creator or
 -- a manager may draft instructions. The idempotency key is tenant-scoped:
 -- replaying the identical instruction returns the existing row (safe
 -- double-submit), reusing the key for different content is rejected.
@@ -716,7 +720,7 @@ BEGIN
     IF NOT FOUND THEN
         RAISE EXCEPTION 'execution plan not found in tenant';
     END IF;
-    IF v_plan.status IN ('COMPLETED', 'CANCELLED') THEN
+    IF v_plan.status = 'CANCELLED' THEN
         RAISE EXCEPTION 'a % execution plan cannot gain instructions', v_plan.status
             USING ERRCODE = '22023';
     END IF;
@@ -888,7 +892,7 @@ BEGIN
     SELECT * INTO v_plan
     FROM public.scenario_execution_plans p
     WHERE p.id = v_instruction.plan_id AND p.tenant_id = p_tenant_id;
-    IF v_plan.status IN ('COMPLETED', 'CANCELLED') THEN
+    IF v_plan.status = 'CANCELLED' THEN
         RAISE EXCEPTION 'a % execution plan cannot authorize instructions', v_plan.status
             USING ERRCODE = '22023';
     END IF;
@@ -1005,7 +1009,7 @@ ALTER FUNCTION public.cancel_scenario_execution_instruction(uuid, uuid, text, uu
 
 -- Cancels a plan and every pending instruction on it. Succeeded
 -- instructions and their history are untouched. Plan creator or manager,
--- reason required. Terminal plans cannot be cancelled again.
+-- reason required. Completed or cancelled plans cannot be cancelled.
 CREATE FUNCTION public.cancel_scenario_execution_plan(
     p_tenant_id uuid, p_plan_id uuid, p_reason text, p_actor_id uuid)
 RETURNS boolean
@@ -1172,7 +1176,7 @@ BEGIN
         RAISE EXCEPTION 'a % instruction cannot be executed; explicit authorization is required first',
             v_previous USING ERRCODE = '22023';
     END IF;
-    IF v_plan.status IN ('COMPLETED', 'CANCELLED') THEN
+    IF v_plan.status = 'CANCELLED' THEN
         RAISE EXCEPTION 'a % execution plan cannot execute instructions', v_plan.status
             USING ERRCODE = '22023';
     END IF;
@@ -1356,7 +1360,7 @@ BEGIN
     IF v_plan.status = p_status THEN
         RETURN false;
     END IF;
-    IF v_plan.status IN ('COMPLETED', 'CANCELLED') THEN
+    IF v_plan.status = 'CANCELLED' THEN
         RAISE EXCEPTION 'a % execution plan is terminal', v_plan.status
             USING ERRCODE = '22023';
     END IF;

@@ -566,7 +566,7 @@ export function ExecutionPanel({
  );
  })}
 
- {!['COMPLETED', 'CANCELLED'].includes(detail.plan.status) && (
+ {detail.plan.status !== 'CANCELLED' && (
  <div className="mt-6">
  <h4 className="text-sm font-semibold text-text-primary m-0">Propose an instruction</h4>
  <p className="text-xs text-text-secondary mt-1">

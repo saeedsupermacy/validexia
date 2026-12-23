@@ -659,7 +659,8 @@ class ScenarioExecutionFlowTest {
     assertEquals(1, instruction(detail, 0).get("attemptCount").asInt());
     assertEquals(1, count("remediation_plans", f.tenantId()));
 
-    // A succeeded instruction cannot be cancelled, and a completed plan gains no instructions.
+    // A succeeded instruction cannot be cancelled. A completed plan reopens when a further
+    // instruction is proposed (follow-through continues), and completes again when it resolves.
     assertStatus(
         400,
         "POST",
@@ -667,19 +668,28 @@ class ScenarioExecutionFlowTest {
         f.member(),
         f.tenantId(),
         "{\"reason\":\"undo\"}");
-    assertStatus(
-        400,
-        "POST",
-        "/api/v1/scenario-execution-plans/" + planId + "/instructions",
-        f.member(),
-        f.tenantId(),
-        "{\"actionType\":\"REMEDIATION_PLAN_CREATE\",\"targetId\":\""
-            + seedFinding(f, "Approved", "Late finding")
-            + "\",\"parameters\":{\"title\":\"Late\",\"ownerUserId\":\""
-            + f.memberId()
-            + "\"},\"idempotencyKey\":\"late-"
-            + UUID.randomUUID()
-            + "\"}");
+    detail =
+        addInstruction(
+            f,
+            f.member(),
+            planId,
+            "REMEDIATION_PLAN_CREATE",
+            seedFinding(f, "Approved", "Late finding"),
+            "{\"title\":\"Late\",\"ownerUserId\":\"" + f.memberId() + "\"}");
+    assertEquals("PARTIALLY_EXECUTED", detail.get("plan").get("status").asText());
+    String lateInstruction = instruction(detail, 1).get("id").asText();
+    detail =
+        ok(
+            "POST",
+            "/api/v1/scenario-execution-plans/"
+                + planId
+                + "/instructions/"
+                + lateInstruction
+                + "/cancel",
+            f.member(),
+            f.tenantId(),
+            "{\"reason\":\"deferred\"}");
+    assertEquals("COMPLETED", detail.get("plan").get("status").asText());
 
     // History keeps authorization and execution distinct, with full provenance.
     JsonNode history =
