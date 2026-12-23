@@ -531,6 +531,63 @@ public class FourthPartiesRepository {
                 associationId));
   }
 
+  // -- Bulk reads for concentration projection (M3.8, V22) ---------------------
+
+  /** Every fourth party in the tenant (complete set; concentration counts must not truncate). */
+  public List<FourthPartyData.Entity> listAllFourthParties(UUID tenantId, UUID userId) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            jdbc.query(
+                "SELECT * FROM public.list_all_fourth_parties(?)",
+                FourthPartiesRepository::mapEntity,
+                tenantId));
+  }
+
+  /** Every vendor relationship in the tenant, all statuses. */
+  public List<FourthPartyData.VendorRelationship> listAllVendorRelationships(
+      UUID tenantId, UUID userId) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            jdbc.query(
+                "SELECT * FROM public.list_all_vendor_fourth_parties(?)",
+                FourthPartiesRepository::mapVendorRelationship,
+                tenantId));
+  }
+
+  /** Every arrangement association in the tenant, all statuses. */
+  public List<FourthPartyData.ArrangementAssociation> listAllArrangementAssociations(
+      UUID tenantId, UUID userId) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            jdbc.query(
+                "SELECT * FROM public.list_all_arrangement_fourth_parties(?)",
+                FourthPartiesRepository::mapArrangementAssociation,
+                tenantId));
+  }
+
+  /** Every active evidence link for both claim kinds in the tenant. */
+  public List<FourthPartyData.ActiveEvidenceLink> listAllActiveEvidenceLinks(
+      UUID tenantId, UUID userId) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            jdbc.query(
+                "SELECT * FROM public.list_all_fourth_party_evidence_links(?)",
+                (rs, row) ->
+                    new FourthPartyData.ActiveEvidenceLink(
+                        rs.getString("kind"),
+                        rs.getObject("parent_id", UUID.class),
+                        rs.getObject("document_id", UUID.class)),
+                tenantId));
+  }
+
   // -- Mapping + tenant wrapper --------------------------------------------------
 
   private static FourthPartyData.Entity mapEntity(ResultSet rs, int row) throws SQLException {

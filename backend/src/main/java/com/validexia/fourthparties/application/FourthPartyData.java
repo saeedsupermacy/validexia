@@ -109,6 +109,13 @@ public final class FourthPartyData {
 
   public record Promotion(UUID fourthPartyId, UUID relationshipId, boolean created) {}
 
+  /**
+   * One active evidence link (claim -> document), bulk-read shape for projections (V22). {@code
+   * kind} is {@code VENDOR_RELATIONSHIP} or {@code ARRANGEMENT_ASSOCIATION}; {@code parentId} is
+   * the relationship or association id respectively.
+   */
+  public record ActiveEvidenceLink(String kind, UUID parentId, UUID documentId) {}
+
   /** Prior status + verification captured under the row lock during a relationship update. */
   public record RelationshipUpdate(
       String previousStatus,

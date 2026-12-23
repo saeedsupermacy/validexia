@@ -558,6 +558,27 @@ public class FourthPartyService {
     return fourthParties.overview(tenantId, userId);
   }
 
+  // -- Bulk reads for the M3.8 concentration projection (V22) ------------------
+
+  public List<FourthPartyData.Entity> listAllFourthParties(UUID tenantId, UUID userId) {
+    return fourthParties.listAllFourthParties(tenantId, userId);
+  }
+
+  public List<FourthPartyData.VendorRelationship> listAllVendorRelationships(
+      UUID tenantId, UUID userId) {
+    return fourthParties.listAllVendorRelationships(tenantId, userId);
+  }
+
+  public List<FourthPartyData.ArrangementAssociation> listAllArrangementAssociations(
+      UUID tenantId, UUID userId) {
+    return fourthParties.listAllArrangementAssociations(tenantId, userId);
+  }
+
+  public List<FourthPartyData.ActiveEvidenceLink> listAllActiveEvidenceLinks(
+      UUID tenantId, UUID userId) {
+    return fourthParties.listAllActiveEvidenceLinks(tenantId, userId);
+  }
+
   // -- Evidence ----------------------------------------------------------------
 
   public UUID linkVendorRelationshipEvidence(

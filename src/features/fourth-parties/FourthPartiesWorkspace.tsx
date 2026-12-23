@@ -28,6 +28,7 @@ import {
  statusLabel,
 } from './service';
 import { ClaimActions } from './ClaimActions';
+import { ConcentrationSection } from './ConcentrationSection';
 import { LatestRequestScope } from '../access-grants/latestRequest';
 import { clearNavParams, getNavParams } from '../../shared/navigation';
 
@@ -185,7 +186,9 @@ export function FourthPartiesWorkspace() {
  }
  }, []);
 
+ const [concentrationRefresh, setConcentrationRefresh] = useState(0);
  const refresh = useCallback(async () => {
+ setConcentrationRefresh(count => count + 1);
  await load();
  if (detailIdRef.current) await openDetail(detailIdRef.current);
  }, [load, openDetail]);
@@ -275,6 +278,8 @@ export function FourthPartiesWorkspace() {
  </p>
  </Card>
  )}
+
+ <ConcentrationSection refreshKey={concentrationRefresh} />
 
  <Card>
  <CardHeader className="border-b border-border px-6 py-4">
@@ -539,7 +544,7 @@ export function FourthPartiesWorkspace() {
  onClose={() => setRelationshipFormOpen(false)}
  onSaved={() => {
  setRelationshipFormOpen(false);
- void load();
+ void refresh();
  }}
  />
  )}

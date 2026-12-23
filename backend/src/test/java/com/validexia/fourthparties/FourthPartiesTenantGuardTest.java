@@ -82,7 +82,12 @@ class FourthPartiesTenantGuardTest {
       "SELECT public.unlink_arrangement_fourth_party_evidence(?, ?, ?)",
       "SELECT * FROM public.list_arrangement_fourth_party_evidence(?, ?)",
       "SELECT * FROM public.fourth_party_overview(?)",
-      "SELECT * FROM public.list_arrangement_fourth_parties_for_entity(?, ?, 10)"
+      "SELECT * FROM public.list_arrangement_fourth_parties_for_entity(?, ?, 10)",
+      // V22 bulk reads for the M3.8 concentration projection.
+      "SELECT * FROM public.list_all_fourth_parties(?)",
+      "SELECT * FROM public.list_all_vendor_fourth_parties(?)",
+      "SELECT * FROM public.list_all_arrangement_fourth_parties(?)",
+      "SELECT * FROM public.list_all_fourth_party_evidence_links(?)"
     };
     JdbcTemplate session = appSession();
     try {
