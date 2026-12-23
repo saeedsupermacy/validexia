@@ -17,7 +17,6 @@ import { getVendorsWithStatus, addVendor } from '../data/vendors';
 import { loadVendorPortfolio, createVendorOnApi, apiErrorMessage, type PortfolioSource } from '../features/vendors/service';
 import { recordMaterialChange } from '../data/materialChanges';
 import { showToast } from '../shared/ui/toast';
-import { auditStore } from '../features/audit/auditStore';
 
 export interface FilterState {
  search: string;
@@ -188,7 +187,6 @@ export function VendorsTable() {
  contractEnd: newVendorContractEnd || null,
  tieringComplete: newVendorTieringComplete,
  });
- auditStore.appendRecord('Current User', 'VENDOR_ADDED', created.name, `Added ${created.criticality} vendor via Vendors tab (live API)`);
  setFilters(DEFAULT_FILTERS);
  setDeepLink(null);
  await reloadPortfolio();
@@ -204,7 +202,6 @@ export function VendorsTable() {
  return;
  }
  const record = addVendor({ name: newVendorName, criticality: newVendorTier, owner: newVendorOwner, website: newVendorWebsite, description: newVendorDesc });
- auditStore.appendRecord('Current User', 'VENDOR_ADDED', newVendorName.trim(), `Added ${newVendorTier} vendor via Vendors tab`);
  recordMaterialChange({
  objectName: record.name,
  objectType: 'Vendor',

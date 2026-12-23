@@ -21,7 +21,6 @@ import { getRemediationsForVendor, addRemediation, type RemediationSeverity } fr
 import { getDecisionsForVendor, addDecision, type DecisionType } from '../../data/decisions';
 import { recordMaterialChange } from '../../data/materialChanges';
 import { showToast } from '../../shared/ui/toast';
-import { auditStore } from '../audit/auditStore';
 import { Dialog } from '../../shared/ui/Dialog';
 
 /** Detail view-model: canonical vendor fields plus related shared evidence/remediation/decision records. */
@@ -204,7 +203,6 @@ function FixtureVendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
  owner: remediationForm.owner.trim() || 'Unassigned',
  severity: remediationForm.severity,
  });
- auditStore.appendRecord('Current User', 'REMEDIATION_CREATED', rec.id, `Created remediation "${rec.title}" for ${resolvedName}`);
  recordMaterialChange({
  objectName: resolvedName,
  objectType: 'Remediation',
@@ -229,7 +227,6 @@ function FixtureVendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
  decisionType: decisionForm.type,
  decisionRationale: decisionForm.rationale.trim() || 'Recorded from the vendor profile.',
  });
- auditStore.appendRecord('Current User', 'DECISION_RECORDED', rec.id, `Recorded decision "${rec.decisionTitle}" for ${resolvedName}`);
  recordMaterialChange({
  objectName: resolvedName,
  objectType: 'Decision',
@@ -515,7 +512,6 @@ function FixtureVendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
  disabled={!offboardChecklist.accessRevoked || !offboardChecklist.dataDestroyed || !offboardChecklist.contractsClosed}
  onClick={() => {
  if (offboardVendor(vendor.id, offboardChecklist)) {
- auditStore.appendRecord('Current User', 'VENDOR_OFFBOARDED', vendor.name, 'Offboarding checklist completed: access revoked, data destroyed, contracts closed');
  recordMaterialChange({
  objectName: vendor.name,
  objectType: 'Vendor',
