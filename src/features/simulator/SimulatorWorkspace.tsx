@@ -22,6 +22,7 @@ import {
  runPreview,
 } from './service';
 import { ScenarioComparison } from './ScenarioComparison';
+import { ScenarioDecisionPackages } from '../scenario-decisions/ScenarioDecisionPackages';
 
 /**
  * Risk Flight Simulator (M3.10) — hypothetical previews over confirmed,
@@ -231,7 +232,8 @@ function formatGeneratedAt(generatedAt: string): string {
 }
 
 export function SimulatorWorkspace() {
- const [mode, setMode] = useState<'single' | 'compare'>('single');
+ const [mode, setMode] = useState<'single' | 'compare' | 'packages'>('single');
+ const [initialPackageId, setInitialPackageId] = useState<string | null>(null);
  const [scenarioTypes, setScenarioTypes] = useState<ApiScenarioType[] | null>(null);
  const [tenant, setTenant] = useState<TenantContext | null>(null);
  const [typesLoading, setTypesLoading] = useState(true);
@@ -438,11 +440,30 @@ export function SimulatorWorkspace() {
  >
  Compare scenarios
  </Button>
+ <Button
+ type="button"
+ variant={mode === 'packages' ? 'primary' : 'outline'}
+ size="sm"
+ aria-pressed={mode === 'packages'}
+ onClick={() => setMode('packages')}
+ >
+ Decision packages
+ </Button>
  </div>
  )}
 
  {scenarioTypes !== null && scenarioTypes.length > 0 && mode === 'compare' && (
- <ScenarioComparison scenarioTypes={scenarioTypes} />
+ <ScenarioComparison
+ scenarioTypes={scenarioTypes}
+ onPackageCreated={packageId => {
+ setInitialPackageId(packageId);
+ setMode('packages');
+ }}
+ />
+ )}
+
+ {mode === 'packages' && (
+ <ScenarioDecisionPackages initialPackageId={initialPackageId} />
  )}
 
  {scenarioTypes !== null && scenarioTypes.length > 0 && mode === 'single' && (

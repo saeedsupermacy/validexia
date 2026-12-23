@@ -11,6 +11,7 @@ import {
  loadDecisionHistory,
  userLabel,
 } from '../remediation/service';
+import { ScenarioDecisionPackages } from '../scenario-decisions/ScenarioDecisionPackages';
 
 /**
  * Real Decisions workspace (M3.13) — read-only history of human remediation
@@ -119,6 +120,16 @@ export function DecisionsWorkspace() {
  )}
  </CardContent>
  </Card>
+
+ <div>
+ <h3 className="text-lg font-semibold text-text-primary mt-2">Scenario decision packages</h3>
+ <p className="text-sm text-text-secondary mt-1 max-w-2xl mb-4">
+ Documented preparation around historical simulation snapshots, with evidence and
+ independent manager review. Approving a package approves the preparation only and
+ authorizes no execution.
+ </p>
+ <ScenarioDecisionPackages />
+ </div>
  </div>
  );
 }

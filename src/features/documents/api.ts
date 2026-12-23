@@ -11,7 +11,7 @@ import { api } from '../../shared/api/client';
 
 export type DocumentTargetType =
  | 'VENDOR' | 'ARRANGEMENT' | 'ASSESSMENT' | 'FOURTH_PARTY' | 'REMEDIATION_PLAN'
- | 'RISK_EVENT' | 'MONITORING_RECORD';
+ | 'RISK_EVENT' | 'MONITORING_RECORD' | 'SCENARIO_DECISION_PACKAGE';
 
 export interface ApiDocument {
  id: string;
