@@ -32,15 +32,19 @@ public class AuditService {
     this.transactions = new TransactionTemplate(transactionManager);
   }
 
-  /** Append an event to a tenant's chain (tenantKey = canonical tenant UUID string). */
-  public void appendForTenant(
+  /**
+   * Append an event to a tenant's chain (tenantKey = canonical tenant UUID string) and return the
+   * appended event's id. The id is the stable per-occurrence identity M3.14 risk-event generation
+   * uses as its idempotency key; existing callers may ignore it.
+   */
+  public UUID appendForTenant(
       UUID tenantId,
       UUID actorUserId,
       String action,
       String entityType,
       @Nullable String entityId,
       String detailsJson) {
-    append(
+    return append(
         tenantId.toString(),
         "USER",
         actorUserId.toString(),
@@ -61,7 +65,7 @@ public class AuditService {
     append(SYSTEM_TENANT, actorType, actorId, action, entityType, entityId, detailsJson);
   }
 
-  private void append(
+  private UUID append(
       String tenantKey,
       String actorType,
       @Nullable String actorId,
@@ -71,12 +75,13 @@ public class AuditService {
       String detailsJson) {
     TenantContext.set(SYSTEM_TENANT.equals(tenantKey) ? null : tenantKey, actorId);
     try {
-      transactions.executeWithoutResult(
+      return transactions.execute(
           tx ->
-              jdbc.update(
+              jdbc.queryForObject(
                   "INSERT INTO public.audit_events (tenant_key, actor_type, actor_id, action,"
                       + " entity_type, entity_id, details) VALUES (?, ?, ?, ?, ?, ?, CAST(? AS"
-                      + " jsonb))",
+                      + " jsonb)) RETURNING id",
+                  UUID.class,
                   tenantKey,
                   actorType,
                   actorId,

@@ -83,7 +83,7 @@ class AccessAtomicityTest {
     }
 
     @Override
-    public void appendForTenant(
+    public UUID appendForTenant(
         UUID tenantId,
         UUID actorUserId,
         String action,
@@ -92,10 +92,12 @@ class AccessAtomicityTest {
         String detailsJson) {
       lastAction.set(action);
       lastEntityId.set(entityId);
-      super.appendForTenant(tenantId, actorUserId, action, entityType, entityId, detailsJson);
+      UUID eventId =
+          super.appendForTenant(tenantId, actorUserId, action, entityType, entityId, detailsJson);
       if (armed.get()) {
         throw new InjectedPostAppendFailure();
       }
+      return eventId;
     }
 
     void arm() {

@@ -68,7 +68,7 @@ class ArrangementAuditAtomicityTest {
   private AuditService failingAudit() {
     return new AuditService(jdbc, transactionManager) {
       @Override
-      public void appendForTenant(
+      public UUID appendForTenant(
           UUID tenantId,
           UUID actorUserId,
           String action,
