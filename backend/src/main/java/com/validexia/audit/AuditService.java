@@ -75,13 +75,17 @@ public class AuditService {
       String detailsJson) {
     TenantContext.set(SYSTEM_TENANT.equals(tenantKey) ? null : tenantKey, actorId);
     try {
-      return transactions.execute(
+      // Supply the id instead of INSERT ... RETURNING: SYSTEM-bucket rows are
+      // intentionally invisible to the app role's SELECT policy, so RETURNING
+      // would yield no row for pre-tenant events even though the insert lands.
+      UUID eventId = UUID.randomUUID();
+      transactions.executeWithoutResult(
           tx ->
-              jdbc.queryForObject(
-                  "INSERT INTO public.audit_events (tenant_key, actor_type, actor_id, action,"
-                      + " entity_type, entity_id, details) VALUES (?, ?, ?, ?, ?, ?, CAST(? AS"
-                      + " jsonb)) RETURNING id",
-                  UUID.class,
+              jdbc.update(
+                  "INSERT INTO public.audit_events (id, tenant_key, actor_type, actor_id, action,"
+                      + " entity_type, entity_id, details) VALUES (?, ?, ?, ?, ?, ?, ?, CAST(? AS"
+                      + " jsonb))",
+                  eventId,
                   tenantKey,
                   actorType,
                   actorId,
@@ -89,6 +93,7 @@ public class AuditService {
                   entityType,
                   entityId,
                   detailsJson == null ? "{}" : detailsJson));
+      return eventId;
     } finally {
       TenantContext.clear();
     }

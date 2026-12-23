@@ -371,7 +371,8 @@ class MonitoringFlowTest {
     // Overdue is derived: force the date into the past, ACTIVE reads overdue,
     // PAUSED never does, and a paused record cannot be reviewed.
     admin.update(
-        "UPDATE public.monitoring_records SET next_review_at = CURRENT_DATE - 1 WHERE id = ?",
+        "UPDATE public.monitoring_records SET last_reviewed_at = CURRENT_DATE - 40,"
+            + " next_review_at = CURRENT_DATE - 1 WHERE id = ?",
         UUID.fromString(recordId));
     JsonNode overdueList =
         ok("GET", "/api/v1/monitoring?overdue=true", f.adminA(), f.tenantId(), null);
