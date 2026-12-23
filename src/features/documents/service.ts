@@ -13,6 +13,7 @@ import { vendorsApi } from '../vendors/api';
 import { arrangementsApi } from '../arrangements/api';
 import { assessmentsApi } from '../assessments/api';
 import { fourthPartiesApi } from '../fourth-parties/api';
+import { remediationApi } from '../remediation/api';
 import { ensureTenantContext, type TenantContext } from '../../shared/api/session';
 import { normalizeApiError } from '../../shared/api/errorHandler';
 
@@ -30,6 +31,7 @@ export const TARGET_TYPE_LABELS: Record<DocumentTargetType, string> = {
  ARRANGEMENT: 'Arrangement',
  ASSESSMENT: 'Assessment',
  FOURTH_PARTY: 'Fourth party',
+ REMEDIATION_PLAN: 'Remediation plan',
 };
 
 export interface TargetOption {
@@ -247,6 +249,10 @@ export async function loadTargetOptions(
  case 'FOURTH_PARTY': {
  const parties = await fourthPartiesApi.list(undefined, 100, 0, signal);
  return parties.map(party => ({ id: party.id, label: `${party.name} — ${party.status}` }));
+ }
+ case 'REMEDIATION_PLAN': {
+ const plans = await remediationApi.listPlans({}, signal);
+ return plans.map(plan => ({ id: plan.id, label: `${plan.title} — ${plan.status}` }));
  }
  }
 }

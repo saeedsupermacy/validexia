@@ -9,7 +9,7 @@ import { api } from '../../shared/api/client';
  * only — never a storage key or filesystem path.
  */
 
-export type DocumentTargetType = 'VENDOR' | 'ARRANGEMENT' | 'ASSESSMENT' | 'FOURTH_PARTY';
+export type DocumentTargetType = 'VENDOR' | 'ARRANGEMENT' | 'ASSESSMENT' | 'FOURTH_PARTY' | 'REMEDIATION_PLAN';
 
 export interface ApiDocument {
  id: string;
