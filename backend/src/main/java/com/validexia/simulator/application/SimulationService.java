@@ -4,6 +4,10 @@ import com.validexia.access.application.AccessService;
 import com.validexia.arrangements.application.ArrangementService;
 import com.validexia.fourthparties.application.FourthPartyService;
 import com.validexia.platform.errors.ApiException;
+import com.validexia.simulator.application.ComparisonData.Comparison;
+import com.validexia.simulator.application.ComparisonData.Refusal;
+import com.validexia.simulator.application.ComparisonData.ScenarioOutcome;
+import com.validexia.simulator.application.ComparisonData.ScenarioSpec;
 import com.validexia.simulator.application.SimulationData.BoundsExceededException;
 import com.validexia.simulator.application.SimulationData.InvalidScenarioException;
 import com.validexia.simulator.application.SimulationData.Result;
@@ -15,8 +19,11 @@ import com.validexia.simulator.application.SimulationData.TargetNotFoundExceptio
 import com.validexia.simulator.application.SimulationData.Targets;
 import com.validexia.vendors.application.VendorService;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
@@ -42,6 +49,11 @@ public class SimulationService {
   private final AccessService access;
   private final FourthPartyService fourthParties;
   private final SimulationEngine engine = new SimulationEngine();
+  private final ScenarioComparison comparison = new ScenarioComparison();
+
+  /** One scenario selection as received on the wire; validated before any snapshot load. */
+  public record ScenarioSelection(
+      @Nullable String scenarioType, @Nullable UUID targetId, @Nullable String newMateriality) {}
 
   public SimulationService(
       VendorService vendors,
@@ -86,22 +98,14 @@ public class SimulationService {
       @Nullable String scenarioType,
       @Nullable UUID targetId,
       @Nullable String newMateriality) {
-    ScenarioType type = parseScenarioType(scenarioType);
-    if (targetId == null) {
-      throw ApiException.validation("targetId is required");
-    }
-    if (type.requiresMateriality()) {
-      if (newMateriality == null || !SimulationData.MATERIALITY_OPTIONS.contains(newMateriality)) {
-        throw ApiException.validation(
-            "newMateriality must be one of Material, Not Material for MATERIALITY_CHANGED");
-      }
-    } else if (newMateriality != null) {
-      throw ApiException.validation(
-          "newMateriality is only accepted for MATERIALITY_CHANGED, not for " + type.name());
-    }
+    ScenarioSpec spec = validateSpec(new ScenarioSelection(scenarioType, targetId, newMateriality));
     try {
       return engine.simulate(
-          snapshot(tenantId, userId), type, targetId, newMateriality, Instant.now());
+          snapshot(tenantId, userId),
+          spec.scenarioType(),
+          spec.targetId(),
+          spec.newMateriality(),
+          Instant.now());
     } catch (TargetNotFoundException e) {
       throw new ApiException(HttpStatus.NOT_FOUND, "TARGET_NOT_FOUND", message(e));
     } catch (TargetIneligibleException e) {
@@ -112,6 +116,99 @@ public class SimulationService {
       throw new ApiException(
           HttpStatus.UNPROCESSABLE_ENTITY, "SIMULATION_BOUNDS_EXCEEDED", message(e));
     }
+  }
+
+  /**
+   * One comparison of 2–4 scenarios (M3.17). Request shape — count, supported types, required
+   * targets, materiality only where the scenario takes it, and no exact duplicates — is validated
+   * before the snapshot load and rejected whole with an explicit error; there are no silent
+   * defaults. The tenant snapshot is then loaded once and each scenario runs sequentially through
+   * the same engine over that one immutable snapshot, so every scenario sees exactly the same
+   * loaded records. A scenario the engine refuses (target not found in this tenant, ineligible,
+   * bounds exceeded, or a materiality equal to the stored value) is reported as refused inside the
+   * comparison while the others complete; it is never rendered as zero or unaffected. Nothing is
+   * persisted and no audit event is written.
+   */
+  public Comparison compare(
+      UUID tenantId, UUID userId, @Nullable List<@Nullable ScenarioSelection> selections) {
+    if (selections == null
+        || selections.size() < ComparisonData.MIN_SCENARIOS
+        || selections.size() > ComparisonData.MAX_SCENARIOS) {
+      throw ApiException.validation(
+          "scenarios must contain between "
+              + ComparisonData.MIN_SCENARIOS
+              + " and "
+              + ComparisonData.MAX_SCENARIOS
+              + " scenarios");
+    }
+    List<ScenarioSpec> specs = new ArrayList<>();
+    Set<ScenarioSpec> seen = new HashSet<>();
+    for (int i = 0; i < selections.size(); i++) {
+      ScenarioSelection selection = selections.get(i);
+      if (selection == null) {
+        throw ApiException.validation("scenarios[" + i + "] must not be null");
+      }
+      ScenarioSpec spec;
+      try {
+        spec = validateSpec(selection);
+      } catch (ApiException e) {
+        throw ApiException.validation("scenarios[" + i + "]: " + e.getMessage());
+      }
+      if (!seen.add(spec)) {
+        throw ApiException.validation(
+            "scenarios["
+                + i
+                + "] duplicates an earlier scenario (same scenarioType, targetId and"
+                + " newMateriality); choose a distinct target or parameter");
+      }
+      specs.add(spec);
+    }
+    Snapshot snapshot = snapshot(tenantId, userId);
+    Instant generatedAt = Instant.now();
+    List<ScenarioOutcome> outcomes = new ArrayList<>();
+    for (ScenarioSpec spec : specs) {
+      try {
+        outcomes.add(
+            new ScenarioOutcome(
+                spec,
+                engine.simulate(
+                    snapshot,
+                    spec.scenarioType(),
+                    spec.targetId(),
+                    spec.newMateriality(),
+                    generatedAt),
+                null));
+      } catch (TargetNotFoundException e) {
+        outcomes.add(new ScenarioOutcome(spec, null, new Refusal("TARGET_NOT_FOUND", message(e))));
+      } catch (TargetIneligibleException e) {
+        outcomes.add(new ScenarioOutcome(spec, null, new Refusal("TARGET_INELIGIBLE", message(e))));
+      } catch (InvalidScenarioException e) {
+        outcomes.add(new ScenarioOutcome(spec, null, new Refusal("VALIDATION_FAILED", message(e))));
+      } catch (BoundsExceededException e) {
+        outcomes.add(
+            new ScenarioOutcome(spec, null, new Refusal("SIMULATION_BOUNDS_EXCEEDED", message(e))));
+      }
+    }
+    return comparison.compare(outcomes, UUID.randomUUID(), generatedAt, snapshot.totalRecords());
+  }
+
+  /** Shape validation shared by preview and comparison; no silent defaults. */
+  private static ScenarioSpec validateSpec(ScenarioSelection selection) {
+    ScenarioType type = parseScenarioType(selection.scenarioType());
+    if (selection.targetId() == null) {
+      throw ApiException.validation("targetId is required");
+    }
+    if (type.requiresMateriality()) {
+      if (selection.newMateriality() == null
+          || !SimulationData.MATERIALITY_OPTIONS.contains(selection.newMateriality())) {
+        throw ApiException.validation(
+            "newMateriality must be one of Material, Not Material for MATERIALITY_CHANGED");
+      }
+    } else if (selection.newMateriality() != null) {
+      throw ApiException.validation(
+          "newMateriality is only accepted for MATERIALITY_CHANGED, not for " + type.name());
+    }
+    return new ScenarioSpec(type, selection.targetId(), selection.newMateriality());
   }
 
   private static String message(RuntimeException e) {
