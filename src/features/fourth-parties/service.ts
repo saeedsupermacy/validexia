@@ -2,6 +2,7 @@
 import {
  concentrationApi,
  fourthPartiesApi,
+ trajectoryApi,
  type ApiArrangementFourthParty,
  type ApiClaimStatus,
  type ApiEvidenceLink,
@@ -14,6 +15,12 @@ import {
  type ApiConcentrationImpact,
  type ApiConcentrationOverview,
  type ConcentrationSort,
+ type ApiTrajectoryCoverage,
+ type ApiTrajectoryEntityHistory,
+ type ApiTrajectoryEvents,
+ type ApiTrajectoryOverview,
+ type ApiTrajectorySeries,
+ type TrajectoryMetric,
 } from './api';
 import { ensureTenantContext, type TenantContext } from '../../shared/api/session';
 import { normalizeApiError } from '../../shared/api/errorHandler';
@@ -339,3 +346,120 @@ export async function loadConcentrationImpact(
 
 /** HTTP status behind an API error, for distinct permission states. */
 export const apiErrorStatus = (error: unknown): number => normalizeApiError(error).status;
+
+
+/**
+ * Trajectory loaders (M3.9). Same fail-closed validation: coverage must be
+ * present and well-formed, and an incomplete history must never arrive
+ * with series points or net change attached — if it does, fail honestly
+ * instead of rendering a trend the server said to withhold. No demo
+ * history, ever.
+ */
+
+function parseCoverage(raw: unknown): ApiTrajectoryCoverage {
+ const record = asRecord(raw, 'trajectory coverage');
+ if (typeof record.complete !== 'boolean') {
+ throw new Error('trajectory coverage has an invalid complete flag');
+ }
+ requireNumber(record, 'relevantEventCount', 'trajectory coverage');
+ if (!Array.isArray(record.reasons) || !Array.isArray(record.conflicts)) {
+ throw new Error('trajectory coverage has invalid reasons or conflicts');
+ }
+ const integrity = asRecord(record.integrity, 'trajectory integrity');
+ if (typeof integrity.verified !== 'boolean') {
+ throw new Error('trajectory integrity has an invalid verified flag');
+ }
+ if (record.complete && record.reasons.length > 0) {
+ throw new Error('trajectory coverage claims complete with reasons attached');
+ }
+ return raw as ApiTrajectoryCoverage;
+}
+
+export async function loadTrajectoryOverview(
+ signal?: AbortSignal,
+): Promise<ApiTrajectoryOverview> {
+ await ensureTenantContext();
+ const overview = await trajectoryApi.overview(signal);
+ const record = asRecord(overview, 'trajectory overview');
+ const coverage = parseCoverage(record.coverage);
+ const current = asRecord(record.current, 'trajectory current counts');
+ for (const field of [
+ 'confirmedFourthParties',
+ 'confirmedVendorRelationships',
+ 'confirmedArrangementAssociations',
+ 'vendorAssociatedSystems',
+ ]) {
+ requireNumber(current, field, 'trajectory current counts');
+ }
+ if (!Array.isArray(record.netChanges) || !Array.isArray(record.notes)) {
+ throw new Error('trajectory overview has invalid netChanges or notes');
+ }
+ if (!coverage.complete && record.netChanges.length > 0) {
+ throw new Error('trajectory overview carries net change on incomplete history');
+ }
+ return overview;
+}
+
+export async function loadTrajectoryEvents(
+ filters: {
+ from?: string;
+ to?: string;
+ category?: string;
+ entityType?: string;
+ entityId?: string;
+ limit?: number;
+ offset?: number;
+ },
+ signal?: AbortSignal,
+): Promise<ApiTrajectoryEvents> {
+ await ensureTenantContext();
+ const result = await trajectoryApi.events(filters, signal);
+ const record = asRecord(result, 'trajectory events');
+ parseCoverage(record.coverage);
+ requireNumber(record, 'total', 'trajectory events');
+ if (!Array.isArray(record.events)) throw new Error('trajectory events is not a list');
+ for (const raw of record.events) {
+ const event = asRecord(raw, 'trajectory event');
+ requireNumber(event, 'seq', 'trajectory event');
+ requireString(event, 'at', 'trajectory event');
+ requireString(event, 'action', 'trajectory event');
+ requireString(event, 'category', 'trajectory event');
+ }
+ return result;
+}
+
+export async function loadTrajectorySeries(
+ metric: TrajectoryMetric,
+ range: { from?: string; to?: string },
+ signal?: AbortSignal,
+): Promise<ApiTrajectorySeries> {
+ await ensureTenantContext();
+ const series = await trajectoryApi.series(metric, range, signal);
+ const record = asRecord(series, 'trajectory series');
+ const coverage = parseCoverage(record.coverage);
+ if (!Array.isArray(record.points)) throw new Error('trajectory series points is not a list');
+ if (!coverage.complete && (record.points.length > 0 || record.netChange !== null)) {
+ throw new Error('trajectory series carries a trend on incomplete history');
+ }
+ for (const raw of record.points) {
+ const point = asRecord(raw, 'trajectory series point');
+ requireString(point, 'at', 'trajectory series point');
+ requireNumber(point, 'value', 'trajectory series point');
+ }
+ return series;
+}
+
+export async function loadTrajectoryEntityHistory(
+ entityType: string,
+ entityId: string,
+ signal?: AbortSignal,
+): Promise<ApiTrajectoryEntityHistory> {
+ await ensureTenantContext();
+ const history = await trajectoryApi.entityHistory(entityType, entityId, signal);
+ const record = asRecord(history, 'trajectory entity history');
+ parseCoverage(record.coverage);
+ if (!Array.isArray(record.events) || !Array.isArray(record.statusIntervals)) {
+ throw new Error('trajectory entity history has invalid events or intervals');
+ }
+ return history;
+}

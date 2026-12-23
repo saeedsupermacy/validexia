@@ -438,3 +438,133 @@ export const concentrationApi = {
  signal,
  }),
 };
+
+/**
+ * Risk Trajectory contract — mirrors TrajectoryController (backend,
+ * /api/v1/risk-trajectory) field for field (M3.9). Historical, read-only
+ * replay of audit events. Every response carries coverage; when history is
+ * incomplete, series points and net change are withheld by the server and
+ * only the timeline is shown. No score, no forecast.
+ */
+
+export type TrajectoryMetric =
+ | 'confirmed_fourth_parties'
+ | 'confirmed_vendor_relationships'
+ | 'confirmed_arrangement_associations'
+ | 'materiality_distribution'
+ | 'vendor_associated_systems';
+
+export interface ApiTrajectoryCoverage {
+ complete: boolean;
+ earliestEventAt: string | null;
+ latestEventAt: string | null;
+ relevantEventCount: number;
+ truncated: boolean;
+ integrity: { verified: boolean; firstBadSeq: number | null };
+ reasons: string[];
+ conflicts: string[];
+}
+
+export interface ApiTrajectoryOverview {
+ coverage: ApiTrajectoryCoverage;
+ current: {
+ confirmedFourthParties: number;
+ confirmedVendorRelationships: number;
+ confirmedArrangementAssociations: number;
+ distinctConfirmedVendors: number;
+ arrangementsWithConfirmedAssociation: number;
+ materialityDistribution: Record<string, number>;
+ vendorAssociatedSystems: number;
+ };
+ changeCountsByCategory: Record<string, number>;
+ netChanges: { metric: string; startValue: number; endValue: number; netChange: number }[];
+ notes: string[];
+}
+
+export interface ApiTrajectoryEvent {
+ seq: number;
+ at: string;
+ action: string;
+ category: string;
+ classification: string;
+ entityType: string;
+ entityId: string | null;
+ actorId: string | null;
+ fields: Record<string, string>;
+}
+
+export interface ApiTrajectoryEvents {
+ coverage: ApiTrajectoryCoverage;
+ events: ApiTrajectoryEvent[];
+ total: number;
+ limit: number;
+ offset: number;
+}
+
+export interface ApiTrajectorySeriesPoint {
+ at: string;
+ value: number;
+ distribution: Record<string, number> | null;
+}
+
+export interface ApiTrajectorySeries {
+ coverage: ApiTrajectoryCoverage;
+ metric: string;
+ from: string | null;
+ to: string | null;
+ bucketedDaily: boolean;
+ points: ApiTrajectorySeriesPoint[];
+ startValue: number | null;
+ endValue: number | null;
+ netChange: number | null;
+ explanation: string;
+}
+
+export interface ApiTrajectoryEntityHistory {
+ coverage: ApiTrajectoryCoverage;
+ entityType: string;
+ entityId: string;
+ currentStatus: string | null;
+ statusIntervals: { status: string; from: string; to: string | null }[];
+ events: ApiTrajectoryEvent[];
+ eventsTruncated: boolean;
+ distinctVendorSeries: ApiTrajectorySeriesPoint[] | null;
+ notes: string[];
+}
+
+export const trajectoryApi = {
+ overview: (signal?: AbortSignal) =>
+ api.get<ApiTrajectoryOverview>('/risk-trajectory/overview', { signal }),
+
+ events: (
+ filters: {
+ from?: string;
+ to?: string;
+ category?: string;
+ entityType?: string;
+ entityId?: string;
+ limit?: number;
+ offset?: number;
+ } = {},
+ signal?: AbortSignal,
+ ) =>
+ api.get<ApiTrajectoryEvents>('/risk-trajectory/events', {
+ params: paramsOf({ ...filters }),
+ signal,
+ }),
+
+ series: (
+ metric: TrajectoryMetric,
+ range: { from?: string; to?: string } = {},
+ signal?: AbortSignal,
+ ) =>
+ api.get<ApiTrajectorySeries>('/risk-trajectory/series', {
+ params: paramsOf({ metric, ...range }),
+ signal,
+ }),
+
+ entityHistory: (entityType: string, entityId: string, signal?: AbortSignal) =>
+ api.get<ApiTrajectoryEntityHistory>(`/risk-trajectory/entities/${entityType}/${entityId}`, {
+ signal,
+ }),
+};

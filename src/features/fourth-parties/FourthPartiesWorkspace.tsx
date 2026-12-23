@@ -29,6 +29,7 @@ import {
 } from './service';
 import { ClaimActions } from './ClaimActions';
 import { ConcentrationSection } from './ConcentrationSection';
+import { TrajectoryEntityHistory, TrajectorySection } from './TrajectorySection';
 import { LatestRequestScope } from '../access-grants/latestRequest';
 import { clearNavParams, getNavParams } from '../../shared/navigation';
 
@@ -281,6 +282,8 @@ export function FourthPartiesWorkspace() {
 
  <ConcentrationSection refreshKey={concentrationRefresh} />
 
+ <TrajectorySection refreshKey={concentrationRefresh} />
+
  <Card>
  <CardHeader className="border-b border-border px-6 py-4">
  <CardTitle className="text-sm font-bold uppercase tracking-wider">Fourth-party organizations</CardTitle>
@@ -511,6 +514,7 @@ export function FourthPartiesWorkspace() {
  </div>
  ))}
  </div>
+ <TrajectoryEntityHistory fourthPartyId={detail.entity.id} />
  </CardContent>
  </Card>
  )}
