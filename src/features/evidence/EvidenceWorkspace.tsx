@@ -7,7 +7,6 @@ import {
 import { Card, CardContent, Button, EmptyState, Eyebrow} from '../../shared/ui/core';
 import { NetworkErrorBanner, PermissionErrorModal, ExpiredSessionModal } from '../../shared/ui/ErrorStates';
 import { navigateTo, getNavParams, clearNavParams } from '../../shared/navigation';
-import { auditStore } from '../audit/auditStore';
 import { Dialog } from '../../shared/ui/Dialog';
 import { DeepLinkBanner } from '../../shared/ui/DeepLinkBanner';
 import {
@@ -135,7 +134,6 @@ export function EvidenceWorkspace() {
  owner: 'Unassigned',
  });
  setRecords(getEvidence());
- auditStore.appendRecord('Current User', 'EVIDENCE_UPLOADED', newRec.id, `Uploaded "${uploadFile.name}" for ${uploadVendor}`);
  recordMaterialChange({
  objectName: uploadVendor,
  objectType: 'Evidence',

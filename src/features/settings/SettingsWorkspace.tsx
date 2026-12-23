@@ -6,7 +6,6 @@ import {
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent, Button, Eyebrow} from '../../shared/ui/core';
 import { NetworkErrorBanner, PermissionErrorModal, ExpiredSessionModal } from '../../shared/ui/ErrorStates';
-import { auditStore } from '../audit/auditStore';
 
 export type SettingsCategory = 
  | 'Organization' 
@@ -79,7 +78,6 @@ export function SettingsWorkspace() {
  localStorage.setItem('vx-masterApiKey', apiKey);
  localStorage.setItem('vx-ipWhitelist', ipWhitelist);
  } catch { /* storage unavailable */ }
- auditStore.appendRecord('Current User', 'SETTINGS_UPDATED', 'tenant-settings', 'Organization and governance settings saved');
  setSavedToast(true);
  setTimeout(() => setSavedToast(false), 3000);
  };

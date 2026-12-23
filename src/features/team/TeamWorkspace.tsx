@@ -8,7 +8,6 @@ import {
 import { Card, CardContent, Button, Eyebrow} from '../../shared/ui/core';
 import { NetworkErrorBanner, PermissionErrorModal, ExpiredSessionModal } from '../../shared/ui/ErrorStates';
 import { getNavParams, clearNavParams } from '../../shared/navigation';
-import { auditStore } from '../audit/auditStore';
 import { Dialog } from '../../shared/ui/Dialog';
 
 export type UserRole = 'Admin' | 'Analyst' | 'Viewer' | 'Custom';
@@ -541,7 +540,6 @@ export function TeamWorkspace() {
  lastActivity: 'Invited just now',
  };
  setMembers(prev => [...prev, newMember]);
- auditStore.appendRecord('Current User', 'TEAM_INVITE_SENT', inviteEmail.trim(), `Invited as ${selectedRole}${newMember.customRoleName ? ` (${newMember.customRoleName})` : ''}`);
  setInviteEmail('');
  setCustomRoleInput('');
  }
