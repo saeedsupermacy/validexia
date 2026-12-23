@@ -246,6 +246,13 @@ public class ArrangementController {
             && serverMessage.contains("owner is not a member of the tenant")) {
           return ApiException.validation("owner is not a member of the tenant");
         }
+        if (serverMessage != null
+            && serverMessage.contains(
+                "arrangement has fourth-party associations for a different vendor")) {
+          return ApiException.validation(
+              "vendor cannot change while fourth-party associations link this arrangement to"
+                  + " another vendor's relationships");
+        }
       }
     }
     return ApiException.validation("the request violates a data constraint");
