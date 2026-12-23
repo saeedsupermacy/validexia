@@ -89,14 +89,33 @@ public class AuditService {
     }
   }
 
-  /** Chain verification through the read-only definer function. */
+  /**
+   * Chain verification through the read-only definer function. Since V23 the function fails closed
+   * unless the transaction tenant context matches the requested chain, so establish that context
+   * exactly as {@link #append} does (joining any surrounding transaction), restoring any previous
+   * explicit context afterwards.
+   */
   public ChainVerification verifyChain(String tenantKey) {
-    return jdbc.queryForObject(
-        "SELECT ok, first_bad_seq FROM public.audit_verify_chain(?)",
-        (rs, rowNum) ->
-            new ChainVerification(
-                rs.getBoolean("ok"),
-                rs.getObject("first_bad_seq") == null ? null : rs.getLong("first_bad_seq")),
-        tenantKey);
+    TenantContext.Values previous = TenantContext.current().orElse(null);
+    TenantContext.set(SYSTEM_TENANT.equals(tenantKey) ? null : tenantKey, null);
+    try {
+      return transactions.execute(
+          tx ->
+              jdbc.queryForObject(
+                  "SELECT ok, first_bad_seq FROM public.audit_verify_chain(?)",
+                  (rs, rowNum) ->
+                      new ChainVerification(
+                          rs.getBoolean("ok"),
+                          rs.getObject("first_bad_seq") == null
+                              ? null
+                              : rs.getLong("first_bad_seq")),
+                  tenantKey));
+    } finally {
+      if (previous == null) {
+        TenantContext.clear();
+      } else {
+        TenantContext.set(previous.tenantId(), previous.userId());
+      }
+    }
   }
 }
