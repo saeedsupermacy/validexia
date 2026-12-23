@@ -157,7 +157,7 @@ class DocumentsFlowTest {
                 .header("Authorization", "Bearer " + token)
                 .header("X-Tenant-Id", tenantId))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.total").value(1));
+        .andExpect(jsonPath("$.length()").value(1));
   }
 
   @Test
@@ -413,8 +413,7 @@ class DocumentsFlowTest {
                 .header("Authorization", "Bearer " + token)
                 .header("X-Tenant-Id", tenantId))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.total").value(0))
-        .andExpect(jsonPath("$.items.length()").value(0));
+        .andExpect(jsonPath("$.length()").value(0));
   }
 
   @Test
@@ -437,8 +436,7 @@ class DocumentsFlowTest {
                 .header("Authorization", "Bearer " + token)
                 .header("X-Tenant-Id", tenantId))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.total").value(0))
-        .andExpect(jsonPath("$.items.length()").value(0));
+        .andExpect(jsonPath("$.length()").value(0));
   }
 
   @Test
