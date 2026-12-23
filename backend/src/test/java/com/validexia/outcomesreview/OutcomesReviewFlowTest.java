@@ -473,7 +473,7 @@ class OutcomesReviewFlowTest {
             planId,
             "REMEDIATION_PLAN_CREATE",
             findingId,
-            "{\"title\":\"Fix MFA\",\"description\":\"private working note\","
+            "{\"title\":\"Fix MFA\",\"description\":\"Enforce MFA for admins\","
                 + "\"ownerUserId\":\""
                 + f.memberId()
                 + "\"}");
@@ -555,7 +555,7 @@ class OutcomesReviewFlowTest {
             planId,
             "MONITORING_OWNER_ASSIGN",
             monitoringId,
-            "{\"newOwnerUserId\":\"" + f.member2Id() + "\",\"reason\":\"rotation\"}");
+            "{\"newOwnerUserId\":\"" + f.member2Id() + "\",\"reason\":\"private working note\"}");
     String blockedInstruction = lastInstructionId(detail);
     authorize(f, planId, blockedInstruction);
     execute(f, f.member(), planId, blockedInstruction);
@@ -665,6 +665,11 @@ class OutcomesReviewFlowTest {
             .get("redactedParameterKeys")
             .toString()
             .contains("description"));
+    assertTrue(
+        findById(instructions, "id", blockedInstruction)
+            .get("redactedParameterKeys")
+            .toString()
+            .contains("reason"));
     // Authorization and execution actors stay distinct.
     JsonNode created = findById(instructions, "id", createInstruction);
     assertEquals(f.adminAId().toString(), created.get("authorizedByUserId").asText());
