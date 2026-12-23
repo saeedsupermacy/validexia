@@ -89,6 +89,7 @@ export function parseReview(raw: unknown): ApiOutcomeReview {
  'evidence',
  'outstanding',
  'effectiveness',
+ 'assessments',
  'coverage',
  'limitations',
  ]) {

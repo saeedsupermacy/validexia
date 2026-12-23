@@ -12,6 +12,7 @@ import {
  userLabel,
 } from '../remediation/service';
 import { ScenarioDecisionPackages } from '../scenario-decisions/ScenarioDecisionPackages';
+import { OutcomeAssessmentsPanel } from '../outcome-assessments/OutcomeAssessmentsPanel';
 
 /**
  * Real Decisions workspace (M3.13) — read-only history of human remediation
@@ -120,6 +121,18 @@ export function DecisionsWorkspace() {
  )}
  </CardContent>
  </Card>
+
+ <div>
+ <h3 className="text-lg font-semibold text-text-primary mt-2">
+ Outcome effectiveness review
+ </h3>
+ <p className="text-sm text-text-secondary mt-1 max-w-2xl">
+ Pending human outcome assessments awaiting an independent manager decision, with their
+ proposed conclusions, evidence, and limitations. The submitter can never decide their own
+ assessment; approving records a human conclusion only and establishes no causality.
+ </p>
+ <OutcomeAssessmentsPanel tenant={tenant} />
+ </div>
 
  <div>
  <h3 className="text-lg font-semibold text-text-primary mt-2">Scenario decision packages</h3>

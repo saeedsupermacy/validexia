@@ -43,10 +43,11 @@ class TenantAuthorizationAssuranceTest {
   /**
    * Definer functions that legitimately run before/outside a tenant context: identity directory
    * (subject-keyed, trusted subject comes from the verified token), session/webhook bookkeeping,
-   * the hard-coded retention purge, the pure audit hash helpers, and the M3.18 package and M3.19
-   * execution immutability/append-only trigger guards (they only compare OLD/NEW or raise, access
-   * no tables, and are not executable by the app role). Anything else must reference {@code
-   * app.tenant_id} (fail-closed guard). Adding a name here requires a security review.
+   * the hard-coded retention purge, the pure audit hash helpers, and the M3.18 package, M3.19
+   * execution, and M3.21 outcome-assessment immutability/append-only trigger guards (they only
+   * compare OLD/NEW or raise, access no tables, and are not executable by the app role). Anything
+   * else must reference {@code app.tenant_id} (fail-closed guard). Adding a name here requires a
+   * security review.
    */
   private static final Set<String> CONTEXT_FREE_FUNCTIONS =
       Set.of(
@@ -70,6 +71,8 @@ class TenantAuthorizationAssuranceTest {
           "scenario_execution_history_append_only_guard",
           "scenario_execution_instructions_guard",
           "scenario_execution_plans_guard",
+          "outcome_assessment_history_append_only_guard",
+          "outcome_assessments_guard",
           "sync_user_profile");
 
   private JdbcTemplate appSession() throws Exception {
@@ -206,6 +209,8 @@ class TenantAuthorizationAssuranceTest {
             "audit_encode_text",
             "audit_event_hash",
             "audit_events_chain_trigger",
+            "outcome_assessment_history_append_only_guard",
+            "outcome_assessments_guard",
             "scenario_decision_history_append_only_guard",
             "scenario_decision_packages_immutable_guard",
             "scenario_execution_history_append_only_guard",

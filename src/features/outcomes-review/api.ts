@@ -322,6 +322,30 @@ export interface ApiCoverage {
  complete: boolean;
 }
 
+export interface ApiAssessmentSummary {
+ id: string;
+ executionPlanId: string;
+ approvedSubmissionVersion: number;
+ scopeType: string;
+ status: string;
+ submissionVersion: number;
+ assessorUserId: string;
+ submittedByUserId: string | null;
+ submittedAt: string | null;
+ observedClassification: string | null;
+ proposedConclusion: string | null;
+ approvedConclusion: string | null;
+ reviewerUserId: string | null;
+ reviewedAt: string | null;
+ decisionType: string | null;
+ evidenceCount: number;
+ limitations: string[];
+ limitationNote: string | null;
+ causalAttribution: string;
+ createdAt: string;
+ updatedAt: string;
+}
+
 export interface ApiOutcomeReview {
  decisionContext: ApiDecisionContext;
  executionSummary: ApiExecutionSummary;
@@ -332,6 +356,7 @@ export interface ApiOutcomeReview {
  evidence: ApiEvidenceRef[];
  outstanding: ApiOutstandingItem[];
  effectiveness: ApiEffectiveness;
+ assessments: ApiAssessmentSummary[];
  coverage: ApiCoverage;
  limitations: string[];
  generatedAt: string;

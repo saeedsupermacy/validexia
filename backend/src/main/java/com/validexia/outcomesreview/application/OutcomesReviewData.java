@@ -384,6 +384,35 @@ public final class OutcomesReviewData {
   public record Coverage(
       List<CoverageSection> sections, List<String> unavailable, boolean complete) {}
 
+  /**
+   * One human outcome assessment (M3.21) for this package, displayed separately from the derived
+   * outcomes above: the proposed conclusion is the assessor's, {@code approvedConclusion} exists
+   * only after an independent reviewer approves the exact submitted version, and neither rewrites
+   * any execution or operational state. Causal attribution is always NOT_ESTABLISHED.
+   */
+  public record AssessmentSummary(
+      UUID id,
+      UUID executionPlanId,
+      int approvedSubmissionVersion,
+      String scopeType,
+      String status,
+      int submissionVersion,
+      UUID assessorUserId,
+      @Nullable UUID submittedByUserId,
+      @Nullable Instant submittedAt,
+      @Nullable String observedClassification,
+      @Nullable String proposedConclusion,
+      @Nullable String approvedConclusion,
+      @Nullable UUID reviewerUserId,
+      @Nullable Instant reviewedAt,
+      @Nullable String decisionType,
+      long evidenceCount,
+      List<String> limitations,
+      @Nullable String limitationNote,
+      String causalAttribution,
+      Instant createdAt,
+      Instant updatedAt) {}
+
   /** The full read-only review for one package. */
   public record Review(
       DecisionContext decisionContext,
@@ -395,6 +424,7 @@ public final class OutcomesReviewData {
       List<EvidenceRef> evidence,
       List<OutstandingItem> outstanding,
       Effectiveness effectiveness,
+      List<AssessmentSummary> assessments,
       Coverage coverage,
       List<String> limitations,
       Instant generatedAt) {}
@@ -405,6 +435,7 @@ public final class OutcomesReviewData {
       ExecutionSummary executionSummary,
       List<OutstandingItem> outstanding,
       Effectiveness effectiveness,
+      List<AssessmentSummary> assessments,
       Coverage coverage,
       List<String> limitations,
       Instant generatedAt) {}

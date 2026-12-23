@@ -18,6 +18,13 @@ import {
  REVIEW_OUTCOME_LABELS,
 } from '../monitoring/service';
 import { ACTION_LABELS, HISTORY_EVENT_LABELS } from '../scenario-execution/service';
+import { OutcomeAssessmentsPanel } from '../outcome-assessments/OutcomeAssessmentsPanel';
+import {
+ CONCLUSION_LABELS as ASSESSMENT_CONCLUSION_LABELS,
+ LIMITATION_LABELS as ASSESSMENT_LIMITATION_LABELS,
+ OBSERVED_LABELS as ASSESSMENT_OBSERVED_LABELS,
+ STATUS_LABELS as ASSESSMENT_STATUS_LABELS,
+} from '../outcome-assessments/service';
 import type {
  ApiInstructionReview,
  ApiOutcomeReview,
@@ -453,6 +460,50 @@ export function OutcomesReviewPanel({
  </div>
 
  <div>
+ <h4 className="text-sm font-semibold text-text-primary m-0">
+ Human effectiveness assessments (separate from derived outcomes)
+ </h4>
+ <p className="text-xs text-text-secondary mt-1 mb-0">
+ A human assessor's structured observation and proposed conclusion, independently
+ reviewed. An approved conclusion is a human conclusion, not an execution result; it
+ changes no operational record and causal attribution remains NOT ESTABLISHED.
+ </p>
+ {review.assessments.length === 0 && (
+ <p className="text-sm text-text-secondary mt-1 mb-0">
+ No outcome assessment exists for this package yet.
+ </p>
+ )}
+ {review.assessments.map(item => (
+ <Card key={item.id}>
+ <div className="p-4">
+ <p className="text-sm m-0">
+ <StatusBadge
+ status={item.status === 'APPROVED' ? 'success' : item.status === 'REJECTED' ? 'critical' : 'warning'}
+ label={ASSESSMENT_STATUS_LABELS[item.status] ?? item.status}
+ />{' '}
+ {item.approvedConclusion
+ ? <>Approved conclusion <strong>{ASSESSMENT_CONCLUSION_LABELS[item.approvedConclusion] ?? item.approvedConclusion}</strong> by {userLabel(item.reviewerUserId, tenant)} at {formatInstant(item.reviewedAt)}</>
+ : <>Proposed conclusion <strong>{item.proposedConclusion ? ASSESSMENT_CONCLUSION_LABELS[item.proposedConclusion] ?? item.proposedConclusion : 'not recorded'}</strong> (not approved)</>}
+ </p>
+ <p className="text-xs text-text-secondary mt-1 mb-0">
+ Scope {item.scopeType} · approved submission #{item.approvedSubmissionVersion}
+ {' '}· assessment submission #{item.submissionVersion} · assessor {userLabel(item.assessorUserId, tenant)}
+ {item.submittedByUserId ? ` · submitted by ${userLabel(item.submittedByUserId, tenant)} at ${formatInstant(item.submittedAt)}` : ''}
+ {' '}· observed {item.observedClassification ? ASSESSMENT_OBSERVED_LABELS[item.observedClassification] ?? item.observedClassification : 'not recorded'}
+ {' '}· evidence documents {item.evidenceCount} · causal attribution NOT ESTABLISHED
+ </p>
+ {item.limitations.length > 0 && (
+ <p className="text-xs text-text-secondary mt-1 mb-0">
+ Limitations: {item.limitations.map(code => ASSESSMENT_LIMITATION_LABELS[code] ?? code).join(', ')}
+ {item.limitationNote ? ` — ${item.limitationNote}` : ''}
+ </p>
+ )}
+ </div>
+ </Card>
+ ))}
+ </div>
+
+ <div>
  <h4 className="text-sm font-semibold text-text-primary m-0">Outstanding &amp; unknown</h4>
  {review.outstanding.length === 0 && (
  <p className="text-sm text-text-secondary mt-1 mb-0">Nothing outstanding is recorded.</p>
@@ -498,6 +549,30 @@ export function OutcomesReviewPanel({
  </>
  )}
  </div>
+
+ <OutcomeAssessmentsPanel
+ packageId={packageId}
+ tenant={tenant}
+ scopeOptions={{
+ plans: summary.plans.map(plan => ({
+ id: plan.id, status: plan.status,
+ approvedSubmissionVersion: plan.approvedSubmissionVersion,
+ })),
+ instructions: review.instructions.map(instruction => ({
+ id: instruction.id, planId: instruction.planId,
+ label: ACTION_LABELS[instruction.actionType] ?? instruction.actionType,
+ status: instruction.actualStatus,
+ })),
+ remediation: review.remediation.map(plan => ({
+ planId: plan.planId, title: plan.title, status: plan.status,
+ })),
+ monitoring: review.monitoring.map(record => ({
+ recordId: record.recordId,
+ label: record.targetLabel ?? record.targetType,
+ status: record.status,
+ })),
+ }}
+ />
  </div>
  )}
  </div>
