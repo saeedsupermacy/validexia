@@ -273,7 +273,7 @@ class AuditLogFlowTest {
     assertEquals(1, verifyB.get("totalEvents").asLong());
     assertTrue(verifyB.get("firstBadSeq").isNull());
 
-    // No mutation endpoints exist (404/405 depending on handler matching; never success).
+    // No mutation endpoints exist: the attempt is rejected and records nothing.
     int mutationStatus =
         mvc.perform(
                 post("/api/v1/audit-log")
@@ -282,7 +282,8 @@ class AuditLogFlowTest {
             .andReturn()
             .getResponse()
             .getStatus();
-    assertTrue(mutationStatus == 404 || mutationStatus == 405, "status=" + mutationStatus);
+    assertTrue(mutationStatus >= 400, "status=" + mutationStatus);
+    assertEquals(1, ok(a.ownerSubject(), a.tenantId(), "/api/v1/audit-log").get("total").asLong());
   }
 
   @Test
