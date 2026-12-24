@@ -21,6 +21,7 @@ import { ACTION_LABELS, HISTORY_EVENT_LABELS } from '../scenario-execution/servi
 import { OutcomeAssessmentsPanel } from '../outcome-assessments/OutcomeAssessmentsPanel';
 import {
  CONCLUSION_LABELS as ASSESSMENT_CONCLUSION_LABELS,
+ FOLLOW_UP_TRIGGER_LABELS as ASSESSMENT_TRIGGER_LABELS,
  LIMITATION_LABELS as ASSESSMENT_LIMITATION_LABELS,
  OBSERVED_LABELS as ASSESSMENT_OBSERVED_LABELS,
  STATUS_LABELS as ASSESSMENT_STATUS_LABELS,
@@ -473,6 +474,23 @@ export function OutcomesReviewPanel({
  No outcome assessment exists for this package yet.
  </p>
  )}
+ {review.assessments.length > 0 && (
+ <p className="text-xs text-text-secondary mt-1 mb-0">
+ {review.assessmentLineage.note}
+ {review.assessmentLineage.latestApprovedAssessmentId
+ ? ` Latest approved: ${review.assessmentLineage.latestApprovedAssessmentId.slice(0, 8)}….`
+ : ' No approved conclusion yet.'}
+ {review.assessmentLineage.previousApprovedAssessmentId
+ ? ` Previous approved: ${review.assessmentLineage.previousApprovedAssessmentId.slice(0, 8)}….`
+ : ''}
+ {review.assessmentLineage.latestSubmittedAssessmentId
+ ? ` Latest submitted: ${review.assessmentLineage.latestSubmittedAssessmentId.slice(0, 8)}….`
+ : ''}
+ {review.assessmentLineage.pendingAssessmentIds.length > 0
+ ? ` Pending review: ${review.assessmentLineage.pendingAssessmentIds.map(id => `${id.slice(0, 8)}…`).join(', ')} (pending is never an approved conclusion).`
+ : ''}
+ </p>
+ )}
  {review.assessments.map(item => (
  <Card key={item.id}>
  <div className="p-4">
@@ -492,6 +510,26 @@ export function OutcomesReviewPanel({
  {' '}· observed {item.observedClassification ? ASSESSMENT_OBSERVED_LABELS[item.observedClassification] ?? item.observedClassification : 'not recorded'}
  {' '}· evidence documents {item.evidenceCount} · causal attribution NOT ESTABLISHED
  </p>
+ {item.parentAssessmentId && (
+ <p className="text-xs text-text-secondary mt-1 mb-0">
+ Follow-up of assessment {item.parentAssessmentId.slice(0, 8)}… submission
+ #{item.parentSubmissionVersion} · trigger{' '}
+ {item.followUpTrigger
+ ? ASSESSMENT_TRIGGER_LABELS[item.followUpTrigger] ?? item.followUpTrigger
+ : 'not recorded'}
+ {item.followUpReason ? ` — ${item.followUpReason}` : ''}
+ {item.evidenceAddedCount !== null
+ ? ` · evidence documents added vs parent: ${item.evidenceAddedCount}`
+ : ' · evidence additions unavailable in this bounded read'}
+ {review.assessmentLineage.pendingAssessmentIds.includes(item.id)
+ ? ' · pending — the latest approved conclusion above still stands'
+ : ''}
+ {review.assessmentLineage.latestApprovedAssessmentId === item.id
+ ? ' · latest approved conclusion' : ''}
+ {review.assessmentLineage.previousApprovedAssessmentId === item.id
+ ? ' · previous approved conclusion (preserved, not invalidated)' : ''}
+ </p>
+ )}
  {item.limitations.length > 0 && (
  <p className="text-xs text-text-secondary mt-1 mb-0">
  Limitations: {item.limitations.map(code => ASSESSMENT_LIMITATION_LABELS[code] ?? code).join(', ')}

@@ -4,6 +4,7 @@ import com.validexia.outcomeassessment.application.OutcomeAssessmentData.Assessm
 import com.validexia.outcomeassessment.application.OutcomeAssessmentData.AssessmentVersion;
 import com.validexia.outcomeassessment.application.OutcomeAssessmentData.Decision;
 import com.validexia.outcomeassessment.application.OutcomeAssessmentData.Evidence;
+import com.validexia.outcomeassessment.application.OutcomeAssessmentData.FollowUpEligibility;
 import com.validexia.outcomeassessment.application.OutcomeAssessmentData.ListQuery;
 import com.validexia.platform.tenancy.TenantContext;
 import java.sql.ResultSet;
@@ -24,11 +25,12 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * The outcome-assessment module's only door to its tables. Every method calls a SECURITY DEFINER
- * function from migration V30; the application role holds no direct grants on the assessment
- * tables. Each call runs through the tenant-aware transaction manager with the tenant context set
- * first, so {@code app.tenant_id} / {@code app.user_id} are the transaction's first settings and
- * the functions' fail-closed guards see them. When the service already runs inside a transaction
- * these calls join it (REQUIRED propagation), so a mutation and its audit append commit together.
+ * function from migration V30, extended by V31 follow-up lineage; the application role holds no
+ * direct grants on the assessment tables. Each call runs through the tenant-aware transaction
+ * manager with the tenant context set first, so {@code app.tenant_id} / {@code app.user_id} are the
+ * transaction's first settings and the functions' fail-closed guards see them. When the service
+ * already runs inside a transaction these calls join it (REQUIRED propagation), so a mutation and
+ * its audit append commit together.
  */
 @Repository
 public class OutcomeAssessmentRepository {
@@ -141,6 +143,71 @@ public class OutcomeAssessmentRepository {
                         requireInstant(rs.getObject("linked_at", OffsetDateTime.class))),
                 tenantId,
                 assessmentId));
+  }
+
+  public FollowUpEligibility followUpEligibility(UUID tenantId, UUID userId, UUID assessmentId) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            jdbc.queryForObject(
+                "SELECT * FROM public.get_outcome_assessment_follow_up_eligibility(?, ?)",
+                (rs, row) -> {
+                  java.sql.Array reasons = rs.getArray("reasons");
+                  List<String> reasonList =
+                      reasons == null
+                          ? List.of()
+                          : java.util.Arrays.asList((String[]) reasons.getArray());
+                  int parentVersion = rs.getInt("parent_submission_version");
+                  return new FollowUpEligibility(
+                      rs.getBoolean("eligible"),
+                      reasonList,
+                      rs.getString("parent_status"),
+                      rs.wasNull() ? null : parentVersion,
+                      rs.getString("latest_decision_type"));
+                },
+                tenantId,
+                assessmentId));
+  }
+
+  public UUID createFollowUp(
+      UUID tenantId,
+      UUID userId,
+      UUID parentAssessmentId,
+      String followUpTrigger,
+      String followUpReason,
+      JsonNode followUpSourceRefs,
+      JsonNode content) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            jdbc.queryForObject(
+                "SELECT public.create_outcome_assessment_follow_up(?, ?, ?, ?,"
+                    + " CAST(? AS jsonb), CAST(? AS jsonb), ?)",
+                UUID.class,
+                tenantId,
+                parentAssessmentId,
+                followUpTrigger,
+                followUpReason,
+                json.writeValueAsString(followUpSourceRefs),
+                json.writeValueAsString(content),
+                userId));
+  }
+
+  public List<AssessmentRow> listLineage(
+      UUID tenantId, UUID userId, UUID assessmentId, int limit, int offset) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            jdbc.query(
+                "SELECT * FROM public.list_outcome_assessment_lineage(?, ?, ?, ?)",
+                (rs, row) -> new AssessmentRow(mapAssessment(rs), rs.getLong("total_count")),
+                tenantId,
+                assessmentId,
+                limit,
+                offset));
   }
 
   public UUID createAssessment(
@@ -276,6 +343,13 @@ public class OutcomeAssessmentRepository {
         rs.getString("status"),
         rs.getObject("assessor_user_id", UUID.class),
         rs.getObject("supersedes_assessment_id", UUID.class),
+        rs.getObject("parent_assessment_id", UUID.class),
+        nullableInt(rs, "parent_submission_version"),
+        rs.getString("parent_status"),
+        rs.getString("follow_up_trigger"),
+        rs.getString("follow_up_reason"),
+        parseJson(rs.getString("follow_up_source_refs")),
+        rs.getLong("follow_up_count"),
         parseJson(rs.getString("content")),
         rs.getString("observed_classification"),
         rs.getString("conclusion"),
@@ -286,6 +360,7 @@ public class OutcomeAssessmentRepository {
         rs.getObject("withdrawn_by_user_id", UUID.class),
         toInstant(rs.getObject("withdrawn_at", OffsetDateTime.class)),
         rs.getLong("evidence_count"),
+        parseUuidList(rs.getString("evidence_document_ids")),
         rs.getString("latest_decision_type"),
         rs.getObject("latest_decided_by_user_id", UUID.class),
         toInstant(rs.getObject("latest_decided_at", OffsetDateTime.class)),
@@ -304,6 +379,22 @@ public class OutcomeAssessmentRepository {
         rs.getString("reason"),
         rs.getObject("decided_by_user_id", UUID.class),
         requireInstant(rs.getObject("decided_at", OffsetDateTime.class)));
+  }
+
+  private static @Nullable Integer nullableInt(ResultSet rs, String column) throws SQLException {
+    int value = rs.getInt(column);
+    return rs.wasNull() ? null : value;
+  }
+
+  private List<UUID> parseUuidList(@Nullable String value) {
+    if (value == null) {
+      return List.of();
+    }
+    List<UUID> ids = new java.util.ArrayList<>();
+    for (JsonNode node : json.readTree(value)) {
+      ids.add(UUID.fromString(node.asText()));
+    }
+    return List.copyOf(ids);
   }
 
   private JsonNode parseJson(@Nullable String value) {

@@ -210,6 +210,7 @@ class TenantAuthorizationAssuranceTest {
             "audit_event_hash",
             "audit_events_chain_trigger",
             "outcome_assessment_history_append_only_guard",
+            "outcome_assessment_lineage_guard",
             "outcome_assessments_guard",
             "scenario_decision_history_append_only_guard",
             "scenario_decision_packages_immutable_guard",

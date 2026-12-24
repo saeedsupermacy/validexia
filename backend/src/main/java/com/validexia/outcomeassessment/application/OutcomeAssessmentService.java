@@ -6,8 +6,12 @@ import com.validexia.outcomeassessment.application.OutcomeAssessmentData.Assessm
 import com.validexia.outcomeassessment.application.OutcomeAssessmentData.DecisionPage;
 import com.validexia.outcomeassessment.application.OutcomeAssessmentData.Detail;
 import com.validexia.outcomeassessment.application.OutcomeAssessmentData.Evidence;
+import com.validexia.outcomeassessment.application.OutcomeAssessmentData.EvidenceComparison;
+import com.validexia.outcomeassessment.application.OutcomeAssessmentData.FollowUpEligibility;
+import com.validexia.outcomeassessment.application.OutcomeAssessmentData.LineagePage;
 import com.validexia.outcomeassessment.application.OutcomeAssessmentData.ListQuery;
 import com.validexia.outcomeassessment.application.OutcomeAssessmentData.Page;
+import com.validexia.outcomeassessment.application.OutcomeAssessmentData.ParentContext;
 import com.validexia.outcomeassessment.infrastructure.OutcomeAssessmentRepository;
 import com.validexia.platform.errors.ApiException;
 import com.validexia.platform.security.ReviewerRole;
@@ -48,6 +52,14 @@ import tools.jackson.databind.node.ObjectNode;
  *       changes on the exact submitted version (self-decision is blocked here and in the database).
  *       Rejection and changes require a reason.
  * </ul>
+ *
+ * <p>M3.23 follow-up reassessment reuses this exact lifecycle: a follow-up is a new assessment
+ * linked to the parent's exact decided submission version with a controlled trigger, a bounded
+ * reason, and identified source records; package/plan/scope are inherited, evidence is deliberately
+ * re-selected (never auto-copied), the structured comparison is required before submission, and
+ * independent review (never the submitter) decides it like any assessment. The parent's content,
+ * versions, decisions, evidence, and approval are never rewritten, and a pending follow-up never
+ * displaces the latest approved conclusion.
  *
  * <p>Conclusion-evidence minimums are enforced here and again in the database at submission:
  * unsupported conclusions are refused with a specific reason, never silently downgraded, and
@@ -106,11 +118,38 @@ public class OutcomeAssessmentService {
           "conclusion",
           "conclusionExplanation",
           "remainingGap",
+          "comparison",
           "causalAttribution");
   private static final Set<String> SOURCE_KEYS =
       Set.of("available", "description", "sourceType", "sourceId", "sourceLabel", "observedDate");
   private static final Set<String> TYPED_SOURCE_TYPES =
       Set.of("DOCUMENT", "REMEDIATION_PLAN", "MONITORING_RECORD", "INSTRUCTION", "RISK_EVENT");
+  static final Set<String> FOLLOW_UP_TRIGGERS =
+      Set.of(
+          "NEW_EVIDENCE",
+          "CHANGED_OPERATIONAL_CONDITION",
+          "NEW_MONITORING_OBSERVATION",
+          "REMEDIATION_STATUS_CHANGE",
+          "PREVIOUSLY_UNAVAILABLE_SOURCE",
+          "CONTRADICTORY_EVIDENCE",
+          "CORRECTION_TO_PRIOR_ASSESSMENT",
+          "OTHER_DOCUMENTED_REASON");
+  private static final Set<String> TRIGGERS_REQUIRING_SOURCES =
+      Set.of(
+          "NEW_EVIDENCE",
+          "NEW_MONITORING_OBSERVATION",
+          "PREVIOUSLY_UNAVAILABLE_SOURCE",
+          "CONTRADICTORY_EVIDENCE");
+  private static final Set<String> FOLLOW_UP_SOURCE_TYPES =
+      Set.of(
+          "DOCUMENT",
+          "REMEDIATION_PLAN",
+          "MONITORING_RECORD",
+          "INSTRUCTION",
+          "RISK_EVENT",
+          "MANUAL_OBSERVATION");
+  private static final Set<String> COMPARISON_KEYS =
+      Set.of("newInformation", "changed", "unchanged", "unknown", "justification");
 
   private final OutcomeAssessmentRepository assessments;
   private final AuditService audit;
@@ -142,6 +181,44 @@ public class OutcomeAssessmentService {
 
   public Detail detail(UUID tenantId, UUID userId, UUID assessmentId) {
     Assessment assessment = requireAssessment(tenantId, userId, assessmentId);
+    List<Evidence> evidence = call(() -> assessments.listEvidence(tenantId, userId, assessmentId));
+    ParentContext parent = null;
+    EvidenceComparison evidenceComparison = null;
+    UUID parentAssessmentId = assessment.parentAssessmentId();
+    if (parentAssessmentId != null) {
+      Assessment parentAssessment = requireAssessment(tenantId, userId, parentAssessmentId);
+      AssessmentVersion pinnedVersion =
+          call(() -> assessments.listVersions(tenantId, userId, parentAssessmentId)).stream()
+              .filter(
+                  version ->
+                      assessment.parentSubmissionVersion() != null
+                          && version.submissionVersion() == assessment.parentSubmissionVersion())
+              .findFirst()
+              .orElse(null);
+      OutcomeAssessmentData.Decision pinnedDecision =
+          call(() -> assessments.listDecisions(tenantId, userId, parentAssessmentId, 500, 0))
+              .stream()
+              .map(OutcomeAssessmentRepository.DecisionRow::decision)
+              .filter(
+                  decision ->
+                      assessment.parentSubmissionVersion() != null
+                          && decision.submissionVersion() == assessment.parentSubmissionVersion())
+              .findFirst()
+              .orElse(null);
+      parent = new ParentContext(parentAssessment, pinnedVersion, pinnedDecision);
+      List<UUID> parentEvidence =
+          pinnedVersion == null
+              ? List.of()
+              : streamEvidenceDocumentIds(pinnedVersion.evidenceRefs());
+      List<UUID> currentEvidence = evidence.stream().map(Evidence::documentId).distinct().toList();
+      evidenceComparison =
+          new EvidenceComparison(
+              parentEvidence,
+              currentEvidence,
+              currentEvidence.stream().filter(parentEvidence::contains).toList(),
+              currentEvidence.stream().filter(id -> !parentEvidence.contains(id)).toList(),
+              parentEvidence.stream().filter(id -> !currentEvidence.contains(id)).toList());
+    }
     return new Detail(
         assessment,
         call(() -> assessments.listVersions(tenantId, userId, assessmentId)),
@@ -151,7 +228,188 @@ public class OutcomeAssessmentService {
                 java.util.Comparator.comparingInt(
                     OutcomeAssessmentData.Decision::submissionVersion))
             .toList(),
-        call(() -> assessments.listEvidence(tenantId, userId, assessmentId)));
+        evidence,
+        parent,
+        evidenceComparison);
+  }
+
+  private static List<UUID> streamEvidenceDocumentIds(JsonNode evidenceRefs) {
+    List<UUID> ids = new java.util.ArrayList<>();
+    if (evidenceRefs != null && evidenceRefs.isArray()) {
+      for (JsonNode ref : evidenceRefs) {
+        String documentId = textOrNull(ref.get("documentId"));
+        if (documentId != null) {
+          UUID id = UUID.fromString(documentId);
+          if (!ids.contains(id)) {
+            ids.add(id);
+          }
+        }
+      }
+    }
+    return List.copyOf(ids);
+  }
+
+  /** Whether a follow-up may start from this assessment, with specific explanations. */
+  public FollowUpEligibility followUpEligibility(UUID tenantId, UUID userId, UUID assessmentId) {
+    requireAssessment(tenantId, userId, assessmentId);
+    return call(() -> assessments.followUpEligibility(tenantId, userId, assessmentId));
+  }
+
+  /**
+   * The whole parent/child lineage tree containing this assessment, chronological and read-only,
+   * with latest-submitted kept strictly distinct from latest-approved: a pending (submitted,
+   * undecided) follow-up never becomes the latest approved conclusion and never invalidates the
+   * earlier approval; drafts and withdrawn assessments are never approved conclusions.
+   */
+  public LineagePage lineage(UUID tenantId, UUID userId, UUID assessmentId, int limit, int offset) {
+    requireAssessment(tenantId, userId, assessmentId);
+    List<OutcomeAssessmentRepository.AssessmentRow> rows =
+        call(() -> assessments.listLineage(tenantId, userId, assessmentId, limit, offset));
+    List<Assessment> items =
+        rows.stream().map(OutcomeAssessmentRepository.AssessmentRow::assessment).toList();
+    long total = rows.isEmpty() ? 0 : rows.get(0).totalCount();
+    List<Assessment> submitted =
+        items.stream()
+            .filter(item -> item.submittedAt() != null && !"WITHDRAWN".equals(item.status()))
+            .toList();
+    UUID latestSubmitted =
+        submitted.stream()
+            .max(java.util.Comparator.comparing(Assessment::submittedAt))
+            .map(Assessment::id)
+            .orElse(null);
+    List<Assessment> approved =
+        items.stream()
+            .filter(item -> "APPROVED".equals(item.status()) && item.latestDecidedAt() != null)
+            .sorted(java.util.Comparator.comparing(Assessment::latestDecidedAt))
+            .toList();
+    UUID latestApproved = approved.isEmpty() ? null : approved.get(approved.size() - 1).id();
+    UUID previousApproved = approved.size() < 2 ? null : approved.get(approved.size() - 2).id();
+    List<UUID> pending =
+        items.stream()
+            .filter(item -> "SUBMITTED".equals(item.status()))
+            .map(Assessment::id)
+            .toList();
+    return new LineagePage(
+        items, total, limit, offset, latestSubmitted, latestApproved, previousApproved, pending);
+  }
+
+  /**
+   * Starts a follow-up draft from an eligible parent. Explicit initiation only: the trigger,
+   * reason, and source records are the initiator's recorded justification, the parent context is
+   * inherited exactly, no evidence is copied, and the parent record is untouched. Eligibility,
+   * lineage acyclicity, and source existence are revalidated in the database.
+   */
+  public Detail createFollowUp(
+      UUID tenantId,
+      UUID userId,
+      UUID parentAssessmentId,
+      @Nullable String followUpTrigger,
+      @Nullable String followUpReason,
+      @Nullable JsonNode followUpSourceRefs,
+      @Nullable JsonNode content) {
+    if (parentAssessmentId == null) {
+      throw ApiException.validation("parentAssessmentId is required");
+    }
+    if (followUpTrigger == null || !FOLLOW_UP_TRIGGERS.contains(followUpTrigger)) {
+      throw ApiException.validation("followUpTrigger must be one of " + FOLLOW_UP_TRIGGERS);
+    }
+    if (followUpReason == null || followUpReason.isBlank()) {
+      throw ApiException.validation(
+          "a follow-up reason is required: state why this conclusion is being revisited");
+    }
+    if (followUpReason.trim().length() > 2000) {
+      throw ApiException.validation("followUpReason must be at most 2000 characters");
+    }
+    JsonNode normalizedSourceRefs =
+        normalizeFollowUpSourceRefs(followUpTrigger, followUpSourceRefs);
+    JsonNode normalizedContent = normalizeContent(content, false, true);
+    UUID assessmentId =
+        inTransaction(
+            tenantId,
+            userId,
+            () -> {
+              UUID id =
+                  assessments.createFollowUp(
+                      tenantId,
+                      userId,
+                      parentAssessmentId,
+                      followUpTrigger,
+                      followUpReason.trim(),
+                      normalizedSourceRefs,
+                      normalizedContent);
+              Map<String, Object> details = new LinkedHashMap<>();
+              details.put("parentAssessmentId", parentAssessmentId.toString());
+              details.put("followUpTrigger", followUpTrigger);
+              details.put("followUpReason", followUpReason.trim());
+              details.put("causalAttribution", "NOT_ESTABLISHED");
+              audit.appendForTenant(
+                  tenantId,
+                  userId,
+                  "OUTCOME_ASSESSMENT_FOLLOW_UP_CREATED",
+                  "outcome_assessment",
+                  id.toString(),
+                  detailsJson(details));
+              return id;
+            });
+    return detail(tenantId, userId, assessmentId);
+  }
+
+  private JsonNode normalizeFollowUpSourceRefs(
+      String followUpTrigger, @Nullable JsonNode sourceRefs) {
+    if (sourceRefs == null || sourceRefs.isNull()) {
+      if (TRIGGERS_REQUIRING_SOURCES.contains(followUpTrigger)) {
+        throw ApiException.validation(
+            "this follow-up trigger must identify at least one source record");
+      }
+      return json.createArrayNode();
+    }
+    if (!sourceRefs.isArray() || sourceRefs.size() > 20) {
+      throw ApiException.validation(
+          "followUpSourceRefs must name at most 20 explicit source records");
+    }
+    if (TRIGGERS_REQUIRING_SOURCES.contains(followUpTrigger) && sourceRefs.isEmpty()) {
+      throw ApiException.validation(
+          "this follow-up trigger must identify at least one source record");
+    }
+    Set<String> seen = new HashSet<>();
+    for (JsonNode ref : sourceRefs) {
+      if (!ref.isObject()) {
+        throw ApiException.validation(
+            "each follow-up source reference must be a structured object");
+      }
+      for (String key : ref.propertyNames()) {
+        if (!Set.of("type", "id", "label").contains(key)) {
+          throw ApiException.validation("unknown follow-up source reference field: " + key);
+        }
+      }
+      String type = textOrNull(ref.get("type"));
+      if (type == null || !FOLLOW_UP_SOURCE_TYPES.contains(type)) {
+        throw ApiException.validation(
+            "follow-up source type must be one of " + FOLLOW_UP_SOURCE_TYPES);
+      }
+      boundedText(ref.get("label"), "follow-up source label", 500);
+      if ("MANUAL_OBSERVATION".equals(type)) {
+        if (textOrNull(ref.get("label")) == null) {
+          throw ApiException.validation(
+              "a manual-observation source reference needs a recorded label");
+        }
+      } else {
+        String id = textOrNull(ref.get("id"));
+        if (id == null) {
+          throw ApiException.validation(
+              "each follow-up source reference must name the explicit source record id");
+        }
+        try {
+          UUID.fromString(id);
+        } catch (IllegalArgumentException e) {
+          throw ApiException.validation("follow-up source id must be an explicit record id");
+        }
+        if (!seen.add(type + ":" + id)) {
+          throw ApiException.validation("follow-up source references must not repeat a record");
+        }
+      }
+    }
+    return sourceRefs.deepCopy();
   }
 
   /** Tenant-wide decision history for the Decisions workspace (read-only). */
@@ -182,7 +440,7 @@ public class OutcomeAssessmentService {
       throw ApiException.validation("executionPlanId is required");
     }
     requireScopeType(scopeType);
-    JsonNode normalizedContent = normalizeContent(content, false);
+    JsonNode normalizedContent = normalizeContent(content, false, false);
     UUID assessmentId =
         inTransaction(
             tenantId,
@@ -226,7 +484,15 @@ public class OutcomeAssessmentService {
       JsonNode scopeRefs,
       @Nullable JsonNode content) {
     requireScopeType(scopeType);
-    JsonNode normalizedContent = normalizeContent(content, false);
+    Assessment existing = requireAssessment(tenantId, userId, assessmentId);
+    boolean followUp = existing.parentAssessmentId() != null;
+    if (followUp
+        && (!existing.scopeType().equals(scopeType) || !existing.scopeRefs().equals(scopeRefs))) {
+      throw ApiException.validation(
+          "a follow-up preserves the parent scope exactly; start a new assessment for a"
+              + " different scope");
+    }
+    JsonNode normalizedContent = normalizeContent(content, false, followUp);
     inTransaction(
         tenantId,
         userId,
@@ -260,7 +526,8 @@ public class OutcomeAssessmentService {
    */
   public Detail submit(UUID tenantId, UUID userId, UUID assessmentId, int expectedVersion) {
     Detail before = detail(tenantId, userId, assessmentId);
-    normalizeContent(before.assessment().content(), true);
+    normalizeContent(
+        before.assessment().content(), true, before.assessment().parentAssessmentId() != null);
     requireEvidenceNotesMatchLinks(before);
     inTransaction(
         tenantId,
@@ -359,7 +626,7 @@ public class OutcomeAssessmentService {
             .orElse(null);
     if (frozen != null && "SUBMITTED".equals(before.assessment().status())) {
       // Conclusion-evidence revalidation against the current evidence set.
-      normalizeContent(frozen.content(), true);
+      normalizeContent(frozen.content(), true, before.assessment().parentAssessmentId() != null);
       requireEvidenceNotesMatchLinks(before);
     }
     try {
@@ -426,7 +693,7 @@ public class OutcomeAssessmentService {
    * Causal attribution other than NOT_ESTABLISHED is refused; the stored content never carries it
    * (the column does).
    */
-  JsonNode normalizeContent(@Nullable JsonNode content, boolean forSubmit) {
+  JsonNode normalizeContent(@Nullable JsonNode content, boolean forSubmit, boolean followUp) {
     if (content == null || content.isNull()) {
       if (forSubmit) {
         throw ApiException.validation("assessment content is required before submission");
@@ -445,7 +712,7 @@ public class OutcomeAssessmentService {
     JsonNode causal = normalized.get("causalAttribution");
     if (causal != null && !causal.isNull() && !"NOT_ESTABLISHED".equals(causal.asText())) {
       throw ApiException.validation(
-          "causal attribution is always NOT_ESTABLISHED in M3.21 and cannot be set");
+          "causal attribution is always NOT_ESTABLISHED and cannot be set");
     }
     normalized.remove("causalAttribution");
 
@@ -477,6 +744,7 @@ public class OutcomeAssessmentService {
 
     Set<String> limitations = validateLimitations(normalized.get("limitations"));
     int evidenceNoteCount = validateEvidenceNotes(normalized.get("evidenceNotes"));
+    validateComparison(normalized.get("comparison"), forSubmit, followUp);
 
     if (forSubmit) {
       requireSubmittable(
@@ -490,6 +758,58 @@ public class OutcomeAssessmentService {
           evidenceNoteCount);
     }
     return normalized;
+  }
+
+  /**
+   * The structured follow-up comparison: new information vs what changed, is unchanged, or remains
+   * unknown, and why that justifies revisiting the conclusion. Human-written only — nothing is
+   * auto-generated and a newer assessment is never automatically better. Required in full before a
+   * follow-up submits; refused on a non-follow-up assessment.
+   */
+  private void validateComparison(
+      @Nullable JsonNode comparison, boolean forSubmit, boolean followUp) {
+    if (comparison == null || comparison.isNull()) {
+      if (forSubmit && followUp) {
+        throw ApiException.validation(
+            "a follow-up submission requires the structured comparison: new information, what"
+                + " changed / is unchanged / remains unknown, and why that justifies"
+                + " reassessment");
+      }
+      return;
+    }
+    if (!followUp) {
+      throw ApiException.validation(
+          "the structured comparison belongs to a follow-up reassessment; start a follow-up"
+              + " from the earlier assessment instead");
+    }
+    if (!comparison.isObject()) {
+      throw ApiException.validation("comparison must be a structured object");
+    }
+    for (String key : comparison.propertyNames()) {
+      if (!COMPARISON_KEYS.contains(key)) {
+        throw ApiException.validation("unknown comparison field: " + key);
+      }
+    }
+    for (String key : COMPARISON_KEYS) {
+      boundedText(comparison.get(key), "comparison." + key, 2000);
+    }
+    if (forSubmit) {
+      if (textOrNull(comparison.get("newInformation")) == null) {
+        throw ApiException.validation(
+            "the comparison must record the new information behind this follow-up");
+      }
+      if (textOrNull(comparison.get("justification")) == null) {
+        throw ApiException.validation(
+            "the comparison must record why the new information justifies reassessment");
+      }
+      if (textOrNull(comparison.get("changed")) == null
+          && textOrNull(comparison.get("unchanged")) == null
+          && textOrNull(comparison.get("unknown")) == null) {
+        throw ApiException.validation(
+            "the comparison must record what changed, what is unchanged, or what remains"
+                + " unknown");
+      }
+    }
   }
 
   private record SourceState(boolean available, boolean present) {}

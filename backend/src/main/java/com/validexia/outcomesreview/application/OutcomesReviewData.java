@@ -385,10 +385,14 @@ public final class OutcomesReviewData {
       List<CoverageSection> sections, List<String> unavailable, boolean complete) {}
 
   /**
-   * One human outcome assessment (M3.21) for this package, displayed separately from the derived
-   * outcomes above: the proposed conclusion is the assessor's, {@code approvedConclusion} exists
-   * only after an independent reviewer approves the exact submitted version, and neither rewrites
-   * any execution or operational state. Causal attribution is always NOT_ESTABLISHED.
+   * One human outcome assessment (M3.21, follow-up lineage M3.23) for this package, displayed
+   * separately from the derived outcomes above: the proposed conclusion is the assessor's, {@code
+   * approvedConclusion} exists only after an independent reviewer approves the exact submitted
+   * version, and neither rewrites any execution or operational state. A follow-up names its parent,
+   * the pinned parent version, and its trigger/reason; {@code evidenceAddedCount} is the derived
+   * count of evidence documents this assessment links that its parent's active set does not (null
+   * when the parent is outside this bounded read — unavailable, never guessed). Causal attribution
+   * is always NOT_ESTABLISHED.
    */
   public record AssessmentSummary(
       UUID id,
@@ -407,11 +411,31 @@ public final class OutcomesReviewData {
       @Nullable Instant reviewedAt,
       @Nullable String decisionType,
       long evidenceCount,
+      @Nullable UUID parentAssessmentId,
+      @Nullable Integer parentSubmissionVersion,
+      @Nullable String followUpTrigger,
+      @Nullable String followUpReason,
+      @Nullable Long evidenceAddedCount,
       List<String> limitations,
       @Nullable String limitationNote,
       String causalAttribution,
       Instant createdAt,
       Instant updatedAt) {}
+
+  /**
+   * Lineage labels across this package's assessments (M3.23): latest submitted is kept strictly
+   * distinct from latest approved, the previous approved conclusion stays labelled, and pending
+   * (submitted, undecided) follow-ups are listed as pending — a pending follow-up never displaces
+   * the latest approved conclusion, a draft is never an approved conclusion, and a follow-up's
+   * existence never invalidates an earlier approval.
+   */
+  public record AssessmentLineage(
+      @Nullable UUID latestSubmittedAssessmentId,
+      @Nullable UUID latestApprovedAssessmentId,
+      @Nullable UUID previousApprovedAssessmentId,
+      List<UUID> pendingAssessmentIds,
+      List<UUID> rejectedOrWithdrawnAssessmentIds,
+      String note) {}
 
   /** The full read-only review for one package. */
   public record Review(
@@ -425,6 +449,7 @@ public final class OutcomesReviewData {
       List<OutstandingItem> outstanding,
       Effectiveness effectiveness,
       List<AssessmentSummary> assessments,
+      AssessmentLineage assessmentLineage,
       Coverage coverage,
       List<String> limitations,
       Instant generatedAt) {}
@@ -436,6 +461,7 @@ public final class OutcomesReviewData {
       List<OutstandingItem> outstanding,
       Effectiveness effectiveness,
       List<AssessmentSummary> assessments,
+      AssessmentLineage assessmentLineage,
       Coverage coverage,
       List<String> limitations,
       Instant generatedAt) {}

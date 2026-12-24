@@ -3,7 +3,7 @@ import { api } from '../../shared/api/client';
 
 /**
  * Real backend contract — mirrors the outcome evidence capture and
- * independent effectiveness review endpoints (backend,
+ * independent effectiveness review and follow-up reassessment endpoints (backend,
  * /api/v1/outcome-assessments) field for field (M3.21). A human assessor
  * records a structured observation and proposes an effectiveness
  * conclusion; an independent manager reviews the exact submitted version.
@@ -26,6 +26,26 @@ export type Conclusion =
  | 'EFFECTIVE' | 'PARTIALLY_EFFECTIVE' | 'NOT_EFFECTIVE' | 'INCONCLUSIVE' | 'NOT_ASSESSED';
 
 export type DecisionType = 'APPROVED' | 'REJECTED' | 'CHANGES_REQUESTED';
+
+export type FollowUpTrigger =
+ | 'NEW_EVIDENCE' | 'CHANGED_OPERATIONAL_CONDITION' | 'NEW_MONITORING_OBSERVATION'
+ | 'REMEDIATION_STATUS_CHANGE' | 'PREVIOUSLY_UNAVAILABLE_SOURCE' | 'CONTRADICTORY_EVIDENCE'
+ | 'CORRECTION_TO_PRIOR_ASSESSMENT' | 'OTHER_DOCUMENTED_REASON';
+
+export interface ApiFollowUpSourceRef {
+ type: 'DOCUMENT' | 'REMEDIATION_PLAN' | 'MONITORING_RECORD' | 'INSTRUCTION' | 'RISK_EVENT'
+ | 'MANUAL_OBSERVATION';
+ id: string | null;
+ label: string | null;
+}
+
+export interface ApiComparison {
+ newInformation: string | null;
+ changed: string | null;
+ unchanged: string | null;
+ unknown: string | null;
+ justification: string | null;
+}
 
 export interface ApiScopeRef {
  type: 'INSTRUCTION' | 'REMEDIATION_PLAN' | 'MONITORING_RECORD';
@@ -59,6 +79,7 @@ export interface ApiAssessmentContent {
  conclusion?: Conclusion | null;
  conclusionExplanation?: string | null;
  remainingGap?: string | null;
+ comparison?: ApiComparison | null;
 }
 
 export interface ApiAssessment {
@@ -75,6 +96,13 @@ export interface ApiAssessment {
  status: AssessmentStatus;
  assessorUserId: string;
  supersedesAssessmentId: string | null;
+ parentAssessmentId: string | null;
+ parentSubmissionVersion: number | null;
+ parentStatus: AssessmentStatus | null;
+ followUpTrigger: FollowUpTrigger | null;
+ followUpReason: string | null;
+ followUpSourceRefs: ApiFollowUpSourceRef[];
+ followUpCount: number;
  content: ApiAssessmentContent;
  observedClassification: ObservedClassification | null;
  conclusion: Conclusion | null;
@@ -85,6 +113,7 @@ export interface ApiAssessment {
  withdrawnByUserId: string | null;
  withdrawnAt: string | null;
  evidenceCount: number;
+ evidenceDocumentIds: string[];
  latestDecisionType: DecisionType | null;
  latestDecidedByUserId: string | null;
  latestDecidedAt: string | null;
@@ -139,11 +168,53 @@ export interface ApiAssessmentEvidence {
  linkedAt: string;
 }
 
+export interface ApiParentContext {
+ parent: ApiAssessment;
+ pinnedVersion: ApiAssessmentVersion | null;
+ pinnedDecision: ApiAssessmentDecision | null;
+}
+
+export interface ApiEvidenceComparison {
+ parentEvidenceDocumentIds: string[];
+ currentEvidenceDocumentIds: string[];
+ retainedDocumentIds: string[];
+ addedDocumentIds: string[];
+ notRetainedDocumentIds: string[];
+}
+
 export interface ApiAssessmentDetail {
  assessment: ApiAssessment;
  versions: ApiAssessmentVersion[];
  decisions: ApiAssessmentDecision[];
  evidence: ApiAssessmentEvidence[];
+ parent: ApiParentContext | null;
+ evidenceComparison: ApiEvidenceComparison | null;
+}
+
+export interface ApiFollowUpEligibility {
+ eligible: boolean;
+ reasons: string[];
+ parentStatus: AssessmentStatus | null;
+ parentSubmissionVersion: number | null;
+ latestDecisionType: DecisionType | null;
+}
+
+export interface ApiLineagePage {
+ items: ApiAssessment[];
+ total: number;
+ limit: number;
+ offset: number;
+ latestSubmittedAssessmentId: string | null;
+ latestApprovedAssessmentId: string | null;
+ previousApprovedAssessmentId: string | null;
+ pendingAssessmentIds: string[];
+}
+
+export interface CreateFollowUpBody {
+ followUpTrigger: FollowUpTrigger;
+ followUpReason: string;
+ followUpSourceRefs: ApiFollowUpSourceRef[];
+ content: ApiAssessmentContent;
 }
 
 export interface ApiAssessmentPage {
@@ -213,5 +284,16 @@ export const outcomeAssessmentsApi = {
  decide: (id: string, submissionVersion: number, decisionType: DecisionType, reason: string | null) =>
  api.post<ApiAssessmentDetail>(`/outcome-assessments/${id}/decisions`, {
  submissionVersion, decisionType, reason,
+ }),
+
+ followUpEligibility: (id: string, signal?: AbortSignal) =>
+ api.get<ApiFollowUpEligibility>(`/outcome-assessments/${id}/follow-up-eligibility`, { signal }),
+
+ createFollowUp: (id: string, body: CreateFollowUpBody) =>
+ api.post<ApiAssessmentDetail>(`/outcome-assessments/${id}/follow-ups`, body),
+
+ lineage: (id: string, limit = 100, offset = 0, signal?: AbortSignal) =>
+ api.get<ApiLineagePage>(`/outcome-assessments/${id}/lineage`, {
+ params: { limit: String(limit), offset: String(offset) }, signal,
  }),
 };

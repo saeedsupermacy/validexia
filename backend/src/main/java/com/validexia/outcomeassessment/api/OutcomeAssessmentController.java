@@ -29,6 +29,13 @@ import tools.jackson.databind.JsonNode;
  * record. Causal attribution is always NOT_ESTABLISHED. Evidence documents are selected from
  * existing M3.12 documents and linked through the documents endpoints (target type {@code
  * OUTCOME_ASSESSMENT}, draft only) — there is no upload here.
+ *
+ * <p>M3.23 follow-up reassessment: {@code POST /{id}/follow-ups} explicitly starts a new draft
+ * linked to that assessment's exact decided submission version (trigger + reason + identified
+ * sources; parent context inherited, evidence never auto-copied, parent never rewritten). {@code
+ * GET /{id}/follow-up-eligibility} explains whether a follow-up may start and why; {@code GET
+ * /{id}/lineage} reads the whole parent/child tree with latest-submitted kept distinct from
+ * latest-approved. The follow-up then uses the same draft/submit/decision endpoints above.
  */
 @RestController
 @RequestMapping("/api/v1/outcome-assessments")
@@ -154,6 +161,45 @@ public class OutcomeAssessmentController {
         request.reason());
   }
 
+  /** Whether a follow-up may start from this assessment, with specific explanations. */
+  @GetMapping("/{assessmentId}/follow-up-eligibility")
+  public OutcomeAssessmentData.FollowUpEligibility followUpEligibility(
+      @PathVariable UUID assessmentId) {
+    RequestContext.Context context = RequestContext.require();
+    return assessments.followUpEligibility(requireTenant(context), context.userId(), assessmentId);
+  }
+
+  /**
+   * Starts a follow-up draft revisiting this assessment's exact decided version. Explicit
+   * initiation only — nothing is created automatically and the parent is never rewritten.
+   */
+  @PostMapping("/{assessmentId}/follow-ups")
+  public OutcomeAssessmentData.Detail createFollowUp(
+      @PathVariable UUID assessmentId, @RequestBody CreateFollowUpRequest request) {
+    RequestContext.Context context = RequestContext.require();
+    return assessments.createFollowUp(
+        requireTenant(context),
+        context.userId(),
+        assessmentId,
+        request.followUpTrigger(),
+        request.followUpReason(),
+        request.followUpSourceRefs(),
+        request.content());
+  }
+
+  /** The parent/child lineage tree containing this assessment; read-only, bounded. */
+  @GetMapping("/{assessmentId}/lineage")
+  public OutcomeAssessmentData.LineagePage lineage(
+      @PathVariable UUID assessmentId,
+      @RequestParam(value = "limit", required = false) @Nullable Integer limit,
+      @RequestParam(value = "offset", required = false) @Nullable Integer offset) {
+    RequestContext.Context context = RequestContext.require();
+    int boundedLimit = limit == null ? 100 : Math.min(Math.max(limit, 1), 200);
+    int boundedOffset = offset == null ? 0 : Math.max(offset, 0);
+    return assessments.lineage(
+        requireTenant(context), context.userId(), assessmentId, boundedLimit, boundedOffset);
+  }
+
   /** Body for creating a draft: explicit package, plan, and scope; no actor/status fields exist. */
   public record CreateRequest(
       UUID packageId,
@@ -162,6 +208,17 @@ public class OutcomeAssessmentController {
       JsonNode scopeRefs,
       @Nullable JsonNode content,
       @Nullable UUID supersedesAssessmentId) {}
+
+  /**
+   * Body for starting a follow-up: controlled trigger, bounded reason, identified source records,
+   * and optional draft content (including the structured comparison). No parent-context fields
+   * exist — package, plan, and scope are inherited from the parent server-side.
+   */
+  public record CreateFollowUpRequest(
+      String followUpTrigger,
+      String followUpReason,
+      @Nullable JsonNode followUpSourceRefs,
+      @Nullable JsonNode content) {}
 
   public record UpdateDraftRequest(
       int expectedVersion, String scopeType, JsonNode scopeRefs, @Nullable JsonNode content) {}

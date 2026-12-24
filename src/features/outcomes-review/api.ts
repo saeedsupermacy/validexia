@@ -339,11 +339,25 @@ export interface ApiAssessmentSummary {
  reviewedAt: string | null;
  decisionType: string | null;
  evidenceCount: number;
+ parentAssessmentId: string | null;
+ parentSubmissionVersion: number | null;
+ followUpTrigger: string | null;
+ followUpReason: string | null;
+ evidenceAddedCount: number | null;
  limitations: string[];
  limitationNote: string | null;
  causalAttribution: string;
  createdAt: string;
  updatedAt: string;
+}
+
+export interface ApiAssessmentLineage {
+ latestSubmittedAssessmentId: string | null;
+ latestApprovedAssessmentId: string | null;
+ previousApprovedAssessmentId: string | null;
+ pendingAssessmentIds: string[];
+ rejectedOrWithdrawnAssessmentIds: string[];
+ note: string;
 }
 
 export interface ApiOutcomeReview {
@@ -357,6 +371,7 @@ export interface ApiOutcomeReview {
  outstanding: ApiOutstandingItem[];
  effectiveness: ApiEffectiveness;
  assessments: ApiAssessmentSummary[];
+ assessmentLineage: ApiAssessmentLineage;
  coverage: ApiCoverage;
  limitations: string[];
  generatedAt: string;
