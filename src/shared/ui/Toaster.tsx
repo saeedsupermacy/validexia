@@ -34,7 +34,7 @@ export function Toaster() {
         <div
           key={t.id}
           role="status"
-          className="pointer-events-auto flex items-center gap-2.5 pl-1 pr-2 py-1 bg-surface border border-border-strong rounded-xl shadow-xl max-w-sm animate-in slide-in-from-bottom-2 fade-in duration-200 overflow-hidden"
+          className="pointer-events-auto flex items-center gap-2.5 pl-1 pr-2 py-1 bg-surface border border-border-strong rounded-md shadow-xl max-w-sm animate-in slide-in-from-bottom-2 fade-in duration-200 overflow-hidden"
         >
           <span aria-hidden="true" className={`self-stretch w-1 rounded-full ${KIND_STYLES[t.kind].bar}`} />
           {KIND_STYLES[t.kind].icon}

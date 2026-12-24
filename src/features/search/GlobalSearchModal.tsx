@@ -141,7 +141,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
  <div className="fixed inset-0 bg-overlay backdrop-blur-sm transition-opacity" onClick={onClose} aria-hidden="true" />
  
  <div 
- className="relative w-full h-full sm:h-auto sm:max-h-[80vh] sm:max-w-3xl bg-surface sm:rounded-xl shadow-2xl border border-border flex flex-col overflow-hidden animate-in fade-in sm:zoom-in-95 duration-200"
+ className="relative w-full h-full sm:h-auto sm:max-h-[80vh] sm:max-w-3xl bg-surface sm:rounded-md shadow-2xl border border-border flex flex-col overflow-hidden animate-in fade-in sm:zoom-in-95 duration-200"
  role="dialog"
  aria-label="Global Search"
  >
@@ -180,7 +180,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
  onClick={() => setActiveCategory(category.id)}
  className={`flex items-center whitespace-nowrap px-3 py-1.5 mx-1 rounded-full text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info ${
  activeCategory === category.id 
- ? 'bg-surface-hover text-text-primary font-bold' 
+ ? 'bg-surface-hover text-text-primary font-semibold' 
  : 'bg-transparent text-text-secondary hover:bg-surface-hover'
  }`}
  >
@@ -213,7 +213,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
  {/* Recent Searches (When no query) */}
  {!debouncedQuery && !error && (
  <div className="p-2">
- <p className="px-3 py-2 text-[11px] font-semibold text-text-tertiary uppercase tracking-wider m-0">Recent Searches</p>
+ <p className="px-3 py-2 text-xs font-semibold text-text-tertiary uppercase tracking-wider m-0">Recent Searches</p>
  {recentSearches.map((recent, idx) => (
  <button
  key={recent}
@@ -285,10 +285,10 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
  
  {/* Footer */}
  <div className="px-4 py-2 border-t border-border bg-base/50 flex justify-between items-center shrink-0">
- <span className="text-[10px] text-text-tertiary">Data scope: <strong className="font-medium text-text-secondary">Development Fixtures</strong></span>
+ <span className="text-xs text-text-tertiary">Data scope: <strong className="font-medium text-text-secondary">Development Fixtures</strong></span>
  <div className="hidden sm:flex items-center gap-3">
- <span className="text-[10px] text-text-tertiary flex items-center gap-1"><kbd className="bg-surface border border-border rounded px-1">↑</kbd><kbd className="bg-surface border border-border rounded px-1">↓</kbd> to navigate</span>
- <span className="text-[10px] text-text-tertiary flex items-center gap-1"><kbd className="bg-surface border border-border rounded px-1">Enter</kbd> to select</span>
+ <span className="text-xs text-text-tertiary flex items-center gap-1"><kbd className="bg-surface border border-border rounded px-1">↑</kbd><kbd className="bg-surface border border-border rounded px-1">↓</kbd> to navigate</span>
+ <span className="text-xs text-text-tertiary flex items-center gap-1"><kbd className="bg-surface border border-border rounded px-1">Enter</kbd> to select</span>
  </div>
  </div>
  </div>

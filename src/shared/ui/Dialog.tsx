@@ -99,7 +99,7 @@ export function Dialog({ open, onClose, title, children, maxWidth = 'max-w-lg', 
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className={`relative w-full ${maxWidth} rounded-xl border border-border bg-surface shadow-xl outline-none`}
+        className={`relative w-full ${maxWidth} rounded-md border border-border bg-surface shadow-xl outline-none`}
         onClick={e => e.stopPropagation()}
       >
         {children}

@@ -91,31 +91,31 @@ export function RiskDimensionsSection({ model = DEFAULT_RISK_DIMENSIONS_MODEL }:
  switch (status) {
  case 'Known High':
  return (
- <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-bold uppercase tracking-wider bg-risk-critical/10 text-risk-critical ">
+ <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold uppercase tracking-wider bg-risk-critical/10 text-risk-critical ">
  <ShieldAlert aria-hidden="true" size={12} /> Known High Risk
  </span>
  );
  case 'Stale':
  return (
- <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-bold uppercase tracking-wider bg-status-warning/10 text-status-warning ">
+ <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold uppercase tracking-wider bg-status-warning/10 text-status-warning ">
  <Clock aria-hidden="true" size={12} /> Stale Evidence
  </span>
  );
  case 'Unknown':
  return (
- <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-bold uppercase tracking-wider bg-risk-moderate/15 text-risk-moderate shadow-sm">
+ <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold uppercase tracking-wider bg-risk-moderate/15 text-risk-moderate shadow-sm">
  <HelpCircle aria-hidden="true" size={12} /> Unknown / Unverified
  </span>
  );
  case 'Known Low':
  return (
- <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-bold uppercase tracking-wider bg-status-success/10 text-status-success ">
+ <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold uppercase tracking-wider bg-status-success/10 text-status-success ">
  <ShieldCheck aria-hidden="true" size={12} /> Known Low Risk
  </span>
  );
  default:
  return (
- <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-bold uppercase tracking-wider bg-surface text-text-tertiary border border-border">
+ <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold uppercase tracking-wider bg-surface text-text-tertiary border border-border">
  {status}
  </span>
  );
@@ -130,12 +130,12 @@ export function RiskDimensionsSection({ model = DEFAULT_RISK_DIMENSIONS_MODEL }:
  <Sliders size={18} />
  </div>
  <div>
- <CardTitle className="text-base font-bold text-text-primary">Risk Dimensions & Epistemic Certainty</CardTitle>
+ <CardTitle className="text-base font-semibold text-text-primary">Risk Dimensions & Epistemic Certainty</CardTitle>
  <p className="text-xs text-text-secondary mt-0.5">Granular control breakdown with explicit confidence and uncertainty tracking</p>
  </div>
  </div>
  <div className="flex items-center gap-2">
- <span className="text-[10px] font-mono text-text-tertiary bg-base px-2.5 py-1 rounded border border-border">
+ <span className="text-xs font-mono text-text-tertiary bg-base px-2.5 py-1 rounded border border-border">
  {model.dimensions.length} Core Dimensions Tracked
  </span>
  </div>
@@ -144,7 +144,7 @@ export function RiskDimensionsSection({ model = DEFAULT_RISK_DIMENSIONS_MODEL }:
  <CardContent className="p-6 space-y-4 bg-surface">
  
  {/* Notice on Epistemic Transparency */}
- <div className="bg-base border border-border p-3.5 rounded-xl flex items-start gap-2.5 text-xs text-text-secondary">
+ <div className="bg-base border border-border p-3.5 rounded-md flex items-start gap-2.5 text-xs text-text-secondary">
  <Info aria-hidden="true" size={16} className="text-info shrink-0 mt-0.5" />
  <p className="m-0">
  Risk dimensions are evaluated with distinct confidence states. <strong className="text-text-primary">Unknown</strong> or <strong className="text-text-primary">Stale</strong> dimensions are intentionally highlighted to prevent unverified assumptions from mimicking low risk.
@@ -166,15 +166,15 @@ export function RiskDimensionsSection({ model = DEFAULT_RISK_DIMENSIONS_MODEL }:
  tabIndex={0}
  role="button"
  aria-label={`Inspect risk dimension ${dim.dimensionName}: ${dim.telemetrySummary}`}
- className="p-4 rounded-xl border border-border bg-base flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer hover:border-info transition-all group focus:outline-none focus:ring-2 focus:ring-info"
+ className="p-4 rounded-md border border-border bg-base flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer hover:border-info transition-all group focus:outline-none focus:ring-2 focus:ring-info"
  >
  <div className="space-y-1 min-w-0 flex-1">
  <div className="flex items-center gap-2">
- <span className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary">{dim.category}</span>
+ <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">{dim.category}</span>
  <span aria-hidden="true" className="text-text-tertiary">•</span>
  <span className="text-xs font-mono text-text-tertiary">{dim.confidenceScore}</span>
  </div>
- <h4 className="text-sm font-bold text-text-primary group-hover:text-info transition-colors m-0">
+ <h4 className="text-sm font-semibold text-text-primary group-hover:text-info transition-colors m-0">
  {dim.dimensionName}
  </h4>
  <p className="text-xs text-text-secondary line-clamp-1 m-0">{dim.telemetrySummary}</p>
@@ -196,11 +196,11 @@ export function RiskDimensionsSection({ model = DEFAULT_RISK_DIMENSIONS_MODEL }:
  className="fixed inset-0 bg-base/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200"
  onClick={() => setSelectedDim(null)}
  >
- <div className="bg-surface border border-border-strong rounded-2xl shadow-2xl max-w-lg w-full p-6 space-y-5" onClick={(e) => e.stopPropagation()}>
+ <div className="bg-surface border border-border-strong rounded-md shadow-2xl max-w-lg w-full p-6 space-y-5" onClick={(e) => e.stopPropagation()}>
  <div className="flex items-center justify-between border-b border-border pb-4">
  <div>
- <span className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary">{selectedDim.category}</span>
- <h3 id="risk-dimension-modal-title" className="text-base font-bold text-text-primary mt-0.5 m-0">{selectedDim.dimensionName}</h3>
+ <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">{selectedDim.category}</span>
+ <h3 id="risk-dimension-modal-title" className="text-base font-semibold text-text-primary mt-0.5 m-0">{selectedDim.dimensionName}</h3>
  </div>
  <button 
  type="button"
@@ -213,27 +213,27 @@ export function RiskDimensionsSection({ model = DEFAULT_RISK_DIMENSIONS_MODEL }:
  </div>
 
  <div className="space-y-4 text-xs">
- <div className="flex items-center justify-between bg-base p-3.5 rounded-xl border border-border">
+ <div className="flex items-center justify-between bg-base p-3.5 rounded-md border border-border">
  <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">Epistemic Status</span>
  {getEpistemicBadge(selectedDim.status)}
  </div>
 
  <div className="space-y-1.5">
- <span className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary block">Confidence Rationale</span>
+ <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block">Confidence Rationale</span>
  <p className="text-xs font-mono text-text-primary bg-surface-hover p-3 rounded-lg border border-border m-0">
  {selectedDim.confidenceScore}
  </p>
  </div>
 
  <div className="space-y-1.5">
- <span className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary block">Telemetry Summary</span>
- <p className="text-sm font-semibold text-text-primary leading-relaxed bg-surface-hover p-4 rounded-xl border border-border m-0">
+ <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block">Telemetry Summary</span>
+ <p className="text-sm font-semibold text-text-primary leading-relaxed bg-surface-hover p-4 rounded-md border border-border m-0">
  {selectedDim.telemetrySummary}
  </p>
  </div>
 
  <div className="space-y-1.5">
- <span className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary block">Epistemic Trace Note</span>
+ <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block">Epistemic Trace Note</span>
  <p className="text-xs text-text-secondary leading-normal italic m-0">
  "{selectedDim.epistemicNote}"
  </p>

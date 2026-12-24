@@ -1,7 +1,7 @@
 // src/features/arrangements/ArrangementsWorkspace.tsx
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ClipboardList, Download, FileText, Network, Pencil, Plus } from 'lucide-react';
-import { Button, Card, EmptyState, Eyebrow, StatusBadge } from '../../shared/ui/core';
+import { Button, Card, EmptyState, SectionLabel, StatusBadge } from '../../shared/ui/core';
 import { Input, Textarea } from '../../shared/ui/forms';
 import { Dialog } from '../../shared/ui/Dialog';
 import { TableSkeleton } from '../../shared/ui/loading';
@@ -106,7 +106,7 @@ export function ArrangementsWorkspace() {
  <div>
  <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
  <div>
- <Eyebrow>Program</Eyebrow>
+ <SectionLabel>Program</SectionLabel>
  <h1 className="text-xl font-semibold text-text-primary tracking-tight m-0">Arrangements Register</h1>
  <p className="text-sm text-text-secondary mt-1 m-0 max-w-xl">
  Every third-party arrangement your firm relies on, with the service it provides and your

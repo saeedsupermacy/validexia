@@ -231,9 +231,9 @@ function buildFallbackModel(documentId: string | undefined, documentName: string
 }
 
 function getControlStatusClass(status: string): string {
- if (status === 'Exception Noted') return 'text-[10px] font-bold text-risk-moderate';
- if (status === 'Expired') return 'text-[10px] font-bold text-risk-high';
- return 'text-[10px] font-bold text-status-success';
+ if (status === 'Exception Noted') return 'text-xs font-semibold text-risk-moderate';
+ if (status === 'Expired') return 'text-xs font-semibold text-risk-high';
+ return 'text-xs font-semibold text-status-success';
 }
 
 function getFindingSeverityClass(severity: string): { badge: string; card: string } {
@@ -288,7 +288,7 @@ export function EvidenceInspectorWorkspace({
   : buildFallbackModel(documentId, documentName, vendorName);
 
  return (
-  <div className="space-y-6 max-w-7xl mx-auto pb-28 animate-in fade-in duration-300">
+  <div className="space-y-6 pb-28">
   
   <div aria-live="polite" className="sr-only">
    Evidence inspector workspace loaded for document {inspectionModel.metadata.fileName}. Review status: {reviewStatus}.
@@ -328,19 +328,19 @@ export function EvidenceInspectorWorkspace({
     <CardHeader className="bg-surface border-b border-border px-5 py-3.5 flex flex-row items-center justify-between shrink-0">
      <div className="flex items-center gap-2">
       <FileText aria-hidden="true" size={16} className="text-info" />
-      <span className="text-xs font-bold text-text-primary truncate">{inspectionModel.metadata.fileName}</span>
+      <span className="text-xs font-semibold text-text-primary truncate">{inspectionModel.metadata.fileName}</span>
      </div>
-     <span className="text-[10px] font-mono text-text-tertiary bg-base px-2 py-0.5 rounded border border-border">{inspectionModel.pageCount}</span>
+     <span className="text-xs font-mono text-text-tertiary bg-base px-2 py-0.5 rounded border border-border">{inspectionModel.pageCount}</span>
     </CardHeader>
 
     <div className="flex-1 bg-surface-hover/50 p-6 overflow-y-auto flex flex-col items-center justify-start text-left space-y-4 font-mono text-xs text-text-secondary select-none">
-     <div className="w-full bg-surface p-6 rounded-xl border border-border shadow-sm space-y-4">
+     <div className="w-full bg-surface p-6 rounded-md border border-border shadow-sm space-y-4">
       <div className="border-b border-border-subtle pb-3">
-       <h3 className="font-bold text-text-primary text-sm m-0">{inspectionModel.previewHeading}</h3>
-       <p className="text-[11px] text-text-tertiary mt-0.5 m-0">{vendorName}</p>
+       <h3 className="font-semibold text-text-primary text-sm m-0">{inspectionModel.previewHeading}</h3>
+       <p className="text-xs text-text-tertiary mt-0.5 m-0">{vendorName}</p>
       </div>
 
-      <div className="space-y-2 text-[11px] leading-relaxed text-text-secondary">
+      <div className="space-y-2 text-xs leading-relaxed text-text-secondary">
        <p className="m-0"><strong className="text-text-primary">Scope:</strong> {inspectionModel.previewScope}</p>
        <p className="m-0"><strong className="text-text-primary">Opinion:</strong> {inspectionModel.previewOpinion}</p>
        <p className="bg-info/5 p-2.5 rounded border border-info/20 text-text-primary font-medium m-0">
@@ -349,14 +349,14 @@ export function EvidenceInspectorWorkspace({
       </div>
      </div>
 
-     <div className="w-full bg-surface p-6 rounded-xl border border-border shadow-sm opacity-60 space-y-2">
-      <span className="text-[10px] uppercase font-bold text-text-tertiary block">[Page 2 Preview - System Configuration Schedule]</span>
+     <div className="w-full bg-surface p-6 rounded-md border border-border shadow-sm opacity-60 space-y-2">
+      <span className="text-xs uppercase font-semibold text-text-tertiary block">[Page 2 Preview - System Configuration Schedule]</span>
       <div className="h-4 w-3/4 bg-border rounded" />
       <div className="h-4 w-1/2 bg-border rounded" />
      </div>
     </div>
 
-    <div className="p-3 bg-surface border-t border-border text-[11px] text-text-tertiary flex items-center justify-between shrink-0 font-mono">
+    <div className="p-3 bg-surface border-t border-border text-xs text-text-tertiary flex items-center justify-between shrink-0 font-mono">
      <span>SHA-256: {inspectionModel.metadata.sha256Hash.substring(0, 16)}...</span>
      <span className="text-status-success font-semibold">Integrity Verified</span>
     </div>
@@ -370,14 +370,14 @@ export function EvidenceInspectorWorkspace({
    <CardContent className="p-5 space-y-4">
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border-subtle pb-4">
      <div>
-      <span className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary block">Associated Vendor</span>
-      <h2 className="text-base font-bold text-text-primary mt-0.5 m-0">{vendorName}</h2>
+      <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block">Associated Vendor</span>
+      <h2 className="text-base font-semibold text-text-primary mt-0.5 m-0">{vendorName}</h2>
      </div>
      <div className="flex items-center gap-2">
-      <span className="text-xs font-mono font-bold text-info bg-info/10 px-2.5 py-1 rounded border border-info/30">
+      <span className="text-xs font-mono font-semibold text-info bg-info/10 px-2.5 py-1 rounded border border-info/30">
        {inspectionModel.confidenceScore}
       </span>
-      <span className="text-xs font-mono font-bold text-text-primary bg-base px-2.5 py-1 rounded border border-border">
+      <span className="text-xs font-mono font-semibold text-text-primary bg-base px-2.5 py-1 rounded border border-border">
        Ref: {inspectionModel.citationRef}
       </span>
      </div>
@@ -418,7 +418,7 @@ export function EvidenceInspectorWorkspace({
     {inspectionModel.extractedFacts.map((fact) => (
      <div key={fact.id} className="p-3 rounded-lg border border-border bg-base flex items-start justify-between gap-3">
       <p className="text-xs text-text-primary font-medium leading-relaxed m-0">{fact.fact}</p>
-      <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-surface border border-border-strong text-text-secondary shrink-0">
+      <span className="text-xs font-semibold uppercase px-2 py-0.5 rounded bg-surface border border-border-strong text-text-secondary shrink-0">
        {fact.confidence}
       </span>
      </div>
@@ -440,7 +440,7 @@ export function EvidenceInspectorWorkspace({
      inspectionModel.controlMappings.map((ctrl, idx) => (
       <div key={idx} className="p-3 rounded-lg border border-border bg-base space-y-1">
        <div className="flex items-center justify-between">
-        <span className="text-xs font-mono font-bold text-text-primary">{ctrl.controlId}</span>
+        <span className="text-xs font-mono font-semibold text-text-primary">{ctrl.controlId}</span>
         <span className={getControlStatusClass(ctrl.status)}>{ctrl.status}</span>
        </div>
        <p className="text-xs text-text-secondary m-0">{ctrl.description}</p>
@@ -466,7 +466,7 @@ export function EvidenceInspectorWorkspace({
       return (
        <div key={find.id} className={`p-3 rounded-lg border space-y-1 ${severityStyles.card}`}>
         <div className="flex items-center justify-between">
-         <span className={`text-[10px] font-semibold uppercase px-2 py-0.5 rounded border ${severityStyles.badge}`}>
+         <span className={`text-xs font-semibold uppercase px-2 py-0.5 rounded border ${severityStyles.badge}`}>
           {find.severity} Severity
          </span>
         </div>
@@ -485,7 +485,7 @@ export function EvidenceInspectorWorkspace({
   <Card className="shadow-sm bg-surface-hover/50">
    <CardContent className="p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
     <div>
-     <span className="text-xs font-bold text-text-primary block">Analyst Governance Decision</span>
+     <span className="text-xs font-semibold text-text-primary block">Analyst Governance Decision</span>
      <p className="text-xs text-text-secondary m-0">Verify document validity to push citation into the Evidence Repository.</p>
     </div>
 

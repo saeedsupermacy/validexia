@@ -4,7 +4,7 @@ import {
  FileText, CheckCircle2, AlertTriangle, Clock, 
  XCircle, Loader2, ArrowRight, Search, UserCheck, Upload 
 } from 'lucide-react';
-import { Card, CardContent, Button, Eyebrow} from '../../shared/ui/core';
+import { Card, CardContent, Button, SectionLabel} from '../../shared/ui/core';
 import { EvidenceInspectorWorkspace } from './EvidenceInspectorWorkspace';
 import { navigateTo, getNavParams, clearNavParams } from '../../shared/navigation';
 
@@ -129,34 +129,34 @@ export function EvidenceInbox() {
  const getStatusBadge = (status: EvidenceInboxStatus) => {
  switch (status) {
  case 'Uploaded':
- return <span className="px-2.5 py-1 rounded text-[10px] font-semibold uppercase tracking-wider bg-surface text-text-tertiary border border-border-strong">Uploaded</span>;
+ return <span className="px-2.5 py-1 rounded text-xs font-semibold uppercase tracking-wider bg-surface text-text-tertiary border border-border-strong">Uploaded</span>;
  case 'Processing':
  return (
- <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-semibold uppercase tracking-wider bg-info/10 text-info">
+ <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold uppercase tracking-wider bg-info/10 text-info">
  <Loader2 aria-hidden="true" size={12} className="animate-spin" /> Processing
  </span>
  );
  case 'Needs review':
  return (
- <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-semibold uppercase tracking-wider bg-status-warning/10 text-status-warning ">
+ <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold uppercase tracking-wider bg-status-warning/10 text-status-warning ">
  <AlertTriangle aria-hidden="true" size={12} /> Needs Review
  </span>
  );
  case 'Verified':
  return (
- <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-semibold uppercase tracking-wider bg-status-success/10 text-status-success ">
+ <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold uppercase tracking-wider bg-status-success/10 text-status-success ">
  <CheckCircle2 aria-hidden="true" size={12} /> Verified
  </span>
  );
  case 'Rejected':
  return (
- <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-semibold uppercase tracking-wider bg-risk-critical/10 text-risk-critical ">
+ <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold uppercase tracking-wider bg-risk-critical/10 text-risk-critical ">
  <XCircle aria-hidden="true" size={12} /> Rejected
  </span>
  );
  case 'Expired':
  return (
- <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-semibold uppercase tracking-wider bg-risk-high/10 text-risk-high ">
+ <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold uppercase tracking-wider bg-risk-high/10 text-risk-high ">
  <Clock aria-hidden="true" size={12} /> Expired
  </span>
  );
@@ -175,15 +175,15 @@ export function EvidenceInbox() {
  }
 
  return (
- <div className="space-y-6 max-w-7xl mx-auto pb-28 animate-in fade-in duration-300">
+ <div className="space-y-6 pb-28">
  
  <div aria-live="polite" className="sr-only">
  Evidence intake inbox loaded. {filteredItems.length} documents match your filter criteria.
  </div>
 
- <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-border pb-6">
+ <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 ledger-rule pb-4">
  <div>
- <Eyebrow>Program</Eyebrow>
+ <SectionLabel>Program</SectionLabel>
  <h1 className="text-page-title">Evidence Intake & Processing Inbox</h1>
  <p className="text-body-secondary mt-1">
  Review, triage, and process incoming compliance artifacts through the extraction and verification pipeline.
@@ -220,7 +220,7 @@ export function EvidenceInbox() {
  onClick={() => setStatusFilter(status)}
  className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors focus:outline-none focus:ring-2 focus:ring-info ${
  statusFilter === status 
- ? 'bg-surface-hover text-text-primary font-bold shadow-sm border border-border-strong' 
+ ? 'bg-surface-hover text-text-primary font-semibold shadow-sm border border-border-strong' 
  : 'bg-base border border-border text-text-secondary hover:text-text-primary hover:bg-surface-hover'
  }`}
  >
@@ -237,12 +237,12 @@ export function EvidenceInbox() {
  <caption className="sr-only">Evidence Intake Pipeline and Document Inbox Records</caption>
  <thead className="bg-surface-hover border-b border-border text-label">
  <tr>
- <th scope="col" className="py-3 px-5 font-bold uppercase tracking-wider text-[11px]">Document & Vendor</th>
- <th scope="col" className="py-3 px-4 font-bold uppercase tracking-wider text-[11px]">Type / Received</th>
- <th scope="col" className="py-3 px-4 font-bold uppercase tracking-wider text-[11px]">Pipeline Status</th>
- <th scope="col" className="py-3 px-4 font-bold uppercase tracking-wider text-[11px]">Reviewer</th>
- <th scope="col" className="py-3 px-4 font-bold uppercase tracking-wider text-[11px]">Required Next Action</th>
- <th scope="col" className="py-3 px-5 text-right font-bold uppercase tracking-wider text-[11px]">Actions</th>
+ <th scope="col" className="py-3 px-5 font-semibold uppercase tracking-wider text-xs">Document & Vendor</th>
+ <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Type / Received</th>
+ <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Pipeline Status</th>
+ <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Reviewer</th>
+ <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Required Next Action</th>
+ <th scope="col" className="py-3 px-5 text-right font-semibold uppercase tracking-wider text-xs">Actions</th>
  </tr>
  </thead>
  <tbody className="divide-y divide-border-subtle bg-surface">
@@ -263,18 +263,18 @@ export function EvidenceInbox() {
  className="hover:bg-surface-hover transition-colors cursor-pointer group focus:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-inset focus:ring-info"
  >
  <td className="py-3.5 px-5">
- <div className="font-bold text-text-primary flex items-center gap-2">
+ <div className="font-semibold text-text-primary flex items-center gap-2">
  <FileText aria-hidden="true" size={16} className="text-text-tertiary shrink-0" />
  <span>{item.documentName}</span>
  </div>
- <div className="text-[11px] text-text-tertiary mt-0.5 ml-6">
+ <div className="text-xs text-text-tertiary mt-0.5 ml-6">
  {item.vendorName}
  </div>
  </td>
 
  <td className="py-3.5 px-4">
  <span className="text-xs font-semibold text-text-secondary block">{item.evidenceType}</span>
- <span className="text-[10px] text-text-tertiary font-mono">{item.receivedTimestamp}</span>
+ <span className="text-xs text-text-tertiary font-mono">{item.receivedTimestamp}</span>
  </td>
 
  <td className="py-3.5 px-4">

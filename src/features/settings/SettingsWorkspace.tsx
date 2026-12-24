@@ -4,7 +4,7 @@ import {
  Building2, Sliders, FileText, Bell, ShieldAlert, Blocks, 
  Database, Palette, CheckCircle2, AlertTriangle, Save 
 } from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardContent, Button, Eyebrow} from '../../shared/ui/core';
+import { Card, CardHeader, CardTitle, CardContent, Button, SectionLabel} from '../../shared/ui/core';
 import { NetworkErrorBanner, PermissionErrorModal, ExpiredSessionModal } from '../../shared/ui/ErrorStates';
 
 export type SettingsCategory = 
@@ -119,7 +119,7 @@ export function SettingsWorkspace() {
  ];
 
  return (
- <div className="space-y-6 max-w-7xl mx-auto pb-28 animate-in fade-in duration-300">
+ <div className="space-y-6 pb-28">
  
  <div aria-live="polite" className="sr-only">
  Settings workspace loaded. Active settings category: {activeCategory}.
@@ -130,9 +130,9 @@ export function SettingsWorkspace() {
  {showSessionExpired && <ExpiredSessionModal onReauth={() => setShowSessionExpired(false)} />}
 
  {/* Header */}
- <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-border pb-6">
+ <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 ledger-rule pb-4">
  <div>
- <Eyebrow>Administration</Eyebrow>
+ <SectionLabel>Administration</SectionLabel>
  <h1 className="text-page-title">Settings</h1>
  <p className="text-body-secondary mt-1">
  Configure global risk thresholds, security policies, and administrative preferences.
@@ -140,7 +140,7 @@ export function SettingsWorkspace() {
  </div>
  <div className="flex flex-wrap items-center gap-3">
  {savedToast && (
- <div className="flex items-center gap-2 bg-status-success/10 text-status-success border px-3 py-1.5 rounded-lg text-xs font-bold animate-in fade-in">
+ <div className="flex items-center gap-2 bg-status-success/10 text-status-success border px-3 py-1.5 rounded-lg text-xs font-semibold animate-in fade-in">
  <CheckCircle2 aria-hidden="true" size={14} /> Settings updated successfully
  </div>
  )}
@@ -157,7 +157,7 @@ export function SettingsWorkspace() {
  key={cat.id}
  type="button"
  onClick={() => setActiveCategory(cat.id)}
- className={`w-full text-left px-3.5 py-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-between focus:outline-none focus:ring-2 focus:ring-info ${
+ className={`w-full text-left px-3.5 py-2.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-between focus:outline-none focus:ring-2 focus:ring-info ${
  activeCategory === cat.id
  ? 'bg-surface text-text-primary shadow-sm border border-border-strong'
  : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'
@@ -190,7 +190,7 @@ export function SettingsWorkspace() {
  </CardHeader>
  <CardContent className="p-6 space-y-4 text-xs">
  <div className="space-y-1.5">
- <label htmlFor="tenantOrgNameInput" className="font-bold uppercase tracking-wider text-[10px] text-text-tertiary block">Tenant Organization Name</label>
+ <label htmlFor="tenantOrgNameInput" className="font-semibold uppercase tracking-wider text-xs text-text-tertiary block">Tenant Organization Name</label>
  <input 
  id="tenantOrgNameInput"
  type="text" 
@@ -202,11 +202,11 @@ export function SettingsWorkspace() {
 
  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
  <div className="space-y-1.5">
- <label htmlFor="tenantIdInput" className="font-bold uppercase tracking-wider text-[10px] text-text-tertiary block">Tenant ID (UUID)</label>
+ <label htmlFor="tenantIdInput" className="font-semibold uppercase tracking-wider text-xs text-text-tertiary block">Tenant ID (UUID)</label>
  <input id="tenantIdInput" type="text" readOnly value="ten_994821a...77b" className="w-full bg-base border border-border rounded-lg px-3 py-2 text-xs font-mono text-text-tertiary" />
  </div>
  <div className="space-y-1.5">
- <label htmlFor="primaryComplianceSelect" className="font-bold uppercase tracking-wider text-[10px] text-text-tertiary block">Primary Industry Compliance</label>
+ <label htmlFor="primaryComplianceSelect" className="font-semibold uppercase tracking-wider text-xs text-text-tertiary block">Primary Industry Compliance</label>
  <select id="primaryComplianceSelect" value={complianceProfile} onChange={(e) => setComplianceProfile(e.target.value)} className="w-full bg-base border border-border rounded-lg px-3 py-2 text-xs text-text-secondary font-medium focus:outline-none focus:ring-2 focus:ring-info">
  <option>SOC 2 Type II & GDPR</option>
  <option>HIPAA & HITRUST</option>
@@ -216,7 +216,7 @@ export function SettingsWorkspace() {
  </div>
 
  <div className="pt-4 border-t border-border flex justify-end">
- <Button type="button" variant="primary" size="sm" onClick={handleSave} className="gap-1.5 font-bold">
+ <Button type="button" variant="primary" size="sm" onClick={handleSave} className="gap-1.5 font-semibold">
  <Save aria-hidden="true" size={14} /> Save Organization
  </Button>
  </div>
@@ -234,7 +234,7 @@ export function SettingsWorkspace() {
  </CardHeader>
  <CardContent className="p-6 space-y-4 text-xs">
  <div className="space-y-1.5">
- <label htmlFor="riskToleranceSelect" className="font-bold uppercase tracking-wider text-[10px] text-text-tertiary block">Default Portfolio Risk Tolerance Profile</label>
+ <label htmlFor="riskToleranceSelect" className="font-semibold uppercase tracking-wider text-xs text-text-tertiary block">Default Portfolio Risk Tolerance Profile</label>
  <select 
  id="riskToleranceSelect"
  value={riskTolerance}
@@ -247,26 +247,26 @@ export function SettingsWorkspace() {
  </select>
  </div>
 
- <div className="p-4 bg-base border border-border rounded-xl space-y-2">
- <span className="font-bold text-text-primary">Scoring Weighting Factors</span>
- <div className="grid grid-cols-3 gap-2 font-mono text-[11px] pt-1">
+ <div className="p-4 bg-base border border-border rounded-md space-y-2">
+ <span className="font-semibold text-text-primary">Scoring Weighting Factors</span>
+ <div className="grid grid-cols-3 gap-2 font-mono text-xs pt-1">
  <div className="p-2 bg-surface rounded border border-border-subtle text-center">
- <span className="text-text-tertiary block text-[10px]">SOC 2 Attestation</span>
- <span className="font-bold text-info">40%</span>
+ <span className="text-text-tertiary block text-xs">SOC 2 Attestation</span>
+ <span className="font-semibold text-info">40%</span>
  </div>
  <div className="p-2 bg-surface rounded border border-border-subtle text-center">
- <span className="text-text-tertiary block text-[10px]">Cipher / TLS Hygiene</span>
- <span className="font-bold text-info">35%</span>
+ <span className="text-text-tertiary block text-xs">Cipher / TLS Hygiene</span>
+ <span className="font-semibold text-info">35%</span>
  </div>
  <div className="p-2 bg-surface rounded border border-border-subtle text-center">
- <span className="text-text-tertiary block text-[10px]">Subprocessor Risk</span>
- <span className="font-bold text-info">25%</span>
+ <span className="text-text-tertiary block text-xs">Subprocessor Risk</span>
+ <span className="font-semibold text-info">25%</span>
  </div>
  </div>
  </div>
 
  <div className="pt-4 border-t border-border flex justify-end">
- <Button type="button" variant="primary" size="sm" onClick={handleSave} className="gap-1.5 font-bold">
+ <Button type="button" variant="primary" size="sm" onClick={handleSave} className="gap-1.5 font-semibold">
  <Save aria-hidden="true" size={14} /> Update Risk Model
  </Button>
  </div>
@@ -284,25 +284,25 @@ export function SettingsWorkspace() {
  </CardHeader>
  <CardContent className="p-6 space-y-4 text-xs">
  <div className="space-y-3">
- <label className="flex items-start gap-3 p-3 bg-base border border-border rounded-xl cursor-pointer hover:bg-surface-hover transition-colors">
+ <label className="flex items-start gap-3 p-3 bg-base border border-border rounded-md cursor-pointer hover:bg-surface-hover transition-colors">
  <input type="checkbox" checked={policyDpa} onChange={(e) => setPolicyDpa(e.target.checked)} className="mt-0.5 rounded border-border text-info focus:ring-info" />
  <div>
- <span className="font-bold text-text-primary block">Mandatory DPA Execution for Tier 1 Subprocessors</span>
- <span className="text-[11px] text-text-tertiary">Automatically flag any vendor onboarding missing an executed Data Processing Agreement.</span>
+ <span className="font-semibold text-text-primary block">Mandatory DPA Execution for Tier 1 Subprocessors</span>
+ <span className="text-xs text-text-tertiary">Automatically flag any vendor onboarding missing an executed Data Processing Agreement.</span>
  </div>
  </label>
 
- <label className="flex items-start gap-3 p-3 bg-base border border-border rounded-xl cursor-pointer hover:bg-surface-hover transition-colors">
+ <label className="flex items-start gap-3 p-3 bg-base border border-border rounded-md cursor-pointer hover:bg-surface-hover transition-colors">
  <input type="checkbox" checked={policyCipher} onChange={(e) => setPolicyCipher(e.target.checked)} className="mt-0.5 rounded border-border text-info focus:ring-info" />
  <div>
- <span className="font-bold text-text-primary block">Strict Cipher Deprecation (Block TLS 1.0/1.1)</span>
- <span className="text-[11px] text-text-tertiary">Instantly trigger risk score degradation if active endpoints support legacy TLS handshakes.</span>
+ <span className="font-semibold text-text-primary block">Strict Cipher Deprecation (Block TLS 1.0/1.1)</span>
+ <span className="text-xs text-text-tertiary">Instantly trigger risk score degradation if active endpoints support legacy TLS handshakes.</span>
  </div>
  </label>
  </div>
 
  <div className="pt-4 border-t border-border flex justify-end">
- <Button type="button" variant="primary" size="sm" onClick={handleSave} className="gap-1.5 font-bold">
+ <Button type="button" variant="primary" size="sm" onClick={handleSave} className="gap-1.5 font-semibold">
  <Save aria-hidden="true" size={14} /> Save Policies
  </Button>
  </div>
@@ -320,25 +320,25 @@ export function SettingsWorkspace() {
  </CardHeader>
  <CardContent className="p-6 space-y-4 text-xs">
  <div className="space-y-3">
- <label className="flex items-center justify-between p-3 bg-base border border-border rounded-xl cursor-pointer">
+ <label className="flex items-center justify-between p-3 bg-base border border-border rounded-md cursor-pointer">
  <div>
- <span className="font-bold text-text-primary block">Critical Risk Event Pings</span>
- <span className="text-[11px] text-text-tertiary">Send Slack alerts immediately upon critical vendor telemetry shifts.</span>
+ <span className="font-semibold text-text-primary block">Critical Risk Event Pings</span>
+ <span className="text-xs text-text-tertiary">Send Slack alerts immediately upon critical vendor telemetry shifts.</span>
  </div>
  <input type="checkbox" checked={notifyRiskPings} onChange={(e) => setNotifyRiskPings(e.target.checked)} className="rounded border-border text-info focus:ring-info" />
  </label>
 
- <label className="flex items-center justify-between p-3 bg-base border border-border rounded-xl cursor-pointer">
+ <label className="flex items-center justify-between p-3 bg-base border border-border rounded-md cursor-pointer">
  <div>
- <span className="font-bold text-text-primary block">Weekly Executive Risk Digest</span>
- <span className="text-[11px] text-text-tertiary">Email summary report to board directors and CISO every Monday at 08:00 UTC.</span>
+ <span className="font-semibold text-text-primary block">Weekly Executive Risk Digest</span>
+ <span className="text-xs text-text-tertiary">Email summary report to board directors and CISO every Monday at 08:00 UTC.</span>
  </div>
  <input type="checkbox" checked={notifyDigest} onChange={(e) => setNotifyDigest(e.target.checked)} className="rounded border-border text-info focus:ring-info" />
  </label>
  </div>
 
  <div className="pt-4 border-t border-border flex justify-end">
- <Button type="button" variant="primary" size="sm" onClick={handleSave} className="gap-1.5 font-bold">
+ <Button type="button" variant="primary" size="sm" onClick={handleSave} className="gap-1.5 font-semibold">
  <Save aria-hidden="true" size={14} /> Save Preferences
  </Button>
  </div>
@@ -356,10 +356,10 @@ export function SettingsWorkspace() {
  </CardHeader>
  <CardContent className="p-6 space-y-6 text-xs">
  
- <div className="p-4 bg-risk-critical/10 border rounded-xl flex items-start gap-3">
+ <div className="p-4 bg-risk-critical/10 border rounded-md flex items-start gap-3">
  <AlertTriangle aria-hidden="true" size={18} className="text-risk-critical shrink-0 mt-0.5" />
  <div className="space-y-1">
- <strong className="text-risk-critical font-bold">Strict Tenant Isolation Enforced</strong>
+ <strong className="text-risk-critical font-semibold">Strict Tenant Isolation Enforced</strong>
  <p className="text-text-secondary leading-relaxed m-0">
  Modifying cryptographic session timeouts, SAML SSO enforcement, or IP allowlists directly impacts tenant audit defensibility and SOC 2 compliance posture.
  </p>
@@ -367,9 +367,9 @@ export function SettingsWorkspace() {
  </div>
 
  <div className="space-y-4">
- <label className="flex items-center justify-between p-4 bg-base border border-border rounded-xl cursor-pointer">
+ <label className="flex items-center justify-between p-4 bg-base border border-border rounded-md cursor-pointer">
  <div>
- <span className="font-bold text-text-primary block text-sm">Enforce Multi-Factor Authentication (MFA)</span>
+ <span className="font-semibold text-text-primary block text-sm">Enforce Multi-Factor Authentication (MFA)</span>
  <span className="text-text-tertiary">Require all tenant users to authenticate via hardware token or TOTP authenticator app.</span>
  </div>
  <input 
@@ -381,7 +381,7 @@ export function SettingsWorkspace() {
  </label>
 
  <div className="space-y-1.5">
- <label htmlFor="sessionTimeoutSelect" className="font-bold uppercase tracking-wider text-[10px] text-text-tertiary block">Administrative Session Timeout</label>
+ <label htmlFor="sessionTimeoutSelect" className="font-semibold uppercase tracking-wider text-xs text-text-tertiary block">Administrative Session Timeout</label>
  <select 
  id="sessionTimeoutSelect"
  value={sessionTimeout}
@@ -395,20 +395,20 @@ export function SettingsWorkspace() {
  </div>
 
  <div className="space-y-1.5 pt-2">
- <label htmlFor="ipWhitelistTextarea" className="font-bold uppercase tracking-wider text-[10px] text-text-tertiary block">Corporate IP Whitelist (CIDR Notation)</label>
+ <label htmlFor="ipWhitelistTextarea" className="font-semibold uppercase tracking-wider text-xs text-text-tertiary block">Corporate IP Whitelist (CIDR Notation)</label>
  <textarea 
  id="ipWhitelistTextarea"
  rows={3}
  value={ipWhitelist}
  onChange={(e) => setIpWhitelist(e.target.value)}
  placeholder={"192.168.1.0/24\n10.0.4.0/22"}
- className="w-full bg-base border border-border rounded-lg p-3 font-mono text-[11px] text-text-secondary focus:outline-none focus:ring-2 focus:ring-info"
+ className="w-full bg-base border border-border rounded-lg p-3 font-mono text-xs text-text-secondary focus:outline-none focus:ring-2 focus:ring-info"
  />
  </div>
  </div>
 
  <div className="pt-4 border-t border-border flex justify-end items-center">
- <Button type="button" variant="primary" size="sm" onClick={handleSave} className="gap-1.5 font-bold">
+ <Button type="button" variant="primary" size="sm" onClick={handleSave} className="gap-1.5 font-semibold">
  <Save aria-hidden="true" size={14} /> Save Security Settings
  </Button>
  </div>
@@ -426,7 +426,7 @@ export function SettingsWorkspace() {
  </CardHeader>
  <CardContent className="p-6 space-y-4 text-xs">
  <div className="space-y-1.5">
- <label htmlFor="masterApiKeyInput" className="font-bold uppercase tracking-wider text-[10px] text-text-tertiary block">Demo API Key <span className="normal-case font-medium">(not a real secret)</span></label>
+ <label htmlFor="masterApiKeyInput" className="font-semibold uppercase tracking-wider text-xs text-text-tertiary block">Demo API Key <span className="normal-case font-medium">(not a real secret)</span></label>
  <div className="flex gap-2">
  <input id="masterApiKeyInput" type="password" readOnly value={apiKey} className="flex-1 bg-base border border-border rounded-lg px-3 py-2 font-mono text-xs text-text-tertiary" />
  <Button type="button" variant="secondary" size="sm" onClick={regenerateApiKey}>Regenerate</Button>
@@ -434,7 +434,7 @@ export function SettingsWorkspace() {
  </div>
 
  <div className="pt-4 border-t border-border flex justify-end">
- <Button type="button" variant="primary" size="sm" onClick={handleSave} className="gap-1.5 font-bold">
+ <Button type="button" variant="primary" size="sm" onClick={handleSave} className="gap-1.5 font-semibold">
  <Save aria-hidden="true" size={14} /> Save Integrations
  </Button>
  </div>
@@ -454,7 +454,7 @@ export function SettingsWorkspace() {
  
  <div className="space-y-4">
  <div className="space-y-1.5">
- <label htmlFor="dataResidencySelect" className="font-bold uppercase tracking-wider text-[10px] text-text-tertiary block">Primary Data Residency Jurisdiction</label>
+ <label htmlFor="dataResidencySelect" className="font-semibold uppercase tracking-wider text-xs text-text-tertiary block">Primary Data Residency Jurisdiction</label>
  <select id="dataResidencySelect" value={dataResidency} onChange={(e) => setDataResidency(e.target.value)} className="w-full bg-base border border-border rounded-lg px-3 py-2 text-xs text-text-secondary font-medium focus:outline-none focus:ring-2 focus:ring-risk-critical">
  <option>EU Central (Frankfurt - AWS eu-central-1)</option>
  <option>US East (N. Virginia - AWS us-east-1)</option>
@@ -463,13 +463,13 @@ export function SettingsWorkspace() {
  </div>
 
  <div className="space-y-1.5">
- <label htmlFor="retentionPeriodInput" className="font-bold uppercase tracking-wider text-[10px] text-text-tertiary block">Audit Log Retention Period</label>
+ <label htmlFor="retentionPeriodInput" className="font-semibold uppercase tracking-wider text-xs text-text-tertiary block">Audit Log Retention Period</label>
  <input id="retentionPeriodInput" type="text" readOnly value="7 Years (demo setting)" className="w-full bg-base border border-border rounded-lg px-3 py-2 font-mono text-xs text-text-tertiary" />
  </div>
  </div>
 
  <div className="pt-4 border-t border-border flex justify-end items-center">
- <Button type="button" variant="primary" size="sm" onClick={handleSave} className="gap-1.5 font-bold">
+ <Button type="button" variant="primary" size="sm" onClick={handleSave} className="gap-1.5 font-semibold">
  <Save aria-hidden="true" size={14} /> Save Data Settings
  </Button>
  </div>
@@ -487,7 +487,7 @@ export function SettingsWorkspace() {
  </CardHeader>
  <CardContent className="p-6 space-y-4 text-xs">
  <div className="space-y-1.5">
- <label htmlFor="colorThemeSelect" className="font-bold uppercase tracking-wider text-[10px] text-text-tertiary block">Color Theme Mode</label>
+ <label htmlFor="colorThemeSelect" className="font-semibold uppercase tracking-wider text-xs text-text-tertiary block">Color Theme Mode</label>
  <select 
  id="colorThemeSelect"
  value={themeMode}
@@ -501,7 +501,7 @@ export function SettingsWorkspace() {
  </div>
 
  <div className="pt-4 border-t border-border flex justify-end">
- <Button type="button" variant="primary" size="sm" onClick={handleSave} className="gap-1.5 font-bold">
+ <Button type="button" variant="primary" size="sm" onClick={handleSave} className="gap-1.5 font-semibold">
  <Save aria-hidden="true" size={14} /> Save Appearance
  </Button>
  </div>

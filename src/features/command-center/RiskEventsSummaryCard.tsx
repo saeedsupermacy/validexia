@@ -43,7 +43,7 @@ export function RiskEventsSummaryCard() {
             Active Risk Events
           </CardTitle>
           <span className="text-xs font-mono bg-base px-2.5 py-1 rounded border border-border">
-            <span className="text-risk-critical font-bold">{OPEN_EVENTS.filter(e => e.severity === 'Critical').length} Critical</span>
+            <span className="text-risk-critical font-semibold">{OPEN_EVENTS.filter(e => e.severity === 'Critical').length} Critical</span>
             <span className="text-text-tertiary"> / {OPEN_EVENTS.length} Open</span>
           </span>
         </div>
@@ -56,7 +56,7 @@ export function RiskEventsSummaryCard() {
               key={ev.id}
               type="button"
               onClick={() => navigateTo('risk-events', { search: ev.vendorName, from: 'Command Center' })}
-              className="w-full text-left bg-surface border border-border rounded-xl p-4 shadow-sm hover:border-info/50 hover:shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-info group cursor-pointer"
+              className="w-full text-left bg-surface border border-border rounded-md p-4 shadow-sm hover:border-info/50 hover:shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-info group cursor-pointer"
               aria-label={`${ev.title}, ${ev.severity} severity. View this risk event.`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
@@ -64,9 +64,9 @@ export function RiskEventsSummaryCard() {
                   <span className="w-7 h-7 rounded-full bg-surface border border-border flex items-center justify-center shrink-0" aria-hidden="true">
                     {severityIcon[ev.severity]}
                   </span>
-                  <span className="text-xs font-bold text-text-primary tracking-wide uppercase truncate">{ev.vendorName}</span>
+                  <span className="text-xs font-semibold text-text-primary tracking-wide uppercase truncate">{ev.vendorName}</span>
                   <span className="text-text-tertiary text-xs" aria-hidden="true">•</span>
-                  <span className="text-[11px] font-semibold text-text-tertiary uppercase tracking-wider">Risk Event</span>
+                  <span className="text-xs font-semibold text-text-tertiary uppercase tracking-wider">Risk Event</span>
                 </div>
                 <span className="text-xs font-mono text-text-tertiary tabular-nums bg-base px-2 py-0.5 rounded border border-border">{ev.detectedDate}</span>
               </div>
@@ -76,7 +76,7 @@ export function RiskEventsSummaryCard() {
                 {ev.context}
               </p>
               <div className="flex items-center justify-between pt-2 border-t border-border-subtle">
-                <span className={`text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded border ${severityStyles[ev.severity]}`}>{ev.severity}</span>
+                <span className={`text-xs font-semibold uppercase tracking-wider px-2 py-0.5 rounded border ${severityStyles[ev.severity]}`}>{ev.severity}</span>
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-info" aria-hidden="true">
                   <span>Inspect Event</span>
                   <ArrowUpRight size={13} strokeWidth={2.25} />
@@ -89,7 +89,7 @@ export function RiskEventsSummaryCard() {
           <button
             type="button"
             onClick={() => navigateTo('risk-events')}
-            className="font-bold text-info hover:underline inline-flex items-center gap-1 text-xs focus:outline-none focus:ring-2 focus:ring-info rounded px-1"
+            className="font-semibold text-info hover:underline inline-flex items-center gap-1 text-xs focus:outline-none focus:ring-2 focus:ring-info rounded px-1"
           >
             <span>View all events</span>
             <ArrowUpRight aria-hidden="true" size={13} strokeWidth={2} />

@@ -152,8 +152,8 @@ export function ArrangementFourthPartiesDialog({
  {associations?.map(association => (
  <div key={association.id} className="rounded-lg border border-border bg-surface p-3.5 space-y-2">
  <div className="flex flex-wrap items-center justify-between gap-2">
- <span className="text-sm font-bold text-text-primary">{association.fourthPartyName}</span>
- <span className="text-[11px] font-semibold text-text-secondary">
+ <span className="text-sm font-semibold text-text-primary">{association.fourthPartyName}</span>
+ <span className="text-xs font-semibold text-text-secondary">
  {statusLabel(association.status)} · relationship {statusLabel(association.relationshipStatus)}
  </span>
  </div>

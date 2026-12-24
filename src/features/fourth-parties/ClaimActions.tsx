@@ -159,7 +159,7 @@ export function ClaimActions({
  return (
  <div className="space-y-2">
  <div className="flex flex-wrap items-center gap-2">
- <span className="text-[11px] font-semibold text-text-secondary">
+ <span className="text-xs font-semibold text-text-secondary">
  {confirmationBasis(status, activeEvidence)}
  </span>
  {canConfirm(tenant, createdByUserId, status) && (
@@ -168,7 +168,7 @@ export function ClaimActions({
  </Button>
  )}
  {status === 'UNVERIFIED' && tenant && tenant.userId === createdByUserId && (
- <span className="text-[11px] text-text-tertiary">
+ <span className="text-xs text-text-tertiary">
  Awaiting confirmation by another owner/admin — the proposer cannot confirm.
  </span>
  )}

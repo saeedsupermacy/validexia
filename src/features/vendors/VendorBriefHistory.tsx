@@ -1,6 +1,6 @@
 // src/features/vendors/VendorBriefHistory.tsx
 import { useState, useEffect, useRef } from 'react';
-import { AlertTriangle, Sparkles, XCircle } from 'lucide-react';
+import { AlertTriangle, Bot, XCircle } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent, Button } from '../../shared/ui/core';
 import { agentsApi, VENDOR_INTELLIGENCE_AGENT_KEY, type AgentRun } from '../ai/agentsApi';
 import { briefFromRun } from '../ai/briefParsing';
@@ -55,8 +55,8 @@ export function VendorBriefHistory({ vendorId, vendorName }: { vendorId: string;
  return (
  <Card className="shadow-sm">
  <CardHeader className="border-b border-border px-6 py-4 flex items-center justify-between">
- <CardTitle className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider">
- <Sparkles aria-hidden="true" size={15} />
+ <CardTitle className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider">
+ <Bot aria-hidden="true" size={15} />
  Intelligence Brief History
  </CardTitle>
  <Button variant="secondary" size="sm" onClick={() => navigateTo('ai-playground', { vendorId, vendorName })}>
@@ -86,11 +86,11 @@ export function VendorBriefHistory({ vendorId, vendorName }: { vendorId: string;
  {runs.slice(0, MAX_RUNS_SHOWN).map(run => {
  const outcome = run.state === 'SUCCEEDED' ? briefFromRun(run) : null;
  return (
- <div key={run.id} className="rounded-xl border border-border bg-base p-4 space-y-3">
+ <div key={run.id} className="rounded-md border border-border bg-base p-4 space-y-3">
  <div className="flex flex-wrap items-center gap-2 text-xs">
- <span className="font-bold text-text-primary">Brief run</span>
+ <span className="font-semibold text-text-primary">Brief run</span>
  <span className="font-mono text-text-tertiary">{run.id.slice(0, 8)}…</span>
- <span className={`inline-flex items-center font-semibold uppercase tracking-wider text-[10px] px-2 py-0.5 rounded border ${stateBadgeClass(run.state)}`}>
+ <span className={`inline-flex items-center font-semibold uppercase tracking-wider text-xs px-2 py-0.5 rounded border ${stateBadgeClass(run.state)}`}>
  {run.state}
  </span>
  </div>
@@ -108,7 +108,7 @@ export function VendorBriefHistory({ vendorId, vendorName }: { vendorId: string;
  <div className="flex items-start gap-2.5 rounded-lg border border-status-warning/30 bg-status-warning/10 px-3.5 py-3">
  <AlertTriangle aria-hidden="true" size={16} className="text-status-warning shrink-0 mt-0.5" />
  <div>
- <p className="text-sm font-bold text-text-primary m-0">The run finished, but its result is not a valid brief</p>
+ <p className="text-sm font-semibold text-text-primary m-0">The run finished, but its result is not a valid brief</p>
  <p className="text-sm text-text-secondary mt-0.5 m-0">It is not rendered as a brief. Open the run in the AI Workbench to inspect the raw result.</p>
  </div>
  </div>

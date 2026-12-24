@@ -11,7 +11,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
  <div className="w-full">
  <input
  ref={ref}
- className={`flex h-9 w-full rounded-md border bg-surface px-3 py-1 text-body shadow-sm transition-colors placeholder:text-text-tertiary disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-info ${
+ className={`flex h-8 w-full rounded border bg-surface px-3 py-1 text-body shadow-sm transition-colors placeholder:text-text-tertiary disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-info ${
  error ? 'border-risk-critical' : 'border-border-strong hover:border-text-secondary'
  } ${className}`}
  {...props}
@@ -28,7 +28,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTML
  return (
  <textarea
  ref={ref}
- className={`flex min-h-[80px] w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-body shadow-sm transition-colors placeholder:text-text-tertiary hover:border-text-secondary disabled:cursor-not-allowed disabled:opacity-50 resize-y focus:outline-none focus:ring-2 focus:ring-info ${className}`}
+ className={`flex min-h-[80px] w-full rounded border border-border-strong bg-surface px-3 py-2 text-body shadow-sm transition-colors placeholder:text-text-tertiary hover:border-text-secondary disabled:cursor-not-allowed disabled:opacity-50 resize-y focus:outline-none focus:ring-2 focus:ring-info ${className}`}
  {...props}
  />
  );

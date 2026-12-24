@@ -1,7 +1,7 @@
 // src/features/dependencies/DependenciesWorkspace.tsx
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, Network } from 'lucide-react';
-import { Button, Card, EmptyState, Eyebrow, StatusBadge } from '../../shared/ui/core';
+import { Button, Card, EmptyState, SectionLabel, StatusBadge } from '../../shared/ui/core';
 import { TableSkeleton } from '../../shared/ui/loading';
 import type { TenantContext } from '../../shared/api/session';
 import { LatestRequestScope } from '../access-grants/latestRequest';
@@ -199,7 +199,7 @@ export function DependenciesWorkspace() {
  <div>
  <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
  <div>
- <Eyebrow>Program</Eyebrow>
+ <SectionLabel>Program</SectionLabel>
  <h1 className="text-xl font-semibold text-text-primary tracking-tight m-0">Dependency Intelligence</h1>
  <p className="text-sm text-text-secondary mt-1 m-0 max-w-xl">
  Which arrangements rely on which vendors, and which internal systems those vendors can

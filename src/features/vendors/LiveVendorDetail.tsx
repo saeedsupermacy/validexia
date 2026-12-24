@@ -1,6 +1,6 @@
 // src/features/vendors/LiveVendorDetail.tsx
 import { useState, useEffect } from 'react';
-import { Building2, Server, Lock, Sparkles, Pencil, UserX, Plus, Trash2, KeyRound } from 'lucide-react';
+import { Building2, Server, Lock, Bot, Pencil, UserX, Plus, Trash2, KeyRound } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent, Button } from '../../shared/ui/core';
 import { Dialog } from '../../shared/ui/Dialog';
 import { navigateTo } from '../../shared/navigation';
@@ -172,7 +172,7 @@ export function LiveVendorDetail({ initialVendor, onBack }: { initialVendor: Api
  const labelCls = 'block text-xs font-semibold text-text-secondary mb-1.5';
 
  return (
- <div className="space-y-8 max-w-7xl mx-auto pb-28 animate-in fade-in duration-200">
+ <div className="space-y-8 pb-28 animate-in fade-in duration-200">
  <div className="flex items-center justify-between border-b border-border pb-4">
  <button
  type="button"
@@ -181,31 +181,31 @@ export function LiveVendorDetail({ initialVendor, onBack }: { initialVendor: Api
  >
  <span>← Back to Vendor Portfolio</span>
  </button>
- <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-status-success">
+ <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-status-success">
  <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-status-success"></span>
  Live record
  </span>
  </div>
 
  {pageError && (
- <div role="alert" className="rounded-xl border border-risk-critical/30 bg-risk-critical/10 px-4 py-3 text-sm text-risk-critical">
+ <div role="alert" className="rounded-md border border-risk-critical/30 bg-risk-critical/10 px-4 py-3 text-sm text-risk-critical">
  {pageError}
  </div>
  )}
 
  <Card className="shadow-sm overflow-visible">
- <div className="bg-surface p-6 sm:p-7 flex flex-col lg:flex-row lg:items-start justify-between gap-6 border-b border-border rounded-xl">
+ <div className="bg-surface p-6 sm:p-7 flex flex-col lg:flex-row lg:items-start justify-between gap-6 border-b border-border rounded-md">
  <div className="flex items-start gap-4 min-w-0">
  <div aria-hidden="true" className="w-12 h-12 rounded-lg bg-base border border-border-strong flex items-center justify-center text-text-primary shadow-sm shrink-0 mt-0.5">
  <Building2 size={24} strokeWidth={1.5} />
  </div>
  <div className="min-w-0">
  <div className="flex flex-wrap items-center gap-2 mb-1">
- <h1 className="text-lg sm:text-xl font-bold text-text-primary tracking-tight truncate m-0">{vendor.name}</h1>
+ <h1 className="text-lg sm:text-xl font-semibold text-text-primary tracking-tight truncate m-0">{vendor.name}</h1>
  <span className="text-xs font-mono text-text-tertiary bg-base px-2 py-0.5 rounded border border-border">{vendor.code}</span>
- <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-risk-critical/10 text-risk-critical">{vendor.criticality}</span>
+ <span className="text-xs font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-risk-critical/10 text-risk-critical">{vendor.criticality}</span>
  {isTerminated && (
- <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-base text-text-tertiary border border-border-strong">Terminated</span>
+ <span className="text-xs font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-base text-text-tertiary border border-border-strong">Terminated</span>
  )}
  </div>
  <p className="text-xs text-text-secondary flex flex-wrap items-center gap-2 m-0">
@@ -222,7 +222,7 @@ export function LiveVendorDetail({ initialVendor, onBack }: { initialVendor: Api
  </div>
  <div className="flex flex-wrap items-center gap-2 shrink-0">
  <Button variant="primary" size="sm" onClick={() => navigateTo('ai-playground', { vendorId: vendor.id, vendorName: vendor.name })}>
- <Sparkles aria-hidden="true" size={14} className="mr-1.5" />
+ <Bot aria-hidden="true" size={14} className="mr-1.5" />
  Request Intelligence Brief
  </Button>
  <Button variant="secondary" size="sm" onClick={() => navigateTo('access-grants', { vendorId: vendor.id })}>
@@ -255,7 +255,7 @@ export function LiveVendorDetail({ initialVendor, onBack }: { initialVendor: Api
  { label: 'Tiering complete', value: vendor.tieringComplete ? 'Yes' : 'No' },
  ].map(field => (
  <div key={field.label}>
- <span className="block text-[11px] font-bold uppercase tracking-wider text-text-tertiary">{field.label}</span>
+ <span className="block text-xs font-semibold uppercase tracking-wider text-text-tertiary">{field.label}</span>
  <span className={`block text-sm text-text-primary mt-0.5 ${field.mono ? 'font-mono' : ''}`} title={field.title}>{field.value}</span>
  </div>
  ))}
@@ -264,7 +264,7 @@ export function LiveVendorDetail({ initialVendor, onBack }: { initialVendor: Api
 
  <Card className="shadow-sm">
  <CardContent className="p-6">
- <h2 className="text-sm font-bold text-text-primary m-0">Risk posture</h2>
+ <h2 className="text-sm font-semibold text-text-primary m-0">Risk posture</h2>
  <p className="text-sm text-text-secondary mt-1.5 m-0">
  Not assessed. This API record carries identity and lifecycle data only — risk scoring belongs to
  the assessments workflow and the scoring model, neither of which has run for this vendor. No score
@@ -275,7 +275,7 @@ export function LiveVendorDetail({ initialVendor, onBack }: { initialVendor: Api
 
  <Card className="shadow-sm">
  <CardHeader className="border-b border-border px-6 py-4 flex items-center justify-between">
- <CardTitle className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider">
+ <CardTitle className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider">
  <Server size={18} strokeWidth={1.5} className="text-text-secondary" />
  Dependent Systems & Data Scope (unverified names)
  </CardTitle>
@@ -295,8 +295,8 @@ export function LiveVendorDetail({ initialVendor, onBack }: { initialVendor: Api
  {systems.map(sys => (
  <div key={sys.id} className="p-3.5 rounded-lg border border-border bg-surface space-y-1">
  <div className="flex items-center justify-between">
- <span className="text-sm font-bold text-text-primary">{sys.name}</span>
- <span className="text-[11px] font-mono font-semibold text-info bg-info/5 px-2 py-0.5 rounded border border-info/20">{dash(sys.residency)}</span>
+ <span className="text-sm font-semibold text-text-primary">{sys.name}</span>
+ <span className="text-xs font-mono font-semibold text-info bg-info/5 px-2 py-0.5 rounded border border-info/20">{dash(sys.residency)}</span>
  </div>
  <p className="text-xs text-text-secondary flex items-center gap-1.5 pt-0.5 m-0">
  <Lock size={12} strokeWidth={1.5} className="text-text-tertiary" />
@@ -336,7 +336,7 @@ export function LiveVendorDetail({ initialVendor, onBack }: { initialVendor: Api
  {systemsSaveError && (
  <div role="alert" className="rounded-lg border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">{systemsSaveError}</div>
  )}
- <p className="text-[11px] text-text-tertiary m-0">Saving replaces the full list for this vendor (the API stores dependent systems as a set).</p>
+ <p className="text-xs text-text-tertiary m-0">Saving replaces the full list for this vendor (the API stores dependent systems as a set).</p>
  <div className="flex justify-end gap-2">
  <Button variant="secondary" size="sm" onClick={() => setIsSystemsEditing(false)}>Cancel</Button>
  <Button variant="primary" size="sm" onClick={handleSaveSystems} disabled={isSavingSystems}>{isSavingSystems ? 'Saving…' : 'Save Systems'}</Button>
@@ -355,7 +355,7 @@ export function LiveVendorDetail({ initialVendor, onBack }: { initialVendor: Api
  <Dialog open={isEditOpen} onClose={() => setIsEditOpen(false)} title={`Edit ${vendor.name}`} maxWidth="max-w-lg">
  <div className="p-6 space-y-4">
  <div>
- <h2 className="text-base font-bold text-text-primary m-0">Edit Vendor Record</h2>
+ <h2 className="text-base font-semibold text-text-primary m-0">Edit Vendor Record</h2>
  <p className="text-xs text-text-secondary mt-1 m-0">
  Code <span className="font-mono font-semibold text-text-primary">{vendor.code}</span> is immutable and not part of the update.
  Saving replaces the full record — every field below is sent.
@@ -440,7 +440,7 @@ export function LiveVendorDetail({ initialVendor, onBack }: { initialVendor: Api
  <Dialog open={isTerminateOpen} onClose={() => setIsTerminateOpen(false)} title={`Terminate ${vendor.name}`} maxWidth="max-w-md">
  <div className="p-6 space-y-4">
  <div>
- <h2 className="text-base font-bold text-text-primary m-0">Terminate {vendor.name}?</h2>
+ <h2 className="text-base font-semibold text-text-primary m-0">Terminate {vendor.name}?</h2>
  <p className="text-sm text-text-secondary mt-1.5 m-0">
  This sets the vendor's status to Terminated on the server. The record is kept for audit and
  dependency history — termination is a lifecycle status, not a deletion. Terminating an

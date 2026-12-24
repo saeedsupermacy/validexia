@@ -128,13 +128,13 @@ export function BusinessImpactSection({ model = DEFAULT_BUSINESS_IMPACT_MODEL }:
  const getSeverityBadge = (severity: BusinessImpactDimension['severity']) => {
  switch (severity) {
  case 'Critical':
- return <span className="px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-risk-critical/10 text-risk-critical ">Critical</span>;
+ return <span className="px-2 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-risk-critical/10 text-risk-critical ">Critical</span>;
  case 'High':
- return <span className="px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-risk-high/10 text-risk-high ">High</span>;
+ return <span className="px-2 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-risk-high/10 text-risk-high ">High</span>;
  case 'Moderate':
- return <span className="px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-status-warning/10 text-status-warning ">Moderate</span>;
+ return <span className="px-2 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-status-warning/10 text-status-warning ">Moderate</span>;
  case 'Low':
- return <span className="px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-status-success/10 text-status-success ">Low</span>;
+ return <span className="px-2 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-status-success/10 text-status-success ">Low</span>;
  }
  };
 
@@ -146,11 +146,11 @@ export function BusinessImpactSection({ model = DEFAULT_BUSINESS_IMPACT_MODEL }:
  <Briefcase size={18} />
  </div>
  <div>
- <CardTitle className="text-base font-bold text-text-primary">Business Impact & Enterprise Coupling</CardTitle>
+ <CardTitle className="text-base font-semibold text-text-primary">Business Impact & Enterprise Coupling</CardTitle>
  <p className="text-xs text-text-secondary mt-0.5">Structured operational, financial, and regulatory exposure dimensions</p>
  </div>
  </div>
- <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded bg-risk-critical/10 text-risk-critical ">
+ <span className="text-xs font-semibold uppercase tracking-wider px-2.5 py-1 rounded bg-risk-critical/10 text-risk-critical ">
  {model.overallImpactTier}
  </span>
  </CardHeader>
@@ -158,8 +158,8 @@ export function BusinessImpactSection({ model = DEFAULT_BUSINESS_IMPACT_MODEL }:
  <CardContent className="p-6 space-y-6 bg-surface">
  
  {/* Summary Rationale */}
- <div className="bg-surface-hover/60 border border-border p-4 rounded-xl space-y-1">
- <span className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary">Impact Synthesis</span>
+ <div className="bg-surface-hover/60 border border-border p-4 rounded-md space-y-1">
+ <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">Impact Synthesis</span>
  <p className="text-sm font-semibold text-text-primary leading-relaxed m-0">
  "{model.summaryRationale}"
  </p>
@@ -180,14 +180,14 @@ export function BusinessImpactSection({ model = DEFAULT_BUSINESS_IMPACT_MODEL }:
  tabIndex={0}
  role="button"
  aria-label={`Inspect business impact dimension ${dim.label}: ${dim.headline}`}
- className="p-4 rounded-xl border border-border bg-base flex flex-col justify-between space-y-3 cursor-pointer hover:border-info transition-all group focus:outline-none focus:ring-2 focus:ring-info"
+ className="p-4 rounded-md border border-border bg-base flex flex-col justify-between space-y-3 cursor-pointer hover:border-info transition-all group focus:outline-none focus:ring-2 focus:ring-info"
  >
  <div className="flex items-start justify-between gap-2">
  <div className="flex items-center gap-2">
  <div aria-hidden="true" className="w-7 h-7 rounded-lg bg-surface border border-border-strong flex items-center justify-center shrink-0">
  {dim.icon}
  </div>
- <span className="text-xs font-bold text-text-primary">{dim.label}</span>
+ <span className="text-xs font-semibold text-text-primary">{dim.label}</span>
  </div>
  {getSeverityBadge(dim.severity)}
  </div>
@@ -196,9 +196,9 @@ export function BusinessImpactSection({ model = DEFAULT_BUSINESS_IMPACT_MODEL }:
  <p className="text-xs font-semibold text-text-primary line-clamp-1 group-hover:text-info transition-colors m-0">
  {dim.headline}
  </p>
- <div className="flex items-center justify-between text-[11px] font-mono text-text-tertiary pt-1 border-t border-border-subtle">
+ <div className="flex items-center justify-between text-xs font-mono text-text-tertiary pt-1 border-t border-border-subtle">
  <span>{dim.metricLabel}:</span>
- <strong className="text-text-primary font-bold">{dim.metricValue}</strong>
+ <strong className="text-text-primary font-semibold">{dim.metricValue}</strong>
  </div>
  </div>
  </div>
@@ -214,14 +214,14 @@ export function BusinessImpactSection({ model = DEFAULT_BUSINESS_IMPACT_MODEL }:
  className="fixed inset-0 bg-base/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200"
  onClick={() => setSelectedDimension(null)}
  >
- <div className="bg-surface border border-border-strong rounded-2xl shadow-2xl max-w-lg w-full p-6 space-y-5" onClick={(e) => e.stopPropagation()}>
+ <div className="bg-surface border border-border-strong rounded-md shadow-2xl max-w-lg w-full p-6 space-y-5" onClick={(e) => e.stopPropagation()}>
  <div className="flex items-center justify-between border-b border-border pb-4">
  <div className="flex items-center gap-2.5">
  <div aria-hidden="true" className="w-8 h-8 rounded-lg bg-surface border border-border-strong flex items-center justify-center">
  {selectedDimension.icon}
  </div>
  <div>
- <h3 id="business-impact-modal-title" className="text-base font-bold text-text-primary m-0">{selectedDimension.label}</h3>
+ <h3 id="business-impact-modal-title" className="text-base font-semibold text-text-primary m-0">{selectedDimension.label}</h3>
  <p className="text-xs text-text-secondary m-0">Detailed operational exposure analysis</p>
  </div>
  </div>
@@ -236,26 +236,26 @@ export function BusinessImpactSection({ model = DEFAULT_BUSINESS_IMPACT_MODEL }:
  </div>
 
  <div className="space-y-4 text-xs">
- <div className="flex items-center justify-between bg-base p-3 rounded-xl border border-border">
- <span className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary">Severity Level</span>
+ <div className="flex items-center justify-between bg-base p-3 rounded-md border border-border">
+ <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">Severity Level</span>
  {getSeverityBadge(selectedDimension.severity)}
  </div>
 
  <div className="space-y-1.5">
- <span className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary block">Key Finding</span>
- <p className="text-sm font-bold text-text-primary m-0">{selectedDimension.headline}</p>
+ <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block">Key Finding</span>
+ <p className="text-sm font-semibold text-text-primary m-0">{selectedDimension.headline}</p>
  </div>
 
  <div className="space-y-1.5">
- <span className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary block">Operational Impact Analysis</span>
- <p className="text-sm text-text-secondary leading-relaxed bg-surface-hover p-4 rounded-xl border border-border font-medium m-0">
+ <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block">Operational Impact Analysis</span>
+ <p className="text-sm text-text-secondary leading-relaxed bg-surface-hover p-4 rounded-md border border-border font-medium m-0">
  {selectedDimension.detailedAnalysis}
  </p>
  </div>
 
- <div className="flex items-center justify-between bg-base p-3.5 rounded-xl border border-border font-mono text-xs">
+ <div className="flex items-center justify-between bg-base p-3.5 rounded-md border border-border font-mono text-xs">
  <span className="text-text-tertiary">{selectedDimension.metricLabel}:</span>
- <strong className="text-text-primary font-bold">{selectedDimension.metricValue}</strong>
+ <strong className="text-text-primary font-semibold">{selectedDimension.metricValue}</strong>
  </div>
  </div>
 

@@ -2,7 +2,7 @@
 import { useState, useEffect } from 'react';
 import { getNavParams, clearNavParams } from '../../shared/navigation';
 import { DeepLinkBanner } from '../../shared/ui/DeepLinkBanner';
-import { Eyebrow } from '../../shared/ui/core';
+import { SectionLabel } from '../../shared/ui/core';
 import { VendorBriefPanel } from './VendorBriefPanel';
 import { AgentRunsPanel } from './AgentRunsPanel';
 
@@ -21,10 +21,10 @@ export function AIPlaygroundWorkspace() {
  }, []);
 
  return (
- <div className="space-y-6 max-w-5xl mx-auto pb-28 animate-in fade-in duration-300">
- <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-border pb-6">
+ <div className="space-y-6 max-w-5xl mx-auto pb-28">
+ <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 ledger-rule pb-4">
  <div>
- <Eyebrow>Intelligence</Eyebrow>
+ <SectionLabel>Intelligence</SectionLabel>
  <h1 className="text-page-title flex items-center gap-3">AI Workbench</h1>
  <p className="text-xs text-text-tertiary mt-1">Every result here comes from a real AgentEngine run against your tenant's data. Nothing in this workspace is scripted or simulated.</p>
  {deepLink && (

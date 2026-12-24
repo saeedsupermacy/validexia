@@ -120,7 +120,7 @@ export default function App() {
  </div>
 
  {isEvidenceView && (
- <div className="inline-flex items-center gap-1 p-1 mb-8 bg-surface-hover/50 border border-border rounded-xl overflow-x-auto w-full md:w-auto" role="tablist" aria-label="Evidence Sub-Navigation">
+ <div className="inline-flex items-center gap-1 p-1 mb-8 bg-surface-hover/50 border border-border rounded-md overflow-x-auto w-full md:w-auto" role="tablist" aria-label="Evidence Sub-Navigation">
  <button
  type="button" role="tab" aria-selected={currentView === 'evidence'}
  onClick={() => navigateTo('evidence')}

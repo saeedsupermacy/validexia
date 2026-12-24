@@ -1,6 +1,7 @@
 // src/features/outcome-assessments/OutcomeAssessmentsPanel.tsx
 import { useCallback, useEffect, useState } from 'react';
 import { Button, Card, StatusBadge } from '../../shared/ui/core';
+import { DecisionStamp } from '../../shared/ui/ledger';
 import type { TenantContext } from '../../shared/api/session';
 import { documentsApi, type ApiDocument } from '../documents/api';
 import { ensureTenantContext } from '../../shared/api/session';
@@ -181,8 +182,13 @@ function scopeRefsFromForm(form: FormState): ApiScopeRef[] {
 }
 
 function statusBadge(assessment: ApiAssessment) {
- const status = assessment.status === 'APPROVED' ? 'success'
- : assessment.status === 'REJECTED' || assessment.status === 'WITHDRAWN' ? 'critical'
+ if (assessment.status === 'APPROVED') {
+ return <DecisionStamp tone="approved" label={STATUS_LABELS[assessment.status] ?? assessment.status} />;
+ }
+ if (assessment.status === 'REJECTED') {
+ return <DecisionStamp tone="rejected" label={STATUS_LABELS[assessment.status] ?? assessment.status} />;
+ }
+ const status = assessment.status === 'WITHDRAWN' ? 'critical'
  : assessment.status === 'SUBMITTED' || assessment.status === 'CHANGES_REQUESTED' ? 'warning'
  : 'info';
  return <StatusBadge status={status} label={STATUS_LABELS[assessment.status] ?? assessment.status} />;

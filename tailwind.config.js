@@ -22,7 +22,9 @@ export default {
           DEFAULT: 'rgb(var(--accent-rgb) / <alpha-value>)',
           hover: 'var(--accent-hover)',
           muted: 'var(--accent-muted)',
+          solid: 'var(--accent-solid)',
         },
+        brass: 'var(--brass)',
 
         border: {
           subtle: 'var(--border-subtle)',
@@ -63,19 +65,19 @@ export default {
       },
       
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
-        mono: ['JetBrains Mono', 'monospace'],
+        sans: ['IBM Plex Sans', 'system-ui', 'sans-serif'],
+        mono: ['IBM Plex Mono', 'ui-monospace', 'monospace'],
       },
 
       fontSize: {
         // Precise enterprise scale: dense, readable, constrained
-        'xs': ['11px', { lineHeight: '16px', letterSpacing: '0.01em' }],
+        'xs': ['12px', { lineHeight: '16px', letterSpacing: '0em' }],
         'sm': ['13px', { lineHeight: '20px', letterSpacing: '0em' }],       // Primary UI text
         'base': ['14px', { lineHeight: '20px', letterSpacing: '-0.005em' }], // Emphasized body
         'lg': ['16px', { lineHeight: '24px', letterSpacing: '-0.01em' }],    // Section titles
         'xl': ['18px', { lineHeight: '28px', letterSpacing: '-0.015em' }],   // Modals / Overlays
-        '2xl': ['24px', { lineHeight: '32px', letterSpacing: '-0.02em' }],   // Page titles (Max size)
-        '3xl': ['30px', { lineHeight: '36px', letterSpacing: '-0.02em' }],   // Top-level metrics only
+        '2xl': ['20px', { lineHeight: '28px', letterSpacing: '-0.01em' }],   // Page titles (Max size)
+        '3xl': ['28px', { lineHeight: '34px', letterSpacing: '-0.01em' }],   // Top-level metrics only
       },
 
       fontWeight: {
@@ -90,15 +92,22 @@ export default {
         'sm': '2px',
         'DEFAULT': '4px',
         'md': '6px',
-        'lg': '8px',
+        'lg': '6px',
+        'xl': '6px',
+        '2xl': '6px',
+        '3xl': '6px',
         'full': '9999px',
       },
 
+      // Ledger elevation: hairlines separate surfaces; shadow only for floating overlays.
       boxShadow: {
-        'sm': '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
-        'DEFAULT': '0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1)',
-        'md': '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.06)',
-        'lg': '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.05)',
+        'sm': 'none',
+        'DEFAULT': 'none',
+        'md': 'none',
+        'lg': 'var(--shadow-pop)',
+        'xl': 'var(--shadow-pop)',
+        '2xl': 'var(--shadow-pop)',
+        'pop': 'var(--shadow-pop)',
       },
     },
   },

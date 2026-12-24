@@ -96,7 +96,7 @@ export function VendorFourthPartiesSection({ vendorId }: { vendorId: string }) {
  return (
  <Card className="shadow-sm">
  <CardHeader className="border-b border-border px-6 py-4">
- <CardTitle className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider">
+ <CardTitle className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider">
  <Network size={18} strokeWidth={1.5} className="text-text-secondary" />
  Fourth Parties
  </CardTitle>
@@ -119,8 +119,8 @@ export function VendorFourthPartiesSection({ vendorId }: { vendorId: string }) {
  {relationships?.map(relationship => (
  <div key={relationship.id} className="rounded-lg border border-border bg-surface p-3.5 space-y-2">
  <div className="flex flex-wrap items-center justify-between gap-2">
- <span className="text-sm font-bold text-text-primary">{relationship.fourthPartyName}</span>
- <span className="text-[11px] font-semibold text-text-secondary">
+ <span className="text-sm font-semibold text-text-primary">{relationship.fourthPartyName}</span>
+ <span className="text-xs font-semibold text-text-secondary">
  {statusLabel(relationship.status)}
  </span>
  </div>
@@ -150,7 +150,7 @@ export function VendorFourthPartiesSection({ vendorId }: { vendorId: string }) {
  ))}
  {dependentSystems.length > 0 && (
  <div className="space-y-2">
- <h3 className="text-xs font-bold uppercase tracking-wider text-text-tertiary m-0">
+ <h3 className="text-xs font-semibold uppercase tracking-wider text-text-tertiary m-0">
  Unverified dependent-system names
  </h3>
  <p className="text-xs text-text-tertiary m-0">
@@ -161,7 +161,7 @@ export function VendorFourthPartiesSection({ vendorId }: { vendorId: string }) {
  <div key={system.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-border bg-surface p-3">
  <span className="text-sm text-text-secondary">{system.name}</span>
  {promotedIds.has(system.id) ? (
- <span className="text-[11px] font-semibold text-text-tertiary">Promoted</span>
+ <span className="text-xs font-semibold text-text-tertiary">Promoted</span>
  ) : (
  <Button variant="secondary" size="sm" onClick={() => setPromoting(system)}>
  Promote

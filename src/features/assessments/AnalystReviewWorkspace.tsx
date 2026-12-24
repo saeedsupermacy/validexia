@@ -1,7 +1,7 @@
 // src/features/assessments/AnalystReviewWorkspace.tsx
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, ShieldAlert, UserCheck, X } from 'lucide-react';
-import { Card, CardContent, Button, EmptyState, Eyebrow } from '../../shared/ui/core';
+import { Card, CardContent, Button, EmptyState, SectionLabel } from '../../shared/ui/core';
 import { LatestRequestScope } from '../access-grants/latestRequest';
 import { userLabel } from '../access-grants/service';
 import {
@@ -140,15 +140,15 @@ export function AnalystReviewWorkspace({ onBack, onOpenAssessment }: AnalystRevi
  const visibleQueue = queue?.filter(item => !decidedIds.has(item.finding.id)) ?? null;
 
  return (
- <div className="space-y-6 max-w-7xl mx-auto pb-28 animate-in fade-in duration-300">
+ <div className="space-y-6 pb-28">
  <div className="flex items-center gap-3">
  <Button variant="secondary" size="sm" onClick={onBack}>
  <ArrowLeft aria-hidden="true" size={14} className="mr-1.5" /> Back to Portfolio
  </Button>
  </div>
 
- <div className="border-b border-border pb-6">
- <Eyebrow>Program</Eyebrow>
+ <div className="ledger-rule pb-4">
+ <SectionLabel>Program</SectionLabel>
  <h1 className="text-page-title">Analyst Review</h1>
  <p className="text-body-secondary mt-1 max-w-2xl">
  Findings awaiting a human decision across this tenant's assessments. Approving or rejecting
@@ -209,7 +209,7 @@ export function AnalystReviewWorkspace({ onBack, onOpenAssessment }: AnalystRevi
  <Card key={finding.id} className="shadow-sm">
  <CardContent className="p-5 space-y-3">
  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-text-secondary">
- <span className="font-bold text-text-primary text-sm">{item.vendorName}</span>
+ <span className="font-semibold text-text-primary text-sm">{item.vendorName}</span>
  <span>Assessment <span className="font-mono">{shortId(item.assessmentId)}</span></span>
  <StatusBadge status={item.assessmentStatus} />
  {onOpenAssessment && (
@@ -225,7 +225,7 @@ export function AnalystReviewWorkspace({ onBack, onOpenAssessment }: AnalystRevi
 
  <div className="flex flex-wrap items-center gap-2">
  <ShieldAlert aria-hidden="true" size={14} className="text-text-tertiary" />
- <span className="text-sm font-bold text-text-primary">{finding.title}</span>
+ <span className="text-sm font-semibold text-text-primary">{finding.title}</span>
  </div>
  <div className="flex flex-wrap items-center gap-2">
  <FindingBadge className={FINDING_TYPE_BADGE[finding.findingType]}>{finding.findingType}</FindingBadge>
@@ -235,9 +235,9 @@ export function AnalystReviewWorkspace({ onBack, onOpenAssessment }: AnalystRevi
  <p className="text-sm text-text-secondary whitespace-pre-wrap">{finding.explanation}</p>
  <FindingCitation finding={finding} />
  {!finding.evidenceRecordId && finding.claimId && (
- <p className="text-[11px] text-text-tertiary">Claim {shortId(finding.claimId)} · No evidence citation on this finding.</p>
+ <p className="text-xs text-text-tertiary">Claim {shortId(finding.claimId)} · No evidence citation on this finding.</p>
  )}
- <p className="text-[11px] text-text-tertiary">Recorded {formatInstant(finding.createdAt)}</p>
+ <p className="text-xs text-text-tertiary">Recorded {formatInstant(finding.createdAt)}</p>
 
  {isDraftOpen ? (
  <div className="rounded-lg border border-border p-4 space-y-3">
@@ -308,19 +308,19 @@ export function AnalystReviewWorkspace({ onBack, onOpenAssessment }: AnalystRevi
 
  {decided.length > 0 && (
  <div className="space-y-4">
- <h2 className="text-base font-bold text-text-primary">Decided in this session ({decided.length})</h2>
+ <h2 className="text-base font-semibold text-text-primary">Decided in this session ({decided.length})</h2>
  {decided.map(receipt => (
  <Card key={receipt.finding.id} className="shadow-sm">
  <CardContent className="p-5 space-y-2.5">
  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-text-secondary">
- <span className="font-bold text-text-primary text-sm">{receipt.vendorName}</span>
+ <span className="font-semibold text-text-primary text-sm">{receipt.vendorName}</span>
  <span>Assessment <span className="font-mono">{shortId(receipt.assessmentId)}</span></span>
  </div>
  <div className="flex flex-wrap items-center gap-2">
- <span className="text-sm font-bold text-text-primary">{receipt.finding.title}</span>
+ <span className="text-sm font-semibold text-text-primary">{receipt.finding.title}</span>
  <FindingBadge className={FINDING_STATUS_BADGE[receipt.finding.status]}>{receipt.finding.status}</FindingBadge>
  </div>
- <p className="text-[11px] text-text-tertiary">
+ <p className="text-xs text-text-tertiary">
  Decided by {userLabel(receipt.finding.decidedByUserId)}
  {receipt.finding.decidedAt && <> · {formatInstant(receipt.finding.decidedAt)}</>}
  {receipt.finding.decisionReason && <> · Reason: {receipt.finding.decisionReason}</>}
