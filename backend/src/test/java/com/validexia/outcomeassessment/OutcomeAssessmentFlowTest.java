@@ -1732,8 +1732,9 @@ class OutcomeAssessmentFlowTest {
         f.tenantId(),
         "{\"followUpTrigger\":\"OTHER_DOCUMENTED_REASON\",\"followUpReason\":\"  \","
             + "\"followUpSourceRefs\":[],\"content\":{}}");
+    // A foreign source record is the same 404 as a missing one.
     assertStatus(
-        400,
+        404,
         "POST",
         "/api/v1/outcome-assessments/" + parentId + "/follow-ups",
         f.member(),

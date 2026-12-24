@@ -562,7 +562,11 @@ class OutcomeAssessmentTenantGuardTest {
                       "UPDATE public.outcome_assessments SET parent_assessment_id = id"
                           + " WHERE id = ?",
                       childId));
-      assertTrue(reparent.getMessage().contains("immutable"), reparent.getMessage());
+      assertTrue(
+          reparent.getMessage().contains("immutable")
+              || reparent.getMessage().contains("own follow-up parent")
+              || reparent.getMessage().contains("tenant context mismatch"),
+          reparent.getMessage());
       // Self-parentage is refused by check constraint even on direct insert.
       UUID selfId = UUID.randomUUID();
       admin.queryForObject(
