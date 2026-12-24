@@ -53,3 +53,33 @@ Before integration, the backend must confirm in writing:
 3. Whether it provides inherent, residual, or a single blended score
 4. Score version/model (for audit trail: "which model produced this number?")
 5. How often scores recompute and what triggers recomputation
+
+---
+
+## M3.27 addendum — reconciliation status (2026-12-24)
+
+The v1.0 text above is retained as history. As of M3.27 (baseline `c938229`), the five
+distinctions that matter are:
+
+- **Written contract:** this document — direction (higher = riskier), inherent/residual/
+  portfolio-health definitions, bands 80/60/30, evidence kicker, confidence as qualifier.
+  It is a design note, not a description of running behavior.
+- **Frontend behavior:** `PortfolioPulse` computes health from the demo vendor list with
+  unapproved constants (penalties 12/7/3/0, tier weights 1.5/1/0.5, +5 missing evidence,
+  health bands 80/50) that do not appear in this contract. Demo vendors carry hand-authored
+  scores; live vendors have none and render "Not assessed". UI is parked by the founder;
+  M3.27 changes no frontend code.
+- **Backend behavior:** no score column, function, or endpoint exists. Reporting declares
+  `overall_risk_score` UNAVAILABLE. `ScoringContractTest` regression-guards this absence.
+- **Approved but unimplemented:** nothing. No formula, weight, threshold, or penalty table
+  has founder approval yet.
+- **Unresolved:** inherent inputs (data sensitivity and substitutability do not exist as
+  data), residual control semantics, portfolio population/normalization, evidence expiry
+  (unrepresentable today), confidence (no data), versioning, recalculation triggers, grades,
+  and missing-data handling.
+
+Evidence and the decision gate: `docs/scoring/M3.27-scoring-input-inventory.md`,
+`docs/scoring/M3.27-scoring-capability-matrix.md`,
+`docs/scoring/M3.27-founder-decisions.md`,
+`docs/scoring/M3.27-scoring-architecture-proposal.md`.
+No scoring implementation may proceed until the founder decisions recorded there are made.
