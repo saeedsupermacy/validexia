@@ -24,7 +24,7 @@ import org.springframework.jdbc.datasource.SingleConnectionDataSource;
  * the actual {@code validexia_app} role (and a freshly created untrusted role) — never as the
  * schema owner. Per-module guard tests cover individual functions; this suite pins the whole
  * surface so a future migration cannot silently widen it. Full matrices:
- * docs/security/m3.11-tenant-authorization-assurance.md.
+ * docs/security/m3.11-tenant-authorization-assurance.md (M3.25 refresh section covers V24-V31).
  */
 class TenantAuthorizationAssuranceTest {
 
@@ -164,13 +164,147 @@ class TenantAuthorizationAssuranceTest {
     }
     // Every policy on a tenant table must key on app.tenant_id (audit_owner_all is the owner-only
     // ALL policy; the owner role is NOLOGIN and unreachable except through definer functions).
+    // USING and WITH CHECK are checked individually (M3.25): a policy keyed on only one side
+    // would leave reads or writes unscoped.
     Integer unkeyed =
         admin.queryForObject(
             "SELECT count(*) FROM pg_policies WHERE schemaname = 'public'"
                 + " AND tablename <> 'rls_probe' AND policyname <> 'audit_owner_all'"
-                + " AND coalesce(qual, '') || coalesce(with_check, '') NOT LIKE '%app.tenant_id%'",
+                + " AND ((qual IS NOT NULL AND qual NOT LIKE '%app.tenant_id%')"
+                + "   OR (with_check IS NOT NULL AND with_check NOT LIKE '%app.tenant_id%'))",
             Integer.class);
-    assertEquals(0, unkeyed, "every app-facing policy must be tenant-context keyed");
+    assertEquals(0, unkeyed, "every app-facing policy side must be tenant-context keyed");
+  }
+
+  /**
+   * M3.25 refresh: pin the exact owner-role inventory (15 owners at V31) and prove every table and
+   * function is owned by one of them, so a future migration cannot introduce an unreviewed owner or
+   * leave objects with the migration role.
+   */
+  @Test
+  void ownerInventoryIsExactlyTheReviewedSet() {
+    List<String> owners =
+        admin.queryForList(
+            "SELECT rolname FROM pg_roles WHERE rolname LIKE 'validexia%_owner' ORDER BY 1",
+            String.class);
+    assertEquals(
+        List.of(
+            "validexia_access_owner",
+            "validexia_agents_owner",
+            "validexia_arrangements_owner",
+            "validexia_assessments_owner",
+            "validexia_audit_owner",
+            "validexia_directory_owner",
+            "validexia_documents_owner",
+            "validexia_fourth_parties_owner",
+            "validexia_monitoring_owner",
+            "validexia_outcome_assessment_owner",
+            "validexia_remediation_owner",
+            "validexia_reporting_owner",
+            "validexia_scenario_decision_owner",
+            "validexia_scenario_execution_owner",
+            "validexia_vendors_owner"),
+        owners,
+        "adding an owner role requires a security review and a doc update");
+    Integer foreignTableOwners =
+        admin.queryForObject(
+            "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
+                + " JOIN pg_roles r ON r.oid = c.relowner"
+                + " WHERE n.nspname = 'public' AND c.relkind = 'r'"
+                + " AND c.relname NOT IN ('rls_probe', 'flyway_schema_history')"
+                + " AND r.rolname NOT LIKE 'validexia%_owner'",
+            Integer.class);
+    assertEquals(0, foreignTableOwners, "every product table must have a module owner");
+    Integer foreignFunctionOwners =
+        admin.queryForObject(
+            "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace"
+                + " JOIN pg_roles r ON r.oid = p.proowner"
+                + " WHERE n.nspname = 'public' AND r.rolname NOT LIKE 'validexia%_owner'",
+            Integer.class);
+    assertEquals(0, foreignFunctionOwners, "every product function must have a module owner");
+    // Reporting is read-only by design: it owns functions but no tables.
+    Integer reportingTables =
+        admin.queryForObject(
+            "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
+                + " JOIN pg_roles r ON r.oid = c.relowner"
+                + " WHERE n.nspname = 'public' AND c.relkind = 'r'"
+                + " AND r.rolname = 'validexia_reporting_owner'",
+            Integer.class);
+    assertEquals(0, reportingTables, "reporting owner must stay table-less (read-only)");
+  }
+
+  /**
+   * M3.25 refresh: cross-module table grants to owner roles are SELECT-only (validation/read
+   * requirements), except the four documented evidence-link column UPDATEs held by
+   * validexia_documents_owner so link/unlink can bump the target's version/submission columns
+   * inside the guarded definer functions. Any new cross-module write grant fails here.
+   */
+  @Test
+  void crossModuleGrantsAreSelectOnlyExceptDocumentedColumnUpdates() {
+    Integer crossWrites =
+        admin.queryForObject(
+            "SELECT count(*) FROM information_schema.table_privileges tp"
+                + " WHERE tp.table_schema = 'public' AND tp.grantee LIKE 'validexia%_owner'"
+                + " AND tp.privilege_type <> 'SELECT'"
+                + " AND NOT EXISTS (SELECT 1 FROM pg_class c"
+                + "   JOIN pg_namespace n ON n.oid = c.relnamespace"
+                + "   JOIN pg_roles r ON r.oid = c.relowner"
+                + "   WHERE n.nspname = 'public' AND c.relname = tp.table_name"
+                + "   AND r.rolname = tp.grantee)",
+            Integer.class);
+    assertEquals(0, crossWrites, "no owner may hold cross-module table write privileges");
+    List<String> columnGrants =
+        admin.queryForList(
+            "SELECT c.relname || '.' || a.attname || '=' || a.attacl::text"
+                + " FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid"
+                + " JOIN pg_namespace n ON n.oid = c.relnamespace"
+                + " WHERE n.nspname = 'public' AND a.attacl IS NOT NULL ORDER BY 1",
+            String.class);
+    assertEquals(
+        List.of(
+            "outcome_assessments.updated_at={validexia_documents_owner=w/validexia_outcome_assessment_owner}",
+            "outcome_assessments.version={validexia_documents_owner=w/validexia_outcome_assessment_owner}",
+            "remediation_plans.status={validexia_documents_owner=w/validexia_remediation_owner}",
+            "remediation_plans.submitted_at={validexia_documents_owner=w/validexia_remediation_owner}",
+            "remediation_plans.submitted_by_user_id={validexia_documents_owner=w/validexia_remediation_owner}",
+            "remediation_plans.updated_at={validexia_documents_owner=w/validexia_remediation_owner}",
+            "remediation_plans.version={validexia_documents_owner=w/validexia_remediation_owner}",
+            "risk_events.submitted_at={validexia_documents_owner=w/validexia_monitoring_owner}",
+            "risk_events.submitted_by_user_id={validexia_documents_owner=w/validexia_monitoring_owner}",
+            "risk_events.updated_at={validexia_documents_owner=w/validexia_monitoring_owner}",
+            "risk_events.version={validexia_documents_owner=w/validexia_monitoring_owner}",
+            "scenario_decision_packages.updated_at={validexia_documents_owner=w/validexia_scenario_decision_owner}",
+            "scenario_decision_packages.version={validexia_documents_owner=w/validexia_scenario_decision_owner}"),
+        columnGrants,
+        "only the documented evidence-link column UPDATEs may exist");
+  }
+
+  /**
+   * M3.25 refresh: V29 introduced the first public sequence (execution history ordering). Pin the
+   * sequence/view surface and prove neither the app role nor PUBLIC can use it.
+   */
+  @Test
+  void sequenceAndViewSurfaceIsPinnedAndLockedDown() {
+    List<String> sequences =
+        admin.queryForList(
+            "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
+                + " WHERE n.nspname = 'public' AND c.relkind = 'S' ORDER BY 1",
+            String.class);
+    assertEquals(List.of("scenario_execution_history_seq_seq"), sequences);
+    List<String> views =
+        admin.queryForList(
+            "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
+                + " WHERE n.nspname = 'public' AND c.relkind IN ('v', 'm') ORDER BY 1",
+            String.class);
+    assertEquals(List.of(), views, "no views may bypass the function surface");
+    Boolean sequenceAccess =
+        admin.queryForObject(
+            "SELECT has_sequence_privilege('validexia_app',"
+                + " 'public.scenario_execution_history_seq_seq', 'USAGE,SELECT,UPDATE')"
+                + " OR has_sequence_privilege('public',"
+                + " 'public.scenario_execution_history_seq_seq', 'USAGE,SELECT,UPDATE')",
+            Boolean.class);
+    assertEquals(Boolean.FALSE, sequenceAccess, "app/PUBLIC must not touch the sequence");
   }
 
   @Test
@@ -323,6 +457,24 @@ class TenantAuthorizationAssuranceTest {
               "third_party_arrangements",
               "fourth_parties",
               "agent_runs",
+              // M3.25: tables added V24-V31 get the same direct-access probe.
+              "document_evidence_links",
+              "remediation_plans",
+              "remediation_actions",
+              "remediation_decisions",
+              "monitoring_records",
+              "monitoring_reviews",
+              "risk_events",
+              "risk_event_decisions",
+              "scenario_decision_packages",
+              "scenario_decision_package_versions",
+              "scenario_decision_package_decisions",
+              "scenario_execution_plans",
+              "scenario_execution_instructions",
+              "scenario_execution_history",
+              "outcome_assessments",
+              "outcome_assessment_versions",
+              "outcome_assessment_decisions",
               "users",
               "memberships",
               "audit_chain_heads")) {
@@ -340,10 +492,16 @@ class TenantAuthorizationAssuranceTest {
           () -> session.update("UPDATE public.audit_events SET action = 'x'"));
       assertThrows(
           DataAccessException.class, () -> session.update("DELETE FROM public.audit_events"));
-      assertThrows(
-          DataAccessException.class,
-          () -> session.execute("SET ROLE validexia_vendors_owner"),
-          "app must not be able to SET ROLE to an owner");
+      // M3.25: SET ROLE must stay denied for every owner, not just the original nine.
+      for (String owner :
+          admin.queryForList(
+              "SELECT rolname FROM pg_roles WHERE rolname LIKE 'validexia%_owner' ORDER BY 1",
+              String.class)) {
+        assertThrows(
+            DataAccessException.class,
+            () -> session.execute("SET ROLE " + owner),
+            "app must not be able to SET ROLE to " + owner);
+      }
       assertThrows(
           DataAccessException.class,
           () -> session.execute("CREATE TABLE public.m311_evil (x int)"),
