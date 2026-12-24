@@ -72,3 +72,46 @@ frontend workspaces and the full product vision preserved.
   with polling is the next increment if long-running plans arrive.
 - `decideApproval` locates the approval through the tenant's approval list (foundation scale);
   a dedicated by-id definer function can replace it without changing the API.
+
+## Addendum — M3.26 Agent Governance and Authorization Hardening (2026-12-24)
+
+Two known limitations above are now closed; the historical text is preserved.
+
+- **Definition registration is owner/admin only.** `POST /api/v1/agents/definitions` (register
+  and update — the upsert is one governed action; no update/delete endpoints exist or were
+  added) requires the verified membership role `owner` or `admin` (the existing role model:
+  `owner`/`admin`/`member`, enforced via `ReviewerRole`, fail-closed on an absent role). An
+  ordinary member may list and inspect definitions but cannot register or administer them; a
+  non-member is denied at the authentication filter (`TENANT_ACCESS_DENIED`). No request-body
+  field can supply or override the actor, role, or tenant — all three come from the verified
+  request context. Planners and tools remain code-registered Spring beans: registration cannot
+  create an unknown planner, arbitrary code, an unapproved tool, a risk-class change, or a
+  ModeGate bypass, and a database definition row alone still cannot make an agent run.
+  Registration writes an `AGENT_DEFINITION_REGISTERED` audit event (verified actor and role)
+  in the same transaction; a denied registration writes neither definition nor audit event.
+- **Approval decisions resolve by id.** Migration **V32** adds `get_agent_approval(tenant,
+  approval)` — SECURITY DEFINER, owner `validexia_agents_owner`, pinned `search_path`,
+  fail-closed tenant guard, PUBLIC revoked, execute only for `validexia_app`, no direct table
+  grants, no new owner role. It validates the approval→run and approval→task relationships
+  in-tenant; a foreign, missing, or relationship-broken approval returns zero rows
+  (indistinguishable safe not-found). `decideApproval` semantics are unchanged (no
+  self-approval; owner/admin required for SENSITIVE_WRITE; pending-only compare-and-swap,
+  decide exactly once, no flip, rejected never resumes as approved), and the decision plus
+  its `AGENT_APPROVAL_DECIDED` audit event now commit atomically — a concurrent loser writes
+  neither a second decision nor a success audit event. Agent approval remains distinct from
+  business decisions (M3.13/M3.14/M3.18/M3.21 surfaces are untouched).
+- **ModeGate is unchanged, exactly:** READ executes in every mode; ROUTINE_WRITE waits in
+  ASSIST/APPROVAL and executes automatically only in AUTONOMOUS; SENSITIVE_WRITE always waits
+  for a human. No database risk class, request downgrade, direct tool invocation, or new mode
+  was introduced.
+- Tests: `AgentGovernanceTest` (member denied + nothing written, body override ignored,
+  owner/admin allowed with atomic audit, non-member denied, by-id foreign/missing
+  indistinguishable, 8-thread concurrent decision exactly-once with one audit callback, no
+  flip), `AgentsTenantGuardTest` probes `get_agent_approval` for missing/empty/mismatched
+  context, `ModeGateTest` matrix unchanged. M3.25 catalog pins hold without change: the new
+  function is tenant-guarded (not context-free) and owned by the existing agents owner
+  (15 owners preserved).
+- Limitations: role enforcement for registration is at the service layer from the verified
+  membership role (the database function itself remains tenant-guarded only, consistent with
+  every other module's manager gates); definition update shares the registration upsert, so
+  there is no separate field-level change history beyond the audit events.

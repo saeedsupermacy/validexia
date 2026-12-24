@@ -9,6 +9,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DataAccessException;
@@ -99,20 +100,43 @@ public class AgentsRepository {
       String description,
       String kind,
       String configJson) {
+    return registerDefinition(
+        tenantId, userId, agentKey, name, description, kind, configJson, id -> {});
+  }
+
+  /**
+   * Registration with a same-transaction side effect (M3.26): {@code afterRegister} runs inside the
+   * registration transaction — the audit append joins it (REQUIRED propagation), so the definition
+   * and its audit event commit or roll back together. If the callback throws, nothing is
+   * registered.
+   */
+  public UUID registerDefinition(
+      UUID tenantId,
+      UUID userId,
+      String agentKey,
+      String name,
+      String description,
+      String kind,
+      String configJson,
+      Consumer<UUID> afterRegister) {
     return inTenant(
         tenantId,
         userId,
-        () ->
-            jdbc.queryForObject(
-                "SELECT public.register_agent_definition(?, ?, ?, ?, ?, CAST(? AS jsonb), ?)",
-                UUID.class,
-                tenantId,
-                agentKey,
-                name,
-                description,
-                kind,
-                configJson,
-                userId));
+        () -> {
+          UUID id =
+              jdbc.queryForObject(
+                  "SELECT public.register_agent_definition(?, ?, ?, ?, ?, CAST(? AS jsonb), ?)",
+                  UUID.class,
+                  tenantId,
+                  agentKey,
+                  name,
+                  description,
+                  kind,
+                  configJson,
+                  userId);
+          afterRegister.accept(id);
+          return id;
+        });
   }
 
   public List<AgentDefinitionRow> listDefinitions(UUID tenantId, UUID userId) {
@@ -475,16 +499,61 @@ public class AgentsRepository {
 
   public boolean decideApproval(
       UUID tenantId, UUID userId, UUID approvalId, String decision, @Nullable String reason) {
+    return decideApproval(tenantId, userId, approvalId, decision, reason, () -> {});
+  }
+
+  /**
+   * Decision with a same-transaction side effect (M3.26): {@code afterDecision} runs inside the
+   * decision transaction only when the compare-and-swap actually decided (returned true) — the
+   * audit append joins it (REQUIRED propagation), so the decision and its audit event commit or
+   * roll back together. A lost race (already decided) runs no callback and writes no audit event.
+   */
+  public boolean decideApproval(
+      UUID tenantId,
+      UUID userId,
+      UUID approvalId,
+      String decision,
+      @Nullable String reason,
+      Runnable afterDecision) {
+    return inTenant(
+        tenantId,
+        userId,
+        () -> {
+          boolean decided =
+              Boolean.TRUE.equals(
+                  jdbc.queryForObject(
+                      "SELECT public.decide_agent_approval(?, ?, ?, ?, ?)",
+                      new Object[] {tenantId, approvalId, decision, userId, reason},
+                      new int[] {
+                        Types.OTHER, Types.OTHER, Types.VARCHAR, Types.OTHER, Types.VARCHAR
+                      },
+                      Boolean.class));
+          if (decided) {
+            afterDecision.run();
+          }
+          return decided;
+        });
+  }
+
+  /**
+   * By-id approval read (V32, M3.26): tenant-scoped and relationship-validated in the database — a
+   * foreign, missing, or relationship-broken approval is simply absent, indistinguishable to the
+   * caller.
+   */
+  public Optional<AgentApprovalRow> getApproval(UUID tenantId, UUID userId, UUID approvalId) {
     return inTenant(
         tenantId,
         userId,
         () ->
-            Boolean.TRUE.equals(
-                jdbc.queryForObject(
-                    "SELECT public.decide_agent_approval(?, ?, ?, ?, ?)",
-                    new Object[] {tenantId, approvalId, decision, userId, reason},
-                    new int[] {Types.OTHER, Types.OTHER, Types.VARCHAR, Types.OTHER, Types.VARCHAR},
-                    Boolean.class)));
+            jdbc
+                .query(
+                    "SELECT id, run_id, task_id, state, reason, requested_at, decided_by,"
+                        + " decision_reason, decided_at FROM public.get_agent_approval(?, ?)",
+                    (rs, rowNum) -> mapApproval(rs),
+                    tenantId,
+                    approvalId)
+                .stream()
+                .findFirst());
   }
 
   public List<AgentApprovalRow> listApprovals(UUID tenantId, UUID userId, @Nullable String state) {
@@ -497,17 +566,20 @@ public class AgentsRepository {
                     + " decision_reason, decided_at FROM public.list_agent_approvals(?, ?)",
                 new Object[] {tenantId, state},
                 new int[] {Types.OTHER, Types.VARCHAR},
-                (rs, rowNum) ->
-                    new AgentApprovalRow(
-                        rs.getObject("id", UUID.class),
-                        rs.getObject("run_id", UUID.class),
-                        rs.getObject("task_id", UUID.class),
-                        rs.getString("state"),
-                        rs.getString("reason"),
-                        toInstant(rs.getObject("requested_at", OffsetDateTime.class)),
-                        rs.getObject("decided_by", UUID.class),
-                        rs.getString("decision_reason"),
-                        toInstant(rs.getObject("decided_at", OffsetDateTime.class)))));
+                (rs, rowNum) -> mapApproval(rs)));
+  }
+
+  private AgentApprovalRow mapApproval(java.sql.ResultSet rs) throws java.sql.SQLException {
+    return new AgentApprovalRow(
+        rs.getObject("id", UUID.class),
+        rs.getObject("run_id", UUID.class),
+        rs.getObject("task_id", UUID.class),
+        rs.getString("state"),
+        rs.getString("reason"),
+        toInstant(rs.getObject("requested_at", OffsetDateTime.class)),
+        rs.getObject("decided_by", UUID.class),
+        rs.getString("decision_reason"),
+        toInstant(rs.getObject("decided_at", OffsetDateTime.class)));
   }
 
   private AgentRunRow mapRun(java.sql.ResultSet rs) throws java.sql.SQLException {

@@ -1,6 +1,8 @@
 package com.validexia.agents.application;
 
 import com.validexia.agents.infrastructure.AgentsRepository;
+import com.validexia.audit.AuditService;
+import com.validexia.platform.security.ReviewerRole;
 import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -19,21 +21,56 @@ public class AgentQueries {
   private static final ObjectMapper MAPPER = new ObjectMapper();
 
   private final AgentsRepository repository;
+  private final AuditService audit;
 
-  public AgentQueries(AgentsRepository repository) {
+  public AgentQueries(AgentsRepository repository, AuditService audit) {
     this.repository = repository;
+    this.audit = audit;
   }
 
+  /**
+   * Registers (or updates) a tenant agent definition. M3.26 governance: only an owner or admin of
+   * the tenant may register or administer definitions — an ordinary member may list and inspect but
+   * never register. The role is the verified membership role from the request context, never
+   * caller-supplied; an absent role fails closed. The registration and its audit event commit
+   * atomically; a denied registration writes neither.
+   */
   public UUID registerDefinition(
       UUID tenantId,
       UUID userId,
+      @Nullable String tenantRole,
       String agentKey,
       String name,
       String description,
       String kind,
       String configJson) {
+    ReviewerRole.require(tenantRole);
     return repository.registerDefinition(
-        tenantId, userId, agentKey, name, description, kind, configJson);
+        tenantId,
+        userId,
+        agentKey,
+        name,
+        description,
+        kind,
+        configJson,
+        definitionId ->
+            audit.appendForTenant(
+                tenantId,
+                userId,
+                "AGENT_DEFINITION_REGISTERED",
+                "agent_definition",
+                definitionId.toString(),
+                "{\"agentKey\":\""
+                    + jsonEscape(agentKey)
+                    + "\",\"kind\":\""
+                    + jsonEscape(kind)
+                    + "\",\"actorRole\":\""
+                    + jsonEscape(tenantRole)
+                    + "\"}"));
+  }
+
+  private static String jsonEscape(@Nullable String value) {
+    return value == null ? "" : value.replace("\\", "\\\\").replace("\"", "\\\"");
   }
 
   public List<AgentData.Definition> listDefinitions(UUID tenantId, UUID userId) {

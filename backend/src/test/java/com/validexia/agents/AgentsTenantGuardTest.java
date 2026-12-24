@@ -146,7 +146,8 @@ class AgentsTenantGuardTest {
                   + " NULL)",
               "SELECT * FROM public.request_agent_approval(?, ?, 'r')",
               "SELECT * FROM public.decide_agent_approval(?, ?, 'APPROVED', ?, NULL)",
-              "SELECT * FROM public.list_agent_approvals(?, NULL)");
+              "SELECT * FROM public.list_agent_approvals(?, NULL)",
+              "SELECT * FROM public.get_agent_approval(?, ?)");
       List<Object[]> arguments =
           List.of(
               new Object[] {a, f.userId()},
@@ -160,7 +161,8 @@ class AgentsTenantGuardTest {
               new Object[] {a, f.taskId()},
               new Object[] {a, f.taskId()},
               new Object[] {a, f.approvalId(), f.userId()},
-              new Object[] {a});
+              new Object[] {a},
+              new Object[] {a, f.approvalId()});
 
       for (int i = 0; i < calls.size(); i++) {
         String sql = calls.get(i);
