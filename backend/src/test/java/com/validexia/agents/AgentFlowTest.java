@@ -521,9 +521,9 @@ class AgentFlowTest {
             "SELECT count(*) FROM public.audit_events WHERE tenant_key = ? AND action LIKE"
                 + " 'AGENT_%'",
             Integer.class, tenantId.toString());
-    // created, read executed, write executed, approval requested, approval decided,
-    // sensitive executed, run succeeded
-    assertEquals(7, events);
+    // definition registered (M3.26), created, read executed, write executed, approval
+    // requested, approval decided, sensitive executed, run succeeded
+    assertEquals(8, events);
     assertEquals(run.get("state").asText(), "WAITING_APPROVAL");
   }
 }

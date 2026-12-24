@@ -186,6 +186,8 @@ class AgentGovernanceTest {
   void concurrentDecisionsDecideExactlyOnceWithOneAuditCallback() throws Exception {
     Member owner = member("gov-owner-4", "owner");
     UUID tenantId = owner.tenantId();
+    agentsRepository.registerDefinition(
+        tenantId, owner.userId(), "foundation.echo", "Echo", "", "DETERMINISTIC", "{}");
     UUID runId =
         agentsRepository
             .createRun(
