@@ -2,6 +2,7 @@
 import { FileText } from 'lucide-react';
 import type { ApiFinding } from './api';
 import { shortId } from './view';
+import { DecisionStamp, StatusChip } from '../../shared/ui/ledger';
 
 /**
  * Shared finding presentation components for the assessment screens
@@ -11,12 +12,26 @@ import { shortId } from './view';
  * citation block. (The badge tone maps live in view.ts.)
  */
 
+/**
+ * Ledger badge: a recorded human decision (Approved / Rejected /
+ * Pending Approval) renders as a DecisionStamp — approval is never
+ * generic success. Every other finding label (type, severity) is a
+ * StatusChip whose tone follows the source class from view.ts.
+ */
 export function FindingBadge({ className, children }: { className: string; children: string }) {
- return (
- <span className={`px-2.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wider w-fit ${className}`}>
- {children}
- </span>
- );
+ if (children === 'Approved') return <DecisionStamp label={children} tone="approved" />;
+ if (children === 'Rejected') return <DecisionStamp label={children} tone="rejected" />;
+ if (children === 'Pending Approval') return <DecisionStamp label={children} tone="pending" />;
+ const tone = className.includes('risk-critical')
+ ? 'critical' as const
+ : className.includes('risk-high')
+ ? 'high' as const
+ : className.includes('status-warning')
+ ? 'moderate' as const
+ : className.includes('status-success')
+ ? 'low' as const
+ : 'neutral' as const;
+ return <StatusChip label={children} tone={tone} />;
 }
 
 /** The server-verified citation for a finding, or nothing when the
@@ -24,14 +39,14 @@ export function FindingBadge({ className, children }: { className: string; child
 export function FindingCitation({ finding }: { finding: ApiFinding }) {
  if (!finding.evidenceRecordId) return null;
  return (
- <div className="rounded-md bg-black/[0.03] dark:bg-white/[0.04] px-3 py-2.5 space-y-1">
- <p className="text-xs font-semibold uppercase tracking-wider text-text-tertiary flex items-center gap-1.5">
- <FileText aria-hidden="true" size={12} /> Evidence citation (server-verified)
+ <div className="border-l-2 border-border-strong pl-3 py-1 space-y-1">
+ <p className="text-xs font-medium text-text-tertiary flex items-center gap-1.5 m-0">
+ <FileText aria-hidden="true" size={16} strokeWidth={1.5} /> Evidence citation (server-verified)
  </p>
  {finding.evidenceQuote && (
- <p className="text-sm text-text-primary italic">“{finding.evidenceQuote}”</p>
+ <p className="text-sm text-text-primary italic m-0">“{finding.evidenceQuote}”</p>
  )}
- <p className="text-xs text-text-tertiary">
+ <p className="text-xs text-text-tertiary font-mono m-0">
  Record {shortId(finding.evidenceRecordId)}
  {finding.evidencePageNumber !== null && <> · Page {finding.evidencePageNumber}</>}
  {finding.claimId && <> · Claim {shortId(finding.claimId)}</>}

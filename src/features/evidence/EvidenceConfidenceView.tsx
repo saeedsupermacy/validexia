@@ -1,10 +1,10 @@
 // src/features/evidence/EvidenceConfidenceView.tsx
 import { useState, useEffect } from 'react';
-import { 
- ShieldAlert, ShieldCheck, Clock, FileCheck2, Fingerprint, 
- Bot, UserCheck, Info, BarChart3, Search, Activity
+import {
+ ShieldAlert, ShieldCheck, Clock, FileCheck2, Fingerprint,
+ Bot, UserCheck, Info, Search, Activity
 } from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardContent, SectionLabel} from '../../shared/ui/core';
+import { DataTable, FilterBar, PageHeader, SectionHeading, StatusChip } from '../../shared/ui/ledger';
 import { getNavParams, clearNavParams } from '../../shared/navigation';
 
 // Backend-provided types. No frontend calculation of formulas.
@@ -100,24 +100,33 @@ export function EvidenceConfidenceView() {
 
  const filteredProfiles = profiles.filter(p => p.vendorName.toLowerCase().includes(searchQuery.toLowerCase()));
 
- // Risk gets traditional Red/Yellow/Green. Confidence gets Blue/Indigo to separate semantics.
  const getRiskBadge = (risk: RiskLevel) => {
- const styles = {
- 'Low': 'bg-status-success/10 text-status-success ',
- 'Medium': 'bg-status-warning/10 text-status-warning ',
- 'High': 'bg-risk-high/10 text-risk-high ',
- 'Critical': 'bg-risk-critical/10 text-risk-critical '
- };
- return <span className={`px-2 py-0.5 rounded text-xs font-semibold uppercase tracking-wider ${styles[risk]}`}>{risk} Risk</span>;
+ const tones = {
+ 'Low': 'low',
+ 'Medium': 'moderate',
+ 'High': 'high',
+ 'Critical': 'critical'
+ } as const;
+ return <StatusChip tone={tones[risk]} label={`${risk} risk`} />;
  };
 
  const getConfidenceBadge = (confidence: ConfidenceLevel) => {
- const styles = {
- 'Low': 'bg-surface-hover text-text-secondary border-border dark:bg-surface-hover dark:text-text-secondary dark:border-border',
- 'Medium': 'bg-accent-muted text-accent',
- 'High': 'bg-accent text-white'
+ const tones = {
+ 'Low': 'neutral',
+ 'Medium': 'info',
+ 'High': 'info'
+ } as const;
+ return <StatusChip tone={tones[confidence]} label={`${confidence} confidence`} />;
  };
- return <span className={`px-2 py-0.5 rounded text-xs font-semibold uppercase tracking-wider ${styles[confidence]}`}>{confidence} Confidence</span>;
+
+ const getFactorStatusTone = (status: string): 'low' | 'neutral' | 'moderate' | 'critical' => {
+ switch(status) {
+ case 'Optimal': return 'low';
+ case 'Acceptable': return 'neutral';
+ case 'Degraded': return 'moderate';
+ case 'Critical': return 'critical';
+ default: return 'neutral';
+ }
  };
 
  const getFactorIcon = (category: string) => {
@@ -143,38 +152,33 @@ export function EvidenceConfidenceView() {
 
  return (
  <div className="space-y-6 pb-28">
- 
+
  <div aria-live="polite" className="sr-only">
  Evidence Confidence view loaded. {filteredProfiles.length} epistemic profiles matched your search criteria.
  </div>
 
- {/* Header & Paradigm Explainer */}
- <div className="ledger-rule pb-4">
- <SectionLabel>Program</SectionLabel>
- <h1 className="text-page-title">Evidence Confidence & Epistemic Assurance</h1>
- <p className="text-body-secondary mt-1 max-w-3xl">
- Assess the reliability of our compliance data. A low-risk assessment built on low-confidence evidence represents a blind spot, whereas a high-risk assessment on high-confidence evidence represents a known, actionable threat.
- </p>
- </div>
+ <PageHeader
+ reference="Program"
+ title="Evidence Confidence & Epistemic Assurance"
+ description="Assess the reliability of our compliance data. A low-risk assessment built on low-confidence evidence represents a blind spot, whereas a high-risk assessment on high-confidence evidence represents a known, actionable threat."
+ />
 
  <div className="bg-accent-muted border border-accent/25 p-4 rounded-md flex items-start gap-3">
- <Activity aria-hidden="true" size={18} className="text-accent shrink-0 mt-0.5" />
+ <Activity aria-hidden="true" size={16} className="text-accent shrink-0 mt-0.5" />
  <div className="text-sm text-accent">
  <strong>Crucial Distinction:</strong> Do not confuse Risk with Confidence. The backend models calculate epistemic certainty strictly based on freshness, completeness, source provenance, AI parser certainty, and human sign-off.
  </div>
  </div>
 
  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
- 
+
  {/* LEFT: Portfolio Matrix & Vendor Selection (5 cols) */}
  <div className="lg:col-span-5 space-y-4">
- <Card className="shadow-sm flex flex-col h-[700px]">
- <CardHeader className="border-b border-border px-5 py-4 shrink-0">
- <CardTitle className="text-sm flex items-center gap-2">
- <BarChart3 aria-hidden="true" size={16} className="text-text-tertiary" />
- Portfolio Evidence Confidence
- </CardTitle>
- <div className="relative mt-3">
+ <section className="border border-border bg-surface rounded-md flex flex-col h-[700px]">
+ <div className="border-b border-border px-4 pt-4 shrink-0">
+ <SectionHeading title="Portfolio evidence confidence" />
+ <FilterBar>
+ <div className="relative w-full">
  <label htmlFor="epistemicSearchInput" className="sr-only">Search vendors</label>
  <Search aria-hidden="true" size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-tertiary" />
  <input
@@ -186,7 +190,8 @@ export function EvidenceConfidenceView() {
  className="w-full bg-surface border border-border rounded-md pl-9 pr-3 py-1.5 text-xs text-text-primary focus:outline-none focus:ring-2 focus:ring-info"
  />
  </div>
- </CardHeader>
+ </FilterBar>
+ </div>
 
  <div className="flex-1 overflow-y-auto p-2 space-y-1 bg-surface-hover/30" role="region" aria-label="Vendor Epistemic Profiles List">
  {filteredProfiles.map(profile => {
@@ -202,9 +207,9 @@ export function EvidenceConfidenceView() {
  setSelectedProfile(profile);
  }
  }}
- className={`w-full text-left p-3 rounded-lg border transition-all focus:outline-none focus:ring-2 focus:ring-info ${
- isSelected 
- ? 'bg-surface border-border-strong shadow-sm ring-1 ring-border-strong' 
+ className={`w-full text-left p-3 rounded-md border transition-colors focus:outline-none focus:ring-2 focus:ring-info ${
+ isSelected
+ ? 'bg-surface border-border-strong'
  : 'bg-surface border-transparent hover:border-border'
  }`}
  >
@@ -218,29 +223,27 @@ export function EvidenceConfidenceView() {
  );
  })}
  </div>
- </Card>
+ </section>
  </div>
 
  {/* RIGHT: Selected Vendor Factor Breakdown (7 cols) */}
  <div className="lg:col-span-7 space-y-4">
- 
- <Card className="shadow-sm border-accent/25">
- <CardContent className="p-6">
+
+ <section className="border border-border bg-surface rounded-md p-4">
  <div className="flex items-start justify-between border-b border-border-subtle pb-5 mb-5">
  <div>
- <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block">Epistemic Profile</span>
+ <span className="text-xs font-medium text-text-tertiary block">Epistemic profile</span>
  <h2 className="text-xl font-semibold text-text-primary mt-1 m-0">{selectedProfile.vendorName}</h2>
- 
- {/* The Critical distinction visually presented */}
+
  <div className="flex items-center gap-3 mt-3">
  <div className="flex items-center gap-1.5">
- <ShieldAlert aria-hidden="true" size={14} className="text-text-secondary" />
+ <ShieldAlert aria-hidden="true" size={16} className="text-text-secondary" />
  <span className="text-xs font-semibold text-text-secondary">Assessed Risk:</span>
  {getRiskBadge(selectedProfile.assessedRisk)}
  </div>
  <div aria-hidden="true" className="w-px h-4 bg-border"></div>
  <div className="flex items-center gap-1.5">
- <ShieldCheck aria-hidden="true" size={14} className="text-text-secondary" />
+ <ShieldCheck aria-hidden="true" size={16} className="text-text-secondary" />
  <span className="text-xs font-semibold text-text-secondary">Data Confidence:</span>
  {getConfidenceBadge(selectedProfile.overallConfidence)}
  </div>
@@ -248,39 +251,51 @@ export function EvidenceConfidenceView() {
  </div>
 
  <div className="text-right flex flex-col items-end">
- <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block mb-1">Backend Confidence Score</span>
- <div className="text-2xl font-mono font-semibold text-accent bg-accent-muted px-3 py-1 rounded-lg border border-accent/25">
+ <span className="text-xs font-medium text-text-tertiary block mb-1">Backend confidence score</span>
+ <div className="text-2xl font-mono font-semibold tabular-nums text-text-primary">
  {selectedProfile.confidenceScore}
  </div>
  </div>
  </div>
 
- <h3 className="text-xs font-semibold uppercase tracking-wider text-text-tertiary mb-4 m-0">Underlying Confidence Factors</h3>
- 
- <div className="space-y-3">
- {selectedProfile.factors.map((factor, idx) => (
- <div key={idx} className="flex items-start gap-4 p-4 rounded-md border border-border bg-base hover:bg-surface-hover transition-colors">
- <div aria-hidden="true" className={`p-2 rounded-lg bg-surface border border-border-strong shrink-0 ${getFactorStatusColor(factor.status)}`}>
- {getFactorIcon(factor.category)}
- </div>
- 
- <div className="flex-1 min-w-0">
- <div className="flex items-center justify-between mb-1">
- <span className="text-sm font-semibold text-text-primary">{factor.category}</span>
- <span className="text-xs font-mono font-semibold text-text-secondary bg-surface px-2 py-0.5 rounded border border-border">
- {factor.scoreLabel}
- </span>
- </div>
- <p className="text-xs text-text-secondary leading-relaxed m-0">
- {factor.description}
- </p>
- </div>
- </div>
- ))}
- </div>
+ <SectionHeading title="Underlying confidence factors" />
 
- </CardContent>
- </Card>
+ <DataTable
+ caption="Underlying confidence factors"
+ rows={selectedProfile.factors}
+ rowKey={factor => factor.category}
+ columns={[
+ {
+ key: 'factor',
+ header: 'Factor',
+ render: factor => (
+ <span className="flex items-center gap-2 text-sm font-semibold text-text-primary">
+ <span aria-hidden="true" className={`shrink-0 ${getFactorStatusColor(factor.status)}`}>
+ {getFactorIcon(factor.category)}
+ </span>
+ {factor.category}
+ </span>
+ ),
+ },
+ {
+ key: 'score',
+ header: 'Score',
+ numeric: true,
+ render: factor => <span className="text-xs font-mono font-semibold text-text-secondary tabular-nums">{factor.scoreLabel}</span>,
+ },
+ {
+ key: 'status',
+ header: 'Status',
+ render: factor => <StatusChip tone={getFactorStatusTone(factor.status)} label={factor.status} />,
+ },
+ {
+ key: 'description',
+ header: 'Description',
+ render: factor => <span className="text-xs text-text-secondary leading-relaxed">{factor.description}</span>,
+ },
+ ]}
+ />
+ </section>
 
  </div>
  </div>

@@ -1,7 +1,8 @@
 // src/features/documents/DocumentEvidenceSection.tsx
 import { useCallback, useEffect, useState } from 'react';
-import { Download, FileText, Link2, Unlink } from 'lucide-react';
-import { Button, Card, CardContent, CardHeader, CardTitle, StatusBadge } from '../../shared/ui/core';
+import { Download, Link2, Unlink } from 'lucide-react';
+import { Button } from '../../shared/ui/core';
+import { DataTable, SectionHeading, StatusChip } from '../../shared/ui/ledger';
 import { showToast } from '../../shared/ui/toast';
 import { navigateTo } from '../../shared/navigation';
 import type { ApiDocument, DocumentTargetType } from './api';
@@ -33,7 +34,7 @@ interface LinkedDocument {
  linkId: string | null;
 }
 
-const selectCls = 'flex h-9 rounded-md border border-border-strong bg-surface px-3 py-1 text-body shadow-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+const selectCls = 'flex h-9 rounded-md border border-border-strong bg-surface px-3 py-1 text-body transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
 
 export function DocumentEvidenceSection({
  targetType,
@@ -111,17 +112,16 @@ export function DocumentEvidenceSection({
  };
 
  return (
- <Card className="shadow-sm">
- <CardHeader className="border-b border-border px-6 py-4 flex items-center justify-between">
- <CardTitle className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider">
- <FileText aria-hidden="true" size={16} strokeWidth={1.5} />
- Document evidence
- </CardTitle>
+ <section>
+ <SectionHeading
+ title="Document evidence"
+ actions={(
  <Button type="button" variant="ghost" size="sm" onClick={() => navigateTo('documents')}>
  Open Documents
  </Button>
- </CardHeader>
- <CardContent className="p-6">
+ )}
+ />
+ <div className="border border-border bg-surface rounded-md p-4">
  <p className="text-sm text-text-secondary m-0 mb-4">
  Documents linked as evidence for this {TARGET_TYPE_LABELS[targetType].toLowerCase()}.
  Linking records evidence only — it never confirms or approves this record. Files are kept
@@ -133,23 +133,41 @@ export function DocumentEvidenceSection({
  <p className="text-sm text-text-secondary m-0 mb-4">No documents linked yet.</p>
  )}
  {linked !== null && linked.length > 0 && (
- <ul className="m-0 p-0 list-none space-y-2 mb-4">
- {linked.map(({ document, linkId }) => (
- <li
- key={document.id}
- className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2"
- >
- <span className="text-sm text-text-primary">
+ <div className="mb-4">
+ <DataTable
+ caption="Document evidence"
+ rows={linked}
+ rowKey={({ document }) => document.id}
+ columns={[
+ {
+ key: 'document',
+ header: 'Document',
+ render: ({ document, linkId }) => (
+ <span className="text-text-primary">
  {document.fileName}
- <span className="text-text-tertiary">
- {' '}· {document.fileType} · {formatBytes(document.fileSize)}
- {linkId === null ? ' · assigned to this vendor at upload' : ''}
- </span>{' '}
- <StatusBadge
- status={document.processingStatus === 'Ready' ? 'success' : 'warning'}
+ {linkId === null && (
+ <span className="text-text-tertiary"> · assigned to this vendor at upload</span>
+ )}
+ </span>
+ ),
+ },
+ { key: 'type', header: 'Type', render: ({ document }) => <span className="text-text-secondary">{document.fileType}</span> },
+ { key: 'size', header: 'Size', numeric: true, render: ({ document }) => <span className="text-text-secondary">{formatBytes(document.fileSize)}</span> },
+ {
+ key: 'status',
+ header: 'Status',
+ render: ({ document }) => (
+ <StatusChip
+ tone={document.processingStatus === 'Ready' ? 'low' : 'moderate'}
  label={document.processingStatus}
  />
- </span>
+ ),
+ },
+ {
+ key: 'actions',
+ header: 'Actions',
+ numeric: true,
+ render: ({ document, linkId }) => (
  <span className="whitespace-nowrap">
  <Button
  type="button"
@@ -181,9 +199,11 @@ export function DocumentEvidenceSection({
  </Button>
  )}
  </span>
- </li>
- ))}
- </ul>
+ ),
+ },
+ ]}
+ />
+ </div>
  )}
  <div className="flex flex-wrap items-end gap-3">
  <label className="flex flex-col gap-1 text-xs font-medium text-text-secondary">
@@ -219,7 +239,7 @@ export function DocumentEvidenceSection({
  Link as evidence
  </Button>
  </div>
- </CardContent>
- </Card>
+ </div>
+ </section>
  );
 }

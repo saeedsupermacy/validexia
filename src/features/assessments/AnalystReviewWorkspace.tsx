@@ -1,7 +1,8 @@
 // src/features/assessments/AnalystReviewWorkspace.tsx
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, ShieldAlert, UserCheck, X } from 'lucide-react';
-import { Card, CardContent, Button, EmptyState, SectionLabel } from '../../shared/ui/core';
+import { Button, EmptyState } from '../../shared/ui/core';
+import { PageHeader, SectionHeading, ReferenceId } from '../../shared/ui/ledger';
 import { LatestRequestScope } from '../access-grants/latestRequest';
 import { userLabel } from '../access-grants/service';
 import {
@@ -143,49 +144,41 @@ export function AnalystReviewWorkspace({ onBack, onOpenAssessment }: AnalystRevi
  <div className="space-y-6 pb-28">
  <div className="flex items-center gap-3">
  <Button variant="secondary" size="sm" onClick={onBack}>
- <ArrowLeft aria-hidden="true" size={14} className="mr-1.5" /> Back to Portfolio
+ <ArrowLeft aria-hidden="true" size={16} className="mr-1.5" /> Back to Portfolio
  </Button>
  </div>
 
- <div className="ledger-rule pb-4">
- <SectionLabel>Program</SectionLabel>
- <h1 className="text-page-title">Analyst Review</h1>
- <p className="text-body-secondary mt-1 max-w-2xl">
- Findings awaiting a human decision across this tenant's assessments. Approving or rejecting
- is recorded by the server with your identity and the time — there is no automatic or
- AI-made decision here.
- </p>
- </div>
+ <PageHeader
+ reference="Program"
+ title="Analyst review"
+ description="Findings awaiting a human decision across this tenant's assessments. Approving or rejecting is recorded by the server with your identity and the time — there is no automatic or AI-made decision here."
+ />
 
  {queue === null && loadError && (
- <Card className="shadow-sm">
- <CardContent className="p-6 text-center space-y-3">
- <p className="text-sm font-semibold text-text-primary">The review queue could not be loaded</p>
- <p className="text-sm text-text-secondary">{loadError}</p>
+ <div className="border border-border bg-surface rounded-md p-4 space-y-3">
+ <p className="text-sm font-semibold text-text-primary m-0">The review queue could not be loaded</p>
+ <p className="text-sm text-text-secondary m-0">{loadError}</p>
  <Button variant="primary" size="sm" onClick={() => load()}>Retry</Button>
- </CardContent>
- </Card>
+ </div>
  )}
 
  {queue !== null && loadError && (
- <div role="alert" className="rounded-lg border border-status-warning/40 bg-status-warning/10 px-4 py-3 text-sm text-text-primary flex flex-wrap items-center justify-between gap-3">
+ <div role="alert" className="rounded-md border border-status-warning/40 bg-status-warning/10 px-4 py-3 text-sm text-text-primary flex flex-wrap items-center justify-between gap-3">
  <span>The latest refresh failed ({loadError}). Showing the last successfully loaded data — it may be stale.</span>
  <Button variant="secondary" size="sm" onClick={() => load()}>Retry</Button>
  </div>
  )}
 
  {queue === null && !loadError && (
- <Card className="shadow-sm">
- <CardContent className="p-6 text-center">
- <p className="text-sm text-text-secondary">Loading the review queue…</p>
- </CardContent>
- </Card>
+ <div className="border border-border bg-surface rounded-md p-4">
+ <p role="status" className="text-sm text-text-secondary m-0">Loading the review queue…</p>
+ </div>
  )}
 
  {visibleQueue !== null && visibleQueue.length === 0 && decided.length === 0 && (
  <EmptyState
  icon={UserCheck}
- title="No Findings Awaiting Review"
+ title="No findings awaiting review"
  description="No finding in this tenant is currently awaiting review (Draft or Pending Approval). Findings appear here when an assessment's evidence comparison produces them."
  whatItIs="The human decision queue for assessment findings — the only path to Approved or Rejected."
  whyItsEmpty="Every finding has been decided, or none has been recorded yet."
@@ -206,11 +199,10 @@ export function AnalystReviewWorkspace({ onBack, onOpenAssessment }: AnalystRevi
  const isDraftOpen = draft?.findingId === finding.id;
  const busy = decidingId === finding.id;
  return (
- <Card key={finding.id} className="shadow-sm">
- <CardContent className="p-5 space-y-3">
+ <article key={finding.id} className="border border-border bg-surface rounded-md p-4 space-y-3">
  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-text-secondary">
  <span className="font-semibold text-text-primary text-sm">{item.vendorName}</span>
- <span>Assessment <span className="font-mono">{shortId(item.assessmentId)}</span></span>
+ <span>Assessment <ReferenceId value={item.assessmentId} label={shortId(item.assessmentId)} /></span>
  <StatusBadge status={item.assessmentStatus} />
  {onOpenAssessment && (
  <button
@@ -224,7 +216,7 @@ export function AnalystReviewWorkspace({ onBack, onOpenAssessment }: AnalystRevi
  </div>
 
  <div className="flex flex-wrap items-center gap-2">
- <ShieldAlert aria-hidden="true" size={14} className="text-text-tertiary" />
+ <ShieldAlert aria-hidden="true" size={16} strokeWidth={1.5} className="text-text-tertiary" />
  <span className="text-sm font-semibold text-text-primary">{finding.title}</span>
  </div>
  <div className="flex flex-wrap items-center gap-2">
@@ -240,12 +232,12 @@ export function AnalystReviewWorkspace({ onBack, onOpenAssessment }: AnalystRevi
  <p className="text-xs text-text-tertiary">Recorded {formatInstant(finding.createdAt)}</p>
 
  {isDraftOpen ? (
- <div className="rounded-lg border border-border p-4 space-y-3">
+ <div className="border-t border-border pt-4 space-y-3">
  <p className="text-sm font-semibold text-text-primary">
  {draft.decision === 'Approved' ? 'Approve this finding' : 'Reject this finding'}
  </p>
  <div>
- <label htmlFor={`reason-${finding.id}`} className="block text-xs font-semibold text-text-secondary mb-1.5">
+ <label htmlFor={`reason-${finding.id}`} className="block text-xs font-medium text-text-secondary mb-1.5">
  Reason (optional)
  </label>
  <textarea
@@ -254,7 +246,7 @@ export function AnalystReviewWorkspace({ onBack, onOpenAssessment }: AnalystRevi
  onChange={(e) => setDraft({ ...draft, reason: e.target.value })}
  rows={2}
  placeholder="Why is this decision right? Recorded with the decision."
- className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
+ className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
  />
  </div>
  {itemErrors.get(finding.id) && (
@@ -283,7 +275,7 @@ export function AnalystReviewWorkspace({ onBack, onOpenAssessment }: AnalystRevi
  disabled={decidingId !== null}
  onClick={() => setDraft({ findingId: finding.id, decision: 'Approved', reason: '' })}
  >
- <Check aria-hidden="true" size={14} className="mr-1.5" /> Approve
+ <Check aria-hidden="true" size={16} className="mr-1.5" /> Approve
  </Button>
  <Button
  variant="secondary"
@@ -291,7 +283,7 @@ export function AnalystReviewWorkspace({ onBack, onOpenAssessment }: AnalystRevi
  disabled={decidingId !== null}
  onClick={() => setDraft({ findingId: finding.id, decision: 'Rejected', reason: '' })}
  >
- <X aria-hidden="true" size={14} className="mr-1.5" /> Reject
+ <X aria-hidden="true" size={16} className="mr-1.5" /> Reject
  </Button>
  </div>
  {itemErrors.get(finding.id) && (
@@ -299,8 +291,7 @@ export function AnalystReviewWorkspace({ onBack, onOpenAssessment }: AnalystRevi
  )}
  </div>
  )}
- </CardContent>
- </Card>
+ </article>
  );
  })}
  </div>
@@ -308,13 +299,12 @@ export function AnalystReviewWorkspace({ onBack, onOpenAssessment }: AnalystRevi
 
  {decided.length > 0 && (
  <div className="space-y-4">
- <h2 className="text-base font-semibold text-text-primary">Decided in this session ({decided.length})</h2>
+ <SectionHeading title={`Decided in this session (${decided.length})`} />
  {decided.map(receipt => (
- <Card key={receipt.finding.id} className="shadow-sm">
- <CardContent className="p-5 space-y-2.5">
+ <article key={receipt.finding.id} className="border border-border bg-surface rounded-md p-4 space-y-2.5">
  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-text-secondary">
  <span className="font-semibold text-text-primary text-sm">{receipt.vendorName}</span>
- <span>Assessment <span className="font-mono">{shortId(receipt.assessmentId)}</span></span>
+ <span>Assessment <ReferenceId value={receipt.assessmentId} label={shortId(receipt.assessmentId)} /></span>
  </div>
  <div className="flex flex-wrap items-center gap-2">
  <span className="text-sm font-semibold text-text-primary">{receipt.finding.title}</span>
@@ -325,8 +315,7 @@ export function AnalystReviewWorkspace({ onBack, onOpenAssessment }: AnalystRevi
  {receipt.finding.decidedAt && <> · {formatInstant(receipt.finding.decidedAt)}</>}
  {receipt.finding.decisionReason && <> · Reason: {receipt.finding.decisionReason}</>}
  </p>
- </CardContent>
- </Card>
+ </article>
  ))}
  </div>
  )}

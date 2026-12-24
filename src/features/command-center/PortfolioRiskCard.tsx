@@ -1,6 +1,7 @@
 // src/features/command-center/PortfolioRiskCard.tsx
 import { ShieldQuestion, Info } from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardContent, MetricValue} from '../../shared/ui/core';
+import { MetricValue } from '../../shared/ui/core';
+import { SectionHeading } from '../../shared/ui/ledger';
 import { navigateTo } from '../../shared/navigation';
 import { buildPortfolioMatrix, portfolioHeadline } from '../../data/vendors';
 import type { PortfolioCell } from '../../data/vendors';
@@ -18,7 +19,7 @@ function RiskMatrixCell({ data }: { data: PortfolioCell }) {
  return (
  <button 
  type="button"
- className={`relative group flex flex-col items-center justify-center p-3 border rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info w-full h-full min-h-[72px] shadow-sm ${bgColors[data.risk]}`}
+ className={`relative group flex flex-col items-center justify-center p-3 border rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info w-full h-full min-h-[72px] ${bgColors[data.risk]}`}
  onClick={() => navigateTo('vendors', { riskLevels: data.risk, criticalities: data.tier })}
  aria-label={`${data.count} vendors in ${data.tier} with ${riskLabel} risk. ${data.unverified} unverified. View filtered.`}
  >
@@ -27,13 +28,13 @@ function RiskMatrixCell({ data }: { data: PortfolioCell }) {
  <div className="flex gap-2 mt-1 opacity-90" aria-hidden="true">
  {data.unverified > 0 && (
  <div className="flex items-center gap-0.5 text-xs text-risk-high font-semibold">
- <ShieldQuestion aria-hidden="true" size={11} strokeWidth={2.5} />
+ <ShieldQuestion aria-hidden="true" size={16} strokeWidth={1.5} />
  <span>{data.unverified}</span>
  </div>
  )}
  </div>
 
- <div className="absolute z-20 hidden group-hover:block bottom-full left-1/2 -translate-x-1/2 mb-2 w-52 bg-surface border border-border-strong rounded-lg shadow-xl p-3 text-left cursor-default pointer-events-none animate-in fade-in duration-150">
+ <div className="absolute z-20 hidden group-hover:block bottom-full left-1/2 -translate-x-1/2 mb-2 w-52 bg-surface border border-border-strong rounded-md shadow-pop p-3 text-left cursor-default pointer-events-none">
  <p className="text-xs font-semibold text-text-primary mb-2 border-b border-border pb-1.5">{data.tier} / {riskLabel} Risk</p>
  <div className="text-xs text-text-secondary space-y-1.5">
  <div className="flex justify-between"><span>Total Vendors:</span> <span className="font-semibold text-text-primary tabular-nums">{data.count}</span></div>
@@ -51,20 +52,15 @@ export function PortfolioRiskCard() {
  const cell = (tier: string, risk: string) => matrix.find(c => c.tier === tier && c.risk === risk)!;
  const TIERS = ['Tier 1', 'Tier 2', 'Tier 3'] as const;
  return (
- <Card className="flex flex-col shadow-sm" style={{ overflow: 'visible' }}>
- <CardHeader className="border-b border-border px-6 py-4">
- <div>
- <CardTitle>Portfolio Exposure & Concentration</CardTitle>
- <p className="text-xs text-text-secondary mt-1 flex items-start gap-1.5 leading-relaxed">
- <Info aria-hidden="true" size={14} className="text-info shrink-0 mt-0.5" />
+ <section>
+ <SectionHeading title="Portfolio exposure & concentration" />
+ <div className="border border-border bg-surface rounded-md p-4 flex flex-col space-y-4">
+ <p className="text-xs text-text-secondary flex items-start gap-1.5 leading-relaxed m-0">
+ <Info aria-hidden="true" size={16} strokeWidth={1.5} className="text-info shrink-0 mt-0.5" />
  <span>
  <strong className="text-text-primary font-semibold"><MetricValue value={headline.tier1HighCritical} /> Tier-1 vendors</strong> exhibit High or Critical security risk, and <strong className="text-text-primary font-semibold"><MetricValue value={headline.unverified} /></strong> lack verified evidence confidence.
  </span>
  </p>
- </div>
- </CardHeader>
- 
- <CardContent className="p-6 flex flex-col space-y-6">
  
  <table className="sr-only">
  <caption>Portfolio Risk Distribution by Business Impact and Security Risk</caption>
@@ -92,10 +88,10 @@ export function PortfolioRiskCard() {
 
  <div className="grid grid-cols-[auto_1fr_1fr_1fr_1fr] gap-2.5 items-center" aria-hidden="true">
  <div></div>
- <div className="text-center text-xs uppercase font-semibold tracking-wider text-text-tertiary pb-1">Low</div>
- <div className="text-center text-xs uppercase font-semibold tracking-wider text-text-tertiary pb-1">Moderate</div>
- <div className="text-center text-xs uppercase font-semibold tracking-wider text-text-tertiary pb-1">High</div>
- <div className="text-center text-xs uppercase font-semibold tracking-wider text-risk-critical pb-1">Critical</div>
+ <div className="text-center text-xs font-medium text-text-tertiary pb-1">Low</div>
+ <div className="text-center text-xs font-medium text-text-tertiary pb-1">Moderate</div>
+ <div className="text-center text-xs font-medium text-text-tertiary pb-1">High</div>
+ <div className="text-center text-xs font-medium text-risk-critical pb-1">Critical</div>
  
  <div className="text-right pr-3 text-xs font-semibold text-text-primary">Tier 1<span className="block text-xs font-normal text-text-tertiary mt-0.5">Critical</span></div>
  <RiskMatrixCell data={cell('Tier 1', 'Low')} />
@@ -116,15 +112,13 @@ export function PortfolioRiskCard() {
  <RiskMatrixCell data={cell('Tier 3', 'Critical')} />
  </div>
 
- <div className="pt-4 border-t border-border flex flex-wrap items-center justify-between gap-4 text-xs text-text-tertiary uppercase tracking-wider font-semibold">
+ <div className="pt-3 border-t border-border flex flex-wrap items-center justify-between gap-4 text-xs text-text-tertiary">
  <div className="flex items-center gap-1.5">
- <ShieldQuestion aria-hidden="true" size={13} strokeWidth={2.5} className="text-risk-high" />
- <span>Unverified Evidence (Low Confidence)</span>
+ <ShieldQuestion aria-hidden="true" size={16} strokeWidth={1.5} className="text-risk-high" />
+ <span>Unverified evidence (low confidence)</span>
  </div>
-
  </div>
- 
- </CardContent>
- </Card>
+ </div>
+ </section>
  );
 }

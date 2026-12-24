@@ -1,6 +1,6 @@
 // src/features/command-center/RiskEventsSummaryCard.tsx
 import { AlertTriangle, ArrowUpRight, ShieldAlert } from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardContent } from '../../shared/ui/core';
+import { SectionHeading, StatusChip, DataTable } from '../../shared/ui/ledger';
 import { navigateTo } from '../../shared/navigation';
 
 export interface RiskEventSummary {
@@ -19,83 +19,97 @@ export const OPEN_EVENTS: RiskEventSummary[] = [
   { id: 'RE-2026-310', title: 'Dark Web Credential Exposure - Institutional Service Accounts', vendorName: 'Apex Gateway', severity: 'High', detectedDate: 'Oct 09, 2026', context: '3 institutional service accounts matching the vendor domain found in a credential dump.' },
 ];
 
-const severityStyles: Record<string, string> = {
-  Critical: 'bg-risk-critical/10 text-risk-critical border-risk-critical/25',
-  High: 'bg-risk-high/10 text-risk-high border-risk-high/25',
-  Medium: 'bg-status-warning/10 text-status-warning border-status-warning/25',
-  Low: 'bg-status-info/10 text-status-info border-status-info/25',
+const severityTone: Record<string, 'critical' | 'high' | 'moderate' | 'low'> = {
+  Critical: 'critical',
+  High: 'high',
+  Medium: 'moderate',
+  Low: 'low',
 };
 
 const severityIcon: Record<string, React.ReactNode> = {
-  Critical: <ShieldAlert aria-hidden="true" size={15} strokeWidth={2} className="text-risk-critical" />,
-  High: <AlertTriangle aria-hidden="true" size={15} strokeWidth={2} className="text-risk-high" />,
-  Medium: <AlertTriangle aria-hidden="true" size={15} strokeWidth={2} className="text-status-warning" />,
-  Low: <AlertTriangle aria-hidden="true" size={15} strokeWidth={2} className="text-status-info" />,
+  Critical: <ShieldAlert aria-hidden="true" size={16} strokeWidth={1.5} className="text-risk-critical" />,
+  High: <AlertTriangle aria-hidden="true" size={16} strokeWidth={1.5} className="text-risk-high" />,
+  Medium: <AlertTriangle aria-hidden="true" size={16} strokeWidth={1.5} className="text-status-warning" />,
+  Low: <AlertTriangle aria-hidden="true" size={16} strokeWidth={1.5} className="text-status-info" />,
 };
 
 export function RiskEventsSummaryCard() {
   return (
-    <Card className="shadow-sm">
-      <CardHeader className="border-b border-border px-6 py-4">
-        <div className="flex items-center justify-between">
-          <CardTitle className="flex items-center gap-2">
-            <AlertTriangle aria-hidden="true" size={18} className="text-text-secondary" strokeWidth={1.75} />
-            Active Risk Events
-          </CardTitle>
-          <span className="text-xs font-mono bg-base px-2.5 py-1 rounded border border-border">
+    <section>
+      <SectionHeading
+        title="Active risk events"
+        description="Live threat signals requiring assessment."
+        actions={(
+          <span className="text-xs font-mono">
             <span className="text-risk-critical font-semibold">{OPEN_EVENTS.filter(e => e.severity === 'Critical').length} Critical</span>
             <span className="text-text-tertiary"> / {OPEN_EVENTS.length} Open</span>
           </span>
-        </div>
-        <p className="text-xs text-text-secondary mt-1">Live threat signals requiring assessment.</p>
-      </CardHeader>
-      <CardContent className="p-6">
-        <div className="space-y-3">
-          {OPEN_EVENTS.map(ev => (
-            <button
-              key={ev.id}
-              type="button"
-              onClick={() => navigateTo('risk-events', { search: ev.vendorName, from: 'Command Center' })}
-              className="w-full text-left bg-surface border border-border rounded-md p-4 shadow-sm hover:border-info/50 hover:shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-info group cursor-pointer"
-              aria-label={`${ev.title}, ${ev.severity} severity. View this risk event.`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="w-7 h-7 rounded-full bg-surface border border-border flex items-center justify-center shrink-0" aria-hidden="true">
-                    {severityIcon[ev.severity]}
-                  </span>
-                  <span className="text-xs font-semibold text-text-primary tracking-wide uppercase truncate">{ev.vendorName}</span>
-                  <span className="text-text-tertiary text-xs" aria-hidden="true">•</span>
-                  <span className="text-xs font-semibold text-text-tertiary uppercase tracking-wider">Risk Event</span>
-                </div>
-                <span className="text-xs font-mono text-text-tertiary tabular-nums bg-base px-2 py-0.5 rounded border border-border">{ev.detectedDate}</span>
-              </div>
-              <p className="text-sm font-semibold text-text-primary mb-2 leading-snug group-hover:text-info transition-colors">{ev.title}</p>
-              <p className="text-xs text-text-secondary leading-relaxed bg-base p-3 rounded-lg border border-border-subtle mb-3">
-                <strong className="text-text-primary font-semibold">Context: </strong>
-                {ev.context}
-              </p>
-              <div className="flex items-center justify-between pt-2 border-t border-border-subtle">
-                <span className={`text-xs font-semibold uppercase tracking-wider px-2 py-0.5 rounded border ${severityStyles[ev.severity]}`}>{ev.severity}</span>
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-info" aria-hidden="true">
-                  <span>Inspect Event</span>
-                  <ArrowUpRight size={13} strokeWidth={2.25} />
+        )}
+      />
+      <DataTable
+        caption="Active risk events"
+        rows={OPEN_EVENTS}
+        rowKey={(ev) => ev.id}
+        onRowClick={(ev) => navigateTo('risk-events', { search: ev.vendorName, from: 'Command Center' })}
+        rowLabel={(ev) => `${ev.title}, ${ev.severity} severity. View this risk event.`}
+        columns={[
+          {
+            key: 'vendor',
+            header: 'Vendor',
+            render: (ev) => (
+              <span className="inline-flex items-center gap-2">
+                <span aria-hidden="true" className="shrink-0">{severityIcon[ev.severity]}</span>
+                <span>
+                  <span className="block text-sm font-medium text-text-primary">{ev.vendorName}</span>
+                  <span className="block text-xs text-text-tertiary">Risk event</span>
                 </span>
-              </div>
-            </button>
-          ))}
-        </div>
-        <div className="pt-3 flex justify-end">
-          <button
-            type="button"
-            onClick={() => navigateTo('risk-events')}
-            className="font-semibold text-info hover:underline inline-flex items-center gap-1 text-xs focus:outline-none focus:ring-2 focus:ring-info rounded px-1"
-          >
-            <span>View all events</span>
-            <ArrowUpRight aria-hidden="true" size={13} strokeWidth={2} />
-          </button>
-        </div>
-      </CardContent>
-    </Card>
+              </span>
+            ),
+          },
+          {
+            key: 'event',
+            header: 'Event',
+            render: (ev) => (
+              <span>
+                <button type="button" onClick={(e) => { e.stopPropagation(); navigateTo('risk-events', { search: ev.vendorName, from: 'Command Center' }); }} className="text-sm font-medium text-text-primary hover:text-accent focus:outline-none focus:ring-2 focus:ring-info rounded text-left">
+                  {ev.title}
+                </button>
+                <span className="block text-xs text-text-secondary mt-0.5"><strong className="text-text-primary font-medium">Context: </strong>{ev.context}</span>
+              </span>
+            ),
+          },
+          {
+            key: 'severity',
+            header: 'Severity',
+            render: (ev) => <StatusChip label={ev.severity} tone={severityTone[ev.severity]} />,
+          },
+          {
+            key: 'detected',
+            header: 'Detected',
+            render: (ev) => <span className="text-xs font-mono text-text-tertiary tabular-nums">{ev.detectedDate}</span>,
+          },
+          {
+            key: 'action',
+            header: '',
+            render: (ev) => (
+              <button type="button" onClick={(e) => { e.stopPropagation(); navigateTo('risk-events', { search: ev.vendorName, from: 'Command Center' }); }} className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline focus:outline-none focus:ring-2 focus:ring-info rounded whitespace-nowrap">
+                Inspect Event
+                <ArrowUpRight aria-hidden="true" size={16} strokeWidth={1.5} />
+              </button>
+            ),
+          },
+        ]}
+      />
+      <div className="pt-3 flex justify-end">
+        <button
+          type="button"
+          onClick={() => navigateTo('risk-events')}
+          className="font-medium text-accent hover:underline inline-flex items-center gap-1 text-xs focus:outline-none focus:ring-2 focus:ring-info rounded px-1"
+        >
+          <span>View all events</span>
+          <ArrowUpRight aria-hidden="true" size={16} strokeWidth={1.5} />
+        </button>
+      </div>
+    </section>
   );
 }

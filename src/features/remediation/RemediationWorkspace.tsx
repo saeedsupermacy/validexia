@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Clock, FileText, Plus, ShieldCheck, Wrench } from 'lucide-react';
-import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, SectionLabel, StatusBadge } from '../../shared/ui/core';
-import { MetricStrip } from '../../shared/ui/ledger';
+import { AlertTriangle, CheckCircle2, Clock, Plus, ShieldCheck, Wrench } from 'lucide-react';
+import { Button, EmptyState } from '../../shared/ui/core';
+import { DataTable, DecisionStamp, DetailDrawer, FilterBar, MetadataList, MetricStrip, PageHeader, ReferenceId, SectionHeading, StatusChip } from '../../shared/ui/ledger';
 import { Input, Textarea } from '../../shared/ui/forms';
 import { Dialog } from '../../shared/ui/Dialog';
 import { showToast } from '../../shared/ui/toast';
@@ -37,21 +37,21 @@ import {
  * never proves resolution.
  */
 
-const selectCls = 'flex h-9 rounded-md border border-border-strong bg-surface px-3 py-1 text-body shadow-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+const selectCls = 'flex h-9 rounded-md border border-border-strong bg-surface px-3 py-1 text-body transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
 const labelCls = 'block text-xs font-medium text-text-secondary mb-1';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function severityBadge(severity: string) {
- const status = severity === 'Critical' ? 'critical' : severity === 'High' ? 'high' : severity === 'Medium' ? 'moderate' : 'low';
- return <StatusBadge status={status} label={severity} />;
+ const tone = severity === 'Critical' ? 'critical' : severity === 'High' ? 'high' : severity === 'Medium' ? 'moderate' : 'low';
+ return <StatusChip tone={tone} label={severity} />;
 }
 
 function planStatusBadge(plan: ApiPlan) {
- const status = plan.status === 'CLOSED' ? 'success'
- : plan.status === 'RISK_ACCEPTED' ? 'warning'
+ const tone = plan.status === 'CLOSED' ? 'low'
+ : plan.status === 'RISK_ACCEPTED' ? 'moderate'
  : plan.status === 'SUBMITTED_FOR_REVIEW' ? 'info'
- : plan.overdue ? 'critical' : 'moderate';
- return <StatusBadge status={status} label={PLAN_STATUS_LABELS[plan.status] ?? plan.status} />;
+ : plan.overdue ? 'critical' : 'neutral';
+ return <StatusChip tone={tone} label={PLAN_STATUS_LABELS[plan.status] ?? plan.status} />;
 }
 
 export function RemediationWorkspace() {
@@ -115,29 +115,32 @@ export function RemediationWorkspace() {
 
  return (
  <div className="space-y-6">
- <div className="flex flex-wrap items-start justify-between gap-4">
- <div>
- <SectionLabel>Risk Operations</SectionLabel>
- <h2 className="text-2xl font-semibold text-text-primary mt-1">Remediation</h2>
- <p className="text-sm text-text-secondary mt-1 max-w-2xl">
- Plans for approved findings, tracked to an independent human decision. Completed actions
- never close a plan by themselves, and linked evidence never proves resolution.
- </p>
- </div>
- <Button onClick={() => void openCreate()}><Plus size={14} className="mr-1.5" /> New plan</Button>
- </div>
+ <PageHeader
+ reference="Risk Operations"
+ title="Remediation"
+ description="Plans for approved findings, tracked to an independent human decision. Completed actions never close a plan by themselves, and linked evidence never proves resolution."
+ actions={<Button onClick={() => void openCreate()}><Plus aria-hidden="true" size={16} strokeWidth={1.5} className="mr-1.5" /> New plan</Button>}
+ />
 
  <MetricStrip ariaLabel="Remediation summary" items={[
- { label: 'Plans shown', value: plans?.length ?? '—' },
- { label: 'Pending review', value: pendingReview, tone: pendingReview > 0 ? 'warning' : 'default' },
- { label: 'Overdue', value: overdueCount, tone: overdueCount > 0 ? 'critical' : 'default' },
+ { label: 'Plans shown', value: plans?.length ?? '—', detail: 'matching filters' },
+ { label: 'Pending review', value: pendingReview, detail: `of ${plans?.length ?? 0} shown`, tone: pendingReview > 0 ? 'warning' : 'default' },
+ { label: 'Overdue', value: overdueCount, detail: `of ${plans?.length ?? 0} shown`, tone: overdueCount > 0 ? 'critical' : 'default' },
  { label: 'Your role', value: <span className="capitalize text-base">{tenant?.role ?? '—'}</span> },
  ]} />
 
- <Card>
- <CardHeader><CardTitle>Portfolio</CardTitle></CardHeader>
- <CardContent>
- <div className="flex flex-wrap gap-3 mb-4">
+ <section>
+ <SectionHeading title="Portfolio" />
+ <FilterBar
+ chips={[
+ ...(statusFilter ? [{ label: `Status: ${PLAN_STATUS_LABELS[statusFilter] ?? statusFilter}`, onRemove: () => setStatusFilter('') }] : []),
+ ...(severityFilter ? [{ label: `Severity: ${severityFilter}`, onRemove: () => setSeverityFilter('') }] : []),
+ ...(ownerFilter ? [{ label: 'Owner: Mine', onRemove: () => setOwnerFilter('') }] : []),
+ ...(overdueFilter ? [{ label: `Due: ${overdueFilter === 'true' ? 'Overdue only' : 'Not overdue'}`, onRemove: () => setOverdueFilter('') }] : []),
+ ...(dueBefore ? [{ label: `Due on/before: ${dueBefore}`, onRemove: () => setDueBefore('') }] : []),
+ ]}
+ onClearAll={() => { setStatusFilter(''); setSeverityFilter(''); setOwnerFilter(''); setOverdueFilter(''); setDueBefore(''); }}
+ >
  <label className="text-xs text-text-secondary">Status
  <select aria-label="Status filter" className={`${selectCls} mt-1`} value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
  <option value="">All statuses</option>
@@ -161,10 +164,8 @@ export function RemediationWorkspace() {
  </select></label>
  <label className="text-xs text-text-secondary">Due on/before
  <input aria-label="Due before" type="date" className={`${selectCls} mt-1`} value={dueBefore} onChange={e => setDueBefore(e.target.value)} /></label>
- </div>
+ </FilterBar>
 
- {error && <p className="text-sm text-risk-critical mb-4">{error}</p>}
- {plans === null && <p className="text-sm text-text-secondary">Loading remediation plans…</p>}
  {plans !== null && plans.length === 0 && !error && (
  <EmptyState icon={Wrench} title="No remediation plans"
  description="Create a plan for an approved finding to start tracking remediation to a human decision."
@@ -172,40 +173,42 @@ export function RemediationWorkspace() {
  whyItsEmpty="No plan matches the current filters, or none has been created yet."
  actionLabel="New plan" onAction={() => void openCreate()} />
  )}
- {plans !== null && plans.length > 0 && (
- <div className="overflow-x-auto">
- <table className="w-full text-sm">
- <thead><tr className="text-left text-xs text-text-secondary border-b border-border">
- <th className="py-2 pr-3">Plan / finding</th><th className="py-2 pr-3">Severity</th>
- <th className="py-2 pr-3">Owner</th><th className="py-2 pr-3">Due</th>
- <th className="py-2 pr-3">Status</th><th className="py-2 pr-3">Actions</th>
- <th className="py-2 pr-3">Evidence</th><th className="py-2" />
- </tr></thead>
- <tbody>
- {plans.map(plan => (
- <tr key={plan.id} className="border-b border-border/60 hover:bg-surface-hover/40">
- <td className="py-3 pr-3">
- <p className="font-medium text-text-primary">{plan.title}</p>
- <p className="text-xs text-text-secondary">{plan.findingTitle} · assessment {plan.assessmentId.slice(0, 8)}…</p>
- </td>
- <td className="py-3 pr-3">{severityBadge(plan.severity)}</td>
- <td className="py-3 pr-3">{userLabel(plan.ownerUserId, tenant)}</td>
- <td className="py-3 pr-3">
- {formatDate(plan.dueDate)}
- {plan.overdue && <span className="ml-2 text-xs font-medium text-risk-critical">Overdue</span>}
- </td>
- <td className="py-3 pr-3">{planStatusBadge(plan)}</td>
- <td className="py-3 pr-3">{plan.actionCompleted}/{plan.actionTotal} done{plan.actionBlocked > 0 ? ` · ${plan.actionBlocked} blocked` : ''}</td>
- <td className="py-3 pr-3">{plan.evidenceCount}</td>
- <td className="py-3"><Button size="sm" variant="outline" onClick={() => void openDetail(plan.id)}>Open</Button></td>
- </tr>
- ))}
- </tbody>
- </table>
- </div>
+ {!(plans !== null && plans.length === 0 && !error) && (
+ <DataTable
+ caption="Remediation plans register"
+ rows={plans ?? []}
+ rowKey={plan => plan.id}
+ state={plans === null ? 'loading' : error ? 'error' : 'ready'}
+ errorMessage={error ?? undefined}
+ columns={[
+ {
+ key: 'plan', header: 'Plan / finding',
+ render: plan => (
+ <>
+ <p className="font-medium text-text-primary m-0">{plan.title}</p>
+ <p className="text-xs text-text-secondary m-0">{plan.findingTitle} · assessment <ReferenceId value={plan.assessmentId} label={`${plan.assessmentId.slice(0, 8)}…`} /></p>
+ </>
+ ),
+ },
+ { key: 'severity', header: 'Severity', render: plan => severityBadge(plan.severity) },
+ { key: 'owner', header: 'Owner', render: plan => userLabel(plan.ownerUserId, tenant) },
+ {
+ key: 'due', header: 'Due',
+ render: plan => (
+ <>
+ <span className="font-mono text-xs">{formatDate(plan.dueDate)}</span>
+ {plan.overdue && <> <StatusChip tone="critical" label="Overdue" /></>}
+ </>
+ ),
+ },
+ { key: 'status', header: 'Status', render: plan => planStatusBadge(plan) },
+ { key: 'actions', header: 'Actions', numeric: true, render: plan => <>{plan.actionCompleted}/{plan.actionTotal} done{plan.actionBlocked > 0 ? ` · ${plan.actionBlocked} blocked` : ''}</> },
+ { key: 'evidence', header: 'Evidence', numeric: true, render: plan => plan.evidenceCount },
+ { key: 'open', header: 'Open', render: plan => <Button size="sm" variant="outline" onClick={() => void openDetail(plan.id)}>Open</Button> },
+ ]}
+ />
  )}
- </CardContent>
- </Card>
+ </section>
 
  {detail && tenant && (
  <PlanDetail
@@ -399,43 +402,40 @@ function PlanDetail({ detail, tenant, busy, setBusy, onChanged, onClose }: {
  };
 
  return (
- <Card>
- <CardHeader>
- <div className="flex flex-wrap items-start justify-between gap-3">
+ <DetailDrawer open title={plan.title} onClose={onClose}>
+ <div className="space-y-6">
  <div>
- <CardTitle>{plan.title}</CardTitle>
- <p className="text-sm text-text-secondary mt-1">
- Finding: {plan.findingTitle} ({plan.findingStatus}) · assessment {plan.assessmentId.slice(0, 8)}…
- · cycle {plan.cycle} · version {plan.version}
- </p>
- </div>
+ <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
  <div className="flex items-center gap-2">
  {severityBadge(plan.severity)}
  {planStatusBadge(plan)}
+ </div>
  <Button size="sm" variant="ghost" onClick={onClose}>Close</Button>
  </div>
- </div>
- </CardHeader>
- <CardContent className="space-y-6">
- <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
- <div><p className="text-xs text-text-secondary">Owner</p><p>{userLabel(plan.ownerUserId, tenant)}</p></div>
- <div><p className="text-xs text-text-secondary">Created by</p><p>{userLabel(plan.createdByUserId, tenant)} · {formatInstant(plan.createdAt)}</p></div>
- <div><p className="text-xs text-text-secondary">Due</p><p>{formatDate(plan.dueDate)}{plan.overdue ? ' (overdue)' : ''}</p></div>
- <div><p className="text-xs text-text-secondary">Evidence linked</p><p>{plan.evidenceCount}</p></div>
+ <MetadataList items={[
+ { term: 'Finding', value: `${plan.findingTitle} (${plan.findingStatus})` },
+ { term: 'Assessment', value: <ReferenceId value={plan.assessmentId} label={`${plan.assessmentId.slice(0, 8)}…`} /> },
+ { term: 'Cycle', value: plan.cycle },
+ { term: 'Version', value: plan.version },
+ { term: 'Owner', value: userLabel(plan.ownerUserId, tenant) },
+ { term: 'Created by', value: <>{userLabel(plan.createdByUserId, tenant)} · <span className="font-mono text-xs">{formatInstant(plan.createdAt)}</span></> },
+ { term: 'Due', value: `${formatDate(plan.dueDate)}${plan.overdue ? ' (overdue)' : ''}` },
+ { term: 'Evidence linked', value: plan.evidenceCount },
+ ]} />
  </div>
  {plan.description && <p className="text-sm text-text-secondary">{plan.description}</p>}
  {plan.status === 'SUBMITTED_FOR_REVIEW' && (
  <p className="text-sm rounded-md border border-border bg-surface-hover/50 px-3 py-2">
- <ShieldCheck size={14} className="inline mr-1.5" />
+ <ShieldCheck size={16} strokeWidth={1.5} aria-hidden="true" className="inline mr-1.5" />
  Submission #{plan.submissionVersion} by {userLabel(plan.submittedByUserId, tenant)} at{' '}
- {formatInstant(plan.submittedAt)}. Evidence linked: {plan.evidenceCount}
+ <span className="font-mono text-xs">{formatInstant(plan.submittedAt)}</span>. Evidence linked: {plan.evidenceCount}
  {plan.evidenceCount === 0 ? ' — no evidence is linked; the reviewer decides with that visible.' : '.'}
  {' '}Any material change withdraws this submission and requires resubmission.
  </p>
  )}
  {plan.status === 'RISK_ACCEPTED' && (
  <p className="text-sm rounded-md border border-border bg-surface-hover/50 px-3 py-2">
- <AlertTriangle size={14} className="inline mr-1.5" />
+ <AlertTriangle size={16} strokeWidth={1.5} aria-hidden="true" className="inline mr-1.5" />
  Risk was accepted by a reviewer: the residual risk remains and the finding severity
  ({plan.severity}) is unchanged.
  </p>
@@ -443,7 +443,7 @@ function PlanDetail({ detail, tenant, busy, setBusy, onChanged, onClose }: {
 
  {canEdit && (
  <section>
- <h3 className="text-sm font-semibold mb-3">Plan details</h3>
+ <SectionHeading title="Plan details" />
  <div className="grid md:grid-cols-2 gap-4">
  <div><label className={labelCls} htmlFor="plan-title">Title</label>
  <Input id="plan-title" value={title} onChange={e => setTitle(e.target.value)} /></div>
@@ -467,7 +467,7 @@ function PlanDetail({ detail, tenant, busy, setBusy, onChanged, onClose }: {
  )}
 
  <section>
- <h3 className="text-sm font-semibold mb-1">Actions</h3>
+ <SectionHeading title="Actions" />
  <p className="text-xs text-text-secondary mb-3">
  Completing every action does not close the plan — closure is a separate reviewer decision.
  </p>
@@ -479,8 +479,8 @@ function PlanDetail({ detail, tenant, busy, setBusy, onChanged, onClose }: {
  ))}
  </div>
  {canEdit && (
- <div className="grid md:grid-cols-4 gap-3 mt-4">
- <div className="md:col-span-2"><label className={labelCls} htmlFor="action-title">New action</label>
+ <div className="grid grid-cols-2 gap-3 mt-4">
+ <div className="col-span-2"><label className={labelCls} htmlFor="action-title">New action</label>
  <Input id="action-title" value={actionTitle} onChange={e => setActionTitle(e.target.value)} placeholder="What must be done?" /></div>
  <div><label className={labelCls} htmlFor="action-owner">Owner user ID (optional)</label>
  <Input id="action-owner" value={actionOwner} onChange={e => setActionOwner(e.target.value)} placeholder="UUID" /></div>
@@ -500,7 +500,7 @@ function PlanDetail({ detail, tenant, busy, setBusy, onChanged, onClose }: {
  }),
  'Action added.',
  );
- }}><Plus size={14} className="mr-1" /> Add action</Button></div>
+ }}><Plus size={16} strokeWidth={1.5} aria-hidden="true" className="mr-1" /> Add action</Button></div>
  </div>
  )}
  </section>
@@ -508,12 +508,12 @@ function PlanDetail({ detail, tenant, busy, setBusy, onChanged, onClose }: {
  <DocumentEvidenceSection targetType="REMEDIATION_PLAN" targetId={plan.id} />
 
  <section>
- <h3 className="text-sm font-semibold mb-3">Review &amp; decision</h3>
+ <SectionHeading title="Review &amp; decision" />
  {canSubmit && (
  <div className="flex flex-wrap items-center gap-3 mb-3">
  <Button size="sm" disabled={busy || detail.actions.length === 0}
  onClick={() => void run(() => submitPlan(plan.id, plan.version), 'Submitted for independent review.')}>
- <CheckCircle2 size={14} className="mr-1.5" /> Submit for review
+ <CheckCircle2 size={16} strokeWidth={1.5} aria-hidden="true" className="mr-1.5" /> Submit for review
  </Button>
  {detail.actions.length === 0 && <span className="text-xs text-text-secondary">Add at least one action first.</span>}
  </div>
@@ -540,7 +540,7 @@ function PlanDetail({ detail, tenant, busy, setBusy, onChanged, onClose }: {
  </>}
  {canReopen && (
  <Button size="sm" disabled={busy} onClick={() => decide('REOPEN')}>
- <Clock size={14} className="mr-1.5" /> Reopen plan
+ <Clock size={16} strokeWidth={1.5} aria-hidden="true" className="mr-1.5" /> Reopen plan
  </Button>
  )}
  </div>
@@ -552,23 +552,26 @@ function PlanDetail({ detail, tenant, busy, setBusy, onChanged, onClose }: {
  </section>
 
  <section>
- <h3 className="text-sm font-semibold mb-3"><FileText size={14} className="inline mr-1.5" />Decision history</h3>
+ <SectionHeading title="Decision history" />
  {detail.decisions.length === 0 && <p className="text-sm text-text-secondary">No decisions recorded yet.</p>}
  <div className="space-y-2">
  {detail.decisions.map(decision => (
- <div key={decision.id} className="rounded-md border border-border px-3 py-2 text-sm">
- <p className="font-medium">{DECISION_LABELS[decision.decisionType] ?? decision.decisionType}
- <span className="text-text-secondary font-normal"> · submission #{decision.submissionVersion} · {formatInstant(decision.decidedAt)} · by {userLabel(decision.decidedByUserId, tenant)}</span></p>
+ <div key={decision.id} className="border-b border-border-subtle pb-2 text-sm">
+ <DecisionStamp
+ label={DECISION_LABELS[decision.decisionType] ?? decision.decisionType}
+ tone={decision.decisionType === 'CLOSE_COMPLETED' || decision.decisionType === 'ACCEPT_RISK' ? 'approved' : decision.decisionType === 'REJECT_SUBMISSION' ? 'rejected' : 'pending'}
+ />
+ <p className="text-text-secondary mt-1.5">submission #{decision.submissionVersion} · <span className="font-mono text-xs">{formatInstant(decision.decidedAt)}</span> · by {userLabel(decision.decidedByUserId, tenant)}</p>
  <p className="text-text-secondary mt-0.5">{decision.reason}</p>
  {decision.previousDecisionId && (
- <p className="text-xs text-text-secondary mt-0.5">Supersedes decision {decision.previousDecisionId.slice(0, 8)}… (preserved above)</p>
+ <p className="text-xs text-text-secondary mt-0.5">Supersedes decision <ReferenceId value={decision.previousDecisionId} label={`${decision.previousDecisionId.slice(0, 8)}…`} /> (preserved above)</p>
  )}
  </div>
  ))}
  </div>
  </section>
- </CardContent>
- </Card>
+ </div>
+ </DetailDrawer>
  );
 }
 
@@ -610,13 +613,13 @@ function ActionRow({ action, plan, tenant, busy, run }: {
  };
 
  return (
- <div className="rounded-md border border-border px-3 py-2 text-sm">
+ <div className="border-b border-border-subtle py-2.5 text-sm">
  <div className="flex flex-wrap items-center gap-3">
  <span className="font-medium flex-1 min-w-40">{action.title}</span>
  <span className="text-text-secondary">{userLabel(action.ownerUserId, tenant)}</span>
- <span className="text-text-secondary">{formatDate(action.dueDate)}{action.overdue ? ' · overdue' : ''}</span>
- <StatusBadge
- status={action.status === 'COMPLETED' ? 'success' : action.status === 'BLOCKED' ? 'critical' : 'info'}
+ <span className="text-text-secondary"><span className="font-mono text-xs">{formatDate(action.dueDate)}</span>{action.overdue ? ' · overdue' : ''}</span>
+ <StatusChip
+ tone={action.status === 'COMPLETED' ? 'low' : action.status === 'BLOCKED' ? 'critical' : 'info'}
  label={ACTION_STATUS_LABELS[action.status] ?? action.status} />
  {canEdit && (
  <>
@@ -634,7 +637,7 @@ function ActionRow({ action, plan, tenant, busy, run }: {
  )}
  </div>
  {editing && canEdit && (
- <div className="grid md:grid-cols-3 gap-3 mt-3">
+ <div className="grid grid-cols-1 gap-3 mt-3">
  <div><label className={labelCls}>Owner user ID{manager ? '' : ' (managers reassign)'}</label>
  <Input value={ownerUserId} disabled={!manager} onChange={e => setOwnerUserId(e.target.value)} placeholder="Unassigned" /></div>
  <div><label className={labelCls}>Due date</label>

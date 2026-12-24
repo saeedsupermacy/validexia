@@ -1,7 +1,9 @@
 // src/features/outcome-assessments/OutcomeAssessmentsPanel.tsx
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Card, StatusBadge } from '../../shared/ui/core';
-import { DecisionStamp } from '../../shared/ui/ledger';
+import { Button } from '../../shared/ui/core';
+import {
+ DataTable, DecisionStamp, MetadataList, ReferenceId, StatusChip,
+} from '../../shared/ui/ledger';
 import type { TenantContext } from '../../shared/api/session';
 import { documentsApi, type ApiDocument } from '../documents/api';
 import { ensureTenantContext } from '../../shared/api/session';
@@ -63,9 +65,9 @@ export interface ScopeOptions {
  monitoring: { recordId: string; label: string; status: string }[];
 }
 
-const selectCls = 'flex h-9 w-full rounded-md border border-border-strong bg-surface px-3 py-1 text-body shadow-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info disabled:opacity-50';
+const selectCls = 'flex h-8 w-full rounded-md border border-border-strong bg-surface px-3 py-1 text-body transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info disabled:opacity-50';
 const inputCls = selectCls;
-const textareaCls = 'w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-body shadow-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info disabled:opacity-50';
+const textareaCls = 'w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-body transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info disabled:opacity-50';
 const labelCls = 'block text-xs text-text-secondary mt-3';
 
 interface SourceForm {
@@ -215,17 +217,43 @@ function scopeRefsFromForm(form: FormState): ApiScopeRef[] {
  return form.scopeIds.map(id => ({ type, id }));
 }
 
-function statusBadge(assessment: ApiAssessment) {
+function statusMark(assessment: ApiAssessment) {
  if (assessment.status === 'APPROVED') {
  return <DecisionStamp tone="approved" label={STATUS_LABELS[assessment.status] ?? assessment.status} />;
  }
  if (assessment.status === 'REJECTED') {
  return <DecisionStamp tone="rejected" label={STATUS_LABELS[assessment.status] ?? assessment.status} />;
  }
- const status = assessment.status === 'WITHDRAWN' ? 'critical'
- : assessment.status === 'SUBMITTED' || assessment.status === 'CHANGES_REQUESTED' ? 'warning'
- : 'info';
- return <StatusBadge status={status} label={STATUS_LABELS[assessment.status] ?? assessment.status} />;
+ const tone = assessment.status === 'SUBMITTED' || assessment.status === 'CHANGES_REQUESTED'
+ ? 'moderate' as const : 'neutral' as const;
+ return <StatusChip tone={tone} label={STATUS_LABELS[assessment.status] ?? assessment.status} />;
+}
+
+function lineageDepth(item: ApiAssessment, items: ApiAssessment[]): number {
+ let level = 0;
+ let cursor: ApiAssessment | undefined = item;
+ const byId = new Map(items.map(entry => [entry.id, entry]));
+ while (cursor?.parentAssessmentId && level < 20) {
+ cursor = byId.get(cursor.parentAssessmentId);
+ level += 1;
+ }
+ return level;
+}
+
+function lineageLabels(item: ApiAssessment, lineage: ApiLineagePage): string[] {
+ return [
+ lineage.latestApprovedAssessmentId === item.id ? 'latest approved' : null,
+ lineage.previousApprovedAssessmentId === item.id ? 'previous approved' : null,
+ lineage.latestSubmittedAssessmentId === item.id ? 'latest submitted' : null,
+ lineage.pendingAssessmentIds.includes(item.id) ? 'pending review' : null,
+ ].filter((label): label is string => label !== null);
+}
+
+function lineageLabelMark(label: string) {
+ if (label === 'latest approved') return <DecisionStamp key={label} tone="approved" label={label} />;
+ if (label === 'latest submitted') return <StatusChip key={label} tone="info" label={label} />;
+ if (label === 'pending review') return <StatusChip key={label} tone="moderate" label={label} />;
+ return <StatusChip key={label} tone="neutral" label={label} />;
 }
 
 function SourceFields({
@@ -502,33 +530,27 @@ export function OutcomeAssessmentsPanel({
  : 'No outcome assessment exists yet. Approval and execution alone never establish effectiveness.'}
  </p>
  )}
- {items.map(item => (
- <Card key={item.id}>
- <div className="p-4">
- <p className="text-sm m-0">
- <strong>{item.packageTitle}</strong> {statusBadge(item)}{' '}
- <span className="text-text-secondary">
+ {items.length > 0 && (
+ <div className="mt-3">
+ <DataTable
+ caption={queueOnly && !packageId ? 'Effectiveness review queue' : 'Outcome assessments'}
+ columns={[
+ {
+ key: 'package',
+ header: 'Package',
+ render: (item) => (
+ <span>
+ <span className="block font-semibold text-text-primary">{item.packageTitle}</span>
+ <span className="block text-xs text-text-secondary mt-1">
  {SCOPE_LABELS[item.scopeType] ?? item.scopeType} · approved submission
  #{item.approvedSubmissionVersion}
  {item.submissionVersion > 0 ? ` · assessment submission #${item.submissionVersion}` : ''}
  </span>
- </p>
- <p className="text-xs text-text-secondary mt-1 mb-0">
- Assessor {userLabel(item.assessorUserId, tenant)}
- {item.submittedByUserId
- ? ` · submitted by ${userLabel(item.submittedByUserId, tenant)} at ${formatInstant(item.submittedAt)}`
- : ''}
- {' '}· observed {item.observedClassification ? OBSERVED_LABELS[item.observedClassification] : 'not recorded'}
- {' '}· proposed conclusion {item.conclusion ? CONCLUSION_LABELS[item.conclusion] : 'not recorded'}
- {item.status === 'APPROVED' && item.conclusion
- ? ` · approved conclusion ${CONCLUSION_LABELS[item.conclusion]} by ${userLabel(item.latestDecidedByUserId, tenant)} at ${formatInstant(item.latestDecidedAt)}`
- : ''}
- {' '}· evidence documents {item.evidenceCount} · causal attribution NOT ESTABLISHED
- </p>
  {item.parentAssessmentId && (
- <p className="text-xs text-text-secondary mt-1 mb-0">
- Follow-up of assessment {item.parentAssessmentId.slice(0, 8)}… submission
- #{item.parentSubmissionVersion} · trigger{' '}
+ <span className="block text-xs text-text-secondary mt-1">
+ Follow-up of assessment{' '}
+ <ReferenceId value={item.parentAssessmentId} label={`${item.parentAssessmentId.slice(0, 8)}…`} />
+ {' '}submission #{item.parentSubmissionVersion} · trigger{' '}
  {item.followUpTrigger ? FOLLOW_UP_TRIGGER_LABELS[item.followUpTrigger] : 'not recorded'}
  {item.followUpReason ? ` — ${item.followUpReason}` : ''}
  {item.content.comparison?.changed
@@ -536,40 +558,88 @@ export function OutcomeAssessmentsPanel({
  {item.status === 'SUBMITTED'
  ? ' · pending independent review — the earlier approved conclusion still stands'
  : ''}
- </p>
+ </span>
  )}
  {item.followUpCount > 0 && (
- <p className="text-xs text-text-secondary mt-1 mb-0">
+ <span className="block text-xs text-text-secondary mt-1">
  {item.followUpCount} follow-up reassessment(s) revisit this assessment; this record is
  unchanged by them.
- </p>
+ </span>
  )}
  {(item.content.limitations ?? []).length > 0 && (
- <p className="text-xs text-text-secondary mt-1 mb-0">
+ <span className="block text-xs text-text-secondary mt-1">
  Limitations: {(item.content.limitations ?? []).map(code => LIMITATION_LABELS[code] ?? code).join(', ')}
  {item.content.limitationNote ? ` — ${item.content.limitationNote}` : ''}
- </p>
+ </span>
  )}
- <div className="flex gap-2 mt-2">
+ </span>
+ ),
+ },
+ { key: 'status', header: 'Status', render: (item) => statusMark(item) },
+ {
+ key: 'effectiveness',
+ header: 'Effectiveness',
+ render: (item) => (
+ <span className="text-xs text-text-secondary">
+ <span className="block">
+ Observed {item.observedClassification ? OBSERVED_LABELS[item.observedClassification] : 'not recorded'}
+ {' '}· proposed conclusion {item.conclusion ? CONCLUSION_LABELS[item.conclusion] : 'not recorded'}
+ </span>
+ {item.status === 'APPROVED' && item.conclusion && (
+ <span className="block mt-1">
+ Approved conclusion {CONCLUSION_LABELS[item.conclusion]} by{' '}
+ {userLabel(item.latestDecidedByUserId, tenant)} at {formatInstant(item.latestDecidedAt)}
+ </span>
+ )}
+ <span className="block mt-1">Causal attribution NOT ESTABLISHED</span>
+ </span>
+ ),
+ },
+ {
+ key: 'assessor',
+ header: 'Assessor',
+ render: (item) => (
+ <span className="text-xs text-text-secondary">
+ {userLabel(item.assessorUserId, tenant)}
+ {item.submittedByUserId
+ ? ` · submitted by ${userLabel(item.submittedByUserId, tenant)} at ${formatInstant(item.submittedAt)}`
+ : ''}
+ </span>
+ ),
+ },
+ {
+ key: 'evidence',
+ header: 'Evidence documents',
+ numeric: true,
+ render: (item) => <span className="font-mono">{item.evidenceCount}</span>,
+ },
+ {
+ key: 'detail',
+ header: 'Detail',
+ render: (item) => (
  <Button type="button" variant="outline" size="sm" disabled={busy}
  onClick={() => openDetail(item.id)}>
  {assessment?.id === item.id ? 'Reload detail & history' : 'Open detail & history'}
  </Button>
+ ),
+ },
+ ]}
+ rows={items}
+ rowKey={(item) => item.id}
+ />
  </div>
- </div>
- </Card>
- ))}
+ )}
 
  {followUpForm && (
- <Card>
- <div className="p-4">
+ <section aria-label="Start follow-up reassessment" className="border border-border bg-surface rounded-md p-4 mt-3">
  <h4 className="text-sm font-semibold text-text-primary m-0">
  Start follow-up reassessment
  </h4>
  <p className="text-xs text-text-secondary mt-1 mb-0">{FOLLOW_UP_NOTICE}</p>
  <p className="text-xs text-text-secondary mt-1 mb-0">
  Parent: {followUpForm.parent.packageTitle} · assessment{' '}
- {followUpForm.parent.id.slice(0, 8)}… submission #{followUpForm.parent.submissionVersion}
+ <ReferenceId value={followUpForm.parent.id} label={`${followUpForm.parent.id.slice(0, 8)}…`} />
+ {' '}submission #{followUpForm.parent.submissionVersion}
  {' '}· {STATUS_LABELS[followUpForm.parent.status]}
  {followUpForm.parent.conclusion
  ? ` · conclusion ${CONCLUSION_LABELS[followUpForm.parent.conclusion]}` : ''}
@@ -666,13 +736,11 @@ export function OutcomeAssessmentsPanel({
  The draft is saved on the server and stays recoverable from the list above until you
  submit or withdraw it. Creating it changes nothing about the parent.
  </p>
- </div>
- </Card>
+ </section>
  )}
 
  {form && (packageId || form.isFollowUp) && (
- <Card>
- <div className="p-4">
+ <section aria-label="Assessment form" className="border border-border bg-surface rounded-md p-4 mt-3">
  <h4 className="text-sm font-semibold text-text-primary m-0">
  {form.isFollowUp
  ? 'Follow-up reassessment draft'
@@ -736,7 +804,7 @@ export function OutcomeAssessmentsPanel({
  : [choice.id],
  })}
  />
- {choice.label} <span className="text-xs">({choice.id.slice(0, 8)}…)</span>
+ {choice.label} <span className="text-xs font-mono">({choice.id.slice(0, 8)}…)</span>
  </label>
  ))}
  </div>
@@ -892,7 +960,7 @@ export function OutcomeAssessmentsPanel({
  </>
  )}
  <p className="text-xs text-text-secondary mt-2 mb-0">
- Causal attribution: <strong>NOT ESTABLISHED</strong> — a change after the decision is not
+ Causal attribution: <span className="font-semibold text-text-primary">NOT ESTABLISHED</span> — a change after the decision is not
  established as caused by it.
  </p>
  <div className="flex flex-wrap gap-2 mt-3">
@@ -905,28 +973,41 @@ export function OutcomeAssessmentsPanel({
  Close form
  </Button>
  </div>
- </div>
- </Card>
+ </section>
  )}
 
  {detail && assessment && (
- <Card>
- <div className="p-4">
+ <section aria-label="Assessment detail" className="border border-border bg-surface rounded-md p-4 mt-3">
  <h4 className="text-sm font-semibold text-text-primary m-0">
- Assessment detail {statusBadge(assessment)}
+ Assessment detail {statusMark(assessment)}
  </h4>
- <p className="text-xs text-text-secondary mt-1 mb-0">
- {assessment.packageTitle} · approved submission #{assessment.approvedSubmissionVersion}
- {' '}· plan {assessment.executionPlanId.slice(0, 8)}… · {SCOPE_LABELS[assessment.scopeType]}
- {' '}({assessment.scopeRefs.map(ref => `${ref.type} ${ref.id.slice(0, 8)}…`).join(', ')})
- {' '}· assessor {userLabel(assessment.assessorUserId, tenant)}
- {assessment.supersedesAssessmentId
- ? ` · corrects earlier assessment ${assessment.supersedesAssessmentId.slice(0, 8)}…`
- : ''}
- </p>
+ <div className="mt-3">
+ <MetadataList items={[
+ { term: 'Package', value: assessment.packageTitle },
+ { term: 'Approved submission', value: <span className="font-mono">#{assessment.approvedSubmissionVersion}</span> },
+ {
+ term: 'Execution plan',
+ value: <ReferenceId value={assessment.executionPlanId} label={`${assessment.executionPlanId.slice(0, 8)}…`} />,
+ },
+ {
+ term: 'Scope',
+ value: `${SCOPE_LABELS[assessment.scopeType]} (${assessment.scopeRefs.map(ref => `${ref.type} ${ref.id.slice(0, 8)}…`).join(', ')})`,
+ },
+ { term: 'Assessor', value: userLabel(assessment.assessorUserId, tenant) },
+ ...(assessment.supersedesAssessmentId ? [{
+ term: 'Corrects earlier assessment',
+ value: (
+ <ReferenceId
+ value={assessment.supersedesAssessmentId}
+ label={`${assessment.supersedesAssessmentId.slice(0, 8)}…`}
+ />
+ ),
+ }] : []),
+ ]} />
+ </div>
  <p className="text-sm text-text-secondary mt-2 mb-0">
- Observed: <strong>{assessment.observedClassification
- ? OBSERVED_LABELS[assessment.observedClassification] : 'not recorded'}</strong>
+ Observed: <span className="font-semibold text-text-primary">{assessment.observedClassification
+ ? OBSERVED_LABELS[assessment.observedClassification] : 'not recorded'}</span>
  {assessment.content.observedExplanation ? ` — ${assessment.content.observedExplanation}` : ''}
  </p>
  <p className="text-xs text-text-secondary mt-1 mb-0">
@@ -940,7 +1021,7 @@ export function OutcomeAssessmentsPanel({
  </p>
  <p className="text-sm text-text-secondary mt-2 mb-0">
  {assessment.status === 'APPROVED' ? 'Approved' : 'Proposed'} conclusion:{' '}
- <strong>{assessment.conclusion ? CONCLUSION_LABELS[assessment.conclusion] : 'not recorded'}</strong>
+ <span className="font-semibold text-text-primary">{assessment.conclusion ? CONCLUSION_LABELS[assessment.conclusion] : 'not recorded'}</span>
  {assessment.content.conclusionExplanation ? ` — ${assessment.content.conclusionExplanation}` : ''}
  {assessment.content.remainingGap ? ` Remaining gap: ${assessment.content.remainingGap}` : ''}
  </p>
@@ -949,7 +1030,7 @@ export function OutcomeAssessmentsPanel({
  ? (assessment.content.limitations ?? []).map(code => LIMITATION_LABELS[code] ?? code).join(', ')
  : 'none recorded'}
  {assessment.content.limitationNote ? ` — ${assessment.content.limitationNote}` : ''}
- {' '}· causal attribution <strong>NOT ESTABLISHED</strong>
+ {' '}· causal attribution <span className="font-semibold text-text-primary">NOT ESTABLISHED</span>
  </p>
  <h5 className="text-xs font-semibold text-text-primary mt-3 mb-0">Evidence</h5>
  {detail.evidence.length === 0 && (
@@ -962,7 +1043,9 @@ export function OutcomeAssessmentsPanel({
  <p key={item.linkId} className="text-xs text-text-secondary mt-1 mb-0">
  {item.fileName} ({item.fileType}, {item.fileSize} bytes) ·{' '}
  {item.available ? 'available' : `not available (${item.processingStatus})`}
- {item.sha256 ? ` · SHA-256 ${item.sha256.slice(0, 16)}…` : ''}
+ {item.sha256
+ ? <> · SHA-256 <span className="font-mono">{item.sha256.slice(0, 16)}…</span></>
+ : ''}
  {note ? ` · source: ${note.source} · why: ${note.why}` : ' · no source/reason recorded'}
  </p>
  );
@@ -974,7 +1057,9 @@ export function OutcomeAssessmentsPanel({
  Follow-up comparison — previously assessed vs this reassessment
  </h5>
  <p className="text-xs text-text-secondary mt-1 mb-0">
- Parent assessment {detail.parent.parent.id.slice(0, 8)}… submission
+ Parent assessment{' '}
+ <ReferenceId value={detail.parent.parent.id} label={`${detail.parent.parent.id.slice(0, 8)}…`} />
+ {' '}submission
  #{assessment.parentSubmissionVersion} by{' '}
  {userLabel(detail.parent.pinnedVersion?.submittedByUserId
  ?? detail.parent.parent.assessorUserId, tenant)} at{' '}
@@ -989,16 +1074,23 @@ export function OutcomeAssessmentsPanel({
  ? ` · sources ${assessment.followUpSourceRefs.map(ref => ref.type === 'MANUAL_OBSERVATION' ? `manual observation (${ref.label ?? 'unlabelled'})` : `${SOURCE_TYPE_LABELS[ref.type] ?? ref.type} ${(ref.id ?? '').slice(0, 8)}…`).join(', ')}`
  : ' · no trigger source records identified'}
  </p>
- <table className="w-full text-xs mt-2" style={{ borderCollapse: 'collapse' }}>
- <thead>
- <tr>
- <th className="text-left text-text-secondary" style={{ borderBottom: '1px solid var(--border, #ddd)', padding: '4px 8px 4px 0' }}>Aspect</th>
- <th className="text-left text-text-secondary" style={{ borderBottom: '1px solid var(--border, #ddd)', padding: '4px 8px' }}>Previously assessed (parent submission #{assessment.parentSubmissionVersion})</th>
- <th className="text-left text-text-secondary" style={{ borderBottom: '1px solid var(--border, #ddd)', padding: '4px 0 4px 8px' }}>This follow-up</th>
- </tr>
- </thead>
- <tbody>
- {([
+ <div className="mt-2">
+ <DataTable
+ caption="Follow-up comparison — previously assessed vs this reassessment"
+ columns={[
+ { key: 'aspect', header: 'Aspect', render: (row) => <span className="text-text-primary">{row.aspect}</span> },
+ {
+ key: 'previous',
+ header: `Previously assessed (parent submission #${assessment.parentSubmissionVersion})`,
+ render: (row) => <span className="text-text-secondary">{row.previous}</span>,
+ },
+ {
+ key: 'current',
+ header: 'This follow-up',
+ render: (row) => <span className="text-text-secondary">{row.current}</span>,
+ },
+ ]}
+ rows={([
  ['Observation',
  detail.parent.pinnedVersion
  ? `${OBSERVED_LABELS[detail.parent.pinnedVersion.observedClassification]} — ${detail.parent.pinnedVersion.content.observedExplanation ?? 'no explanation recorded'}`
@@ -1039,15 +1131,10 @@ export function OutcomeAssessmentsPanel({
  (assessment.content.limitations ?? []).length > 0
  ? (assessment.content.limitations ?? []).map(code => LIMITATION_LABELS[code] ?? code).join(', ')
  : 'none recorded'],
- ] as [string, string, string][]).map(([aspect, previous, current]) => (
- <tr key={aspect}>
- <td className="text-text-primary" style={{ borderBottom: '1px solid var(--border, #ddd)', padding: '4px 8px 4px 0', verticalAlign: 'top' }}>{aspect}</td>
- <td className="text-text-secondary" style={{ borderBottom: '1px solid var(--border, #ddd)', padding: '4px 8px', verticalAlign: 'top' }}>{previous}</td>
- <td className="text-text-secondary" style={{ borderBottom: '1px solid var(--border, #ddd)', padding: '4px 0 4px 8px', verticalAlign: 'top' }}>{current}</td>
- </tr>
- ))}
- </tbody>
- </table>
+ ] as [string, string, string][]).map(([aspect, previous, current]) => ({ aspect, previous, current }))}
+ rowKey={(row) => row.aspect}
+ />
+ </div>
  {detail.evidenceComparison && (
  <p className="text-xs text-text-secondary mt-2 mb-0">
  Evidence selection (deliberate, never auto-copied): retained{' '}
@@ -1082,47 +1169,72 @@ export function OutcomeAssessmentsPanel({
  Chronological parent/child history. Latest submitted and latest approved are labelled
  separately; a pending follow-up never displaces the latest approved conclusion.
  </p>
- {lineage.items.map(item => {
- const depth = (() => {
- let level = 0;
- let cursor: ApiAssessment | undefined = item;
- const byId = new Map(lineage.items.map(entry => [entry.id, entry]));
- while (cursor?.parentAssessmentId && level < 20) {
- cursor = byId.get(cursor.parentAssessmentId);
- level += 1;
- }
- return level;
- })();
- const labels = [
- lineage.latestApprovedAssessmentId === item.id ? 'latest approved' : null,
- lineage.previousApprovedAssessmentId === item.id ? 'previous approved' : null,
- lineage.latestSubmittedAssessmentId === item.id ? 'latest submitted' : null,
- lineage.pendingAssessmentIds.includes(item.id) ? 'pending review' : null,
- ].filter(Boolean);
+ <div className="mt-2">
+ <DataTable
+ caption="Assessment lineage"
+ columns={[
+ {
+ key: 'record',
+ header: 'Record',
+ render: (item) => {
+ const depth = lineageDepth(item, lineage.items);
+ const labels = lineageLabels(item, lineage);
  return (
- <p key={item.id} className="text-xs text-text-secondary mt-1 mb-0"
- style={{ marginLeft: `${depth * 16}px` }}>
- {depth > 0 ? '↳ ' : ''}{formatInstant(item.createdAt)} · {STATUS_LABELS[item.status]}
- {item.conclusion
- ? ` · ${item.status === 'APPROVED' ? 'approved' : 'proposed'} conclusion ${CONCLUSION_LABELS[item.conclusion]}`
- : ' · no conclusion recorded'}
- {' '}· assessor {userLabel(item.assessorUserId, tenant)}
+ <span style={{ marginLeft: `${depth * 16}px` }} className="inline-flex flex-wrap items-center gap-1.5">
+ {depth > 0 ? '↳ ' : ''}
+ <span className="font-mono text-xs">{formatInstant(item.createdAt)}</span>
+ {labels.map(label => lineageLabelMark(label))}
+ </span>
+ );
+ },
+ },
+ { key: 'status', header: 'Status', render: (item) => statusMark(item) },
+ {
+ key: 'conclusion',
+ header: 'Conclusion',
+ render: (item) => (item.conclusion
+ ? `${item.status === 'APPROVED' ? 'Approved' : 'Proposed'} conclusion ${CONCLUSION_LABELS[item.conclusion]}`
+ : 'No conclusion recorded'),
+ },
+ {
+ key: 'people',
+ header: 'Assessor / reviewer',
+ render: (item) => (
+ <span className="text-xs text-text-secondary">
+ Assessor {userLabel(item.assessorUserId, tenant)}
  {item.latestDecidedByUserId
  ? ` · reviewer ${userLabel(item.latestDecidedByUserId, tenant)} at ${formatInstant(item.latestDecidedAt)}`
  : ''}
- {item.followUpTrigger
- ? ` · follow-up trigger ${FOLLOW_UP_TRIGGER_LABELS[item.followUpTrigger]}`
- : ''}
- {' '}· evidence {item.evidenceCount} document(s)
- {labels.length > 0 ? ` · ${labels.join(', ')}` : ''}
- {' '}
+ </span>
+ ),
+ },
+ {
+ key: 'trigger',
+ header: 'Follow-up trigger',
+ render: (item) => (item.followUpTrigger
+ ? FOLLOW_UP_TRIGGER_LABELS[item.followUpTrigger] : '—'),
+ },
+ {
+ key: 'evidence',
+ header: 'Evidence documents',
+ numeric: true,
+ render: (item) => <span className="font-mono">{item.evidenceCount}</span>,
+ },
+ {
+ key: 'open',
+ header: 'Open',
+ render: (item) => (
  <Button type="button" variant="outline" size="sm" disabled={busy}
  onClick={() => openDetail(item.id)}>
  Open
  </Button>
- </p>
- );
- })}
+ ),
+ },
+ ]}
+ rows={lineage.items}
+ rowKey={(item) => item.id}
+ />
+ </div>
  </div>
  )}
 
@@ -1279,10 +1391,9 @@ export function OutcomeAssessmentsPanel({
  text: `${DECISION_LABELS[decision.decisionType]} submission #${decision.submissionVersion} by ${userLabel(decision.decidedByUserId, tenant)} at ${formatInstant(decision.decidedAt)}${decision.reason ? ` — ${decision.reason}` : ''}`,
  })),
  ].sort((a, b) => a.at.localeCompare(b.at)).map(entry => (
- <p key={entry.key} className="text-xs text-text-secondary mt-1 mb-0">{entry.text}</p>
+ <p key={entry.key} className="text-xs text-text-secondary m-0 py-1.5 border-b border-border-subtle">{entry.text}</p>
  ))}
- </div>
- </Card>
+ </section>
  )}
  </div>
  );

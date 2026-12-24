@@ -1,7 +1,7 @@
 // src/features/scenario-decisions/PrepareDecisionPackage.tsx
 import { useEffect, useState } from 'react';
 import { Scale } from 'lucide-react';
-import { Button, Card } from '../../shared/ui/core';
+import { Button } from '../../shared/ui/core';
 import { Input } from '../../shared/ui/forms';
 import { showToast } from '../../shared/ui/toast';
 import { ensureTenantContext } from '../../shared/api/session';
@@ -73,9 +73,9 @@ export function PrepareDecisionPackage({
  };
 
  return (
- <Card className="p-6 mt-6">
+ <section aria-label="Prepare decision package" className="border border-border bg-surface rounded-md p-4 mt-6">
  <h3 className="text-sm font-semibold text-text-primary m-0 flex items-center gap-2">
- <Scale aria-hidden="true" size={15} strokeWidth={1.5} />
+ <Scale aria-hidden="true" size={16} strokeWidth={1.5} />
  Prepare decision package
  </h3>
  <p className="text-sm text-text-secondary mt-1">
@@ -101,6 +101,6 @@ export function PrepareDecisionPackage({
  >
  Create draft package
  </Button>
- </Card>
+ </section>
  );
 }

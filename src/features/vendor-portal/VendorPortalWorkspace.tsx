@@ -1,10 +1,10 @@
 import { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Building2, FileCheck, ClipboardList, MessageSquare, Upload, ShieldCheck,
-  Clock, CheckCircle2, AlertCircle, Send, X, FileText
+  Upload, CheckCircle2, Send, X, FileText
 } from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardContent, Button } from '../../shared/ui/core';
+import { Button } from '../../shared/ui/core';
+import { DataTable, MetricStrip, PageHeader, SectionHeading, StatusChip } from '../../shared/ui/ledger';
 import { getVendorsWithStatus } from '../../data/vendors';
 import { getNavParams, clearNavParams } from '../../shared/navigation';
 
@@ -142,168 +142,125 @@ export function VendorPortalWorkspace() {
 
   return (
     <div className="space-y-6">
-      {/* Page title for accessibility — breadcrumb is hidden on mobile */}
-      <h1 className="text-page-title">Vendor Portal</h1>
-      {/* Vendor context banner */}
-      <div className="bg-info/5 border border-info/20 rounded-md px-4 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Building2 size={18} className="text-info" />
-          <div>
-            <p className="text-xs text-text-tertiary m-0">Viewing portal as</p>
-            <p className="text-sm font-semibold text-text-primary m-0">{vendor.name}</p>
-          </div>
-        </div>
-        <select
-          value={selectedVendorId}
-          onChange={(e) => setSelectedVendorId(e.target.value)}
-          className="bg-surface border border-border rounded-lg px-3 py-1.5 text-xs text-text-primary focus:outline-none focus:ring-2 focus:ring-info"
-          aria-label="Switch vendor view"
-        >
-          {vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
-        </select>
-      </div>
+      <PageHeader
+        reference={`Viewing portal as ${vendor.name}`}
+        title="Vendor Portal"
+        actions={(
+          <select
+            value={selectedVendorId}
+            onChange={(e) => setSelectedVendorId(e.target.value)}
+            className="bg-surface border border-border rounded-md px-3 py-1.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-info"
+            aria-label="Switch vendor view"
+          >
+            {vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+          </select>
+        )}
+      />
 
-      {/* Header stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-md bg-info/10 border border-info/20 flex items-center justify-center text-info">
-                <ShieldCheck size={20} />
-              </div>
-              <div>
-                <p className="text-2xl font-semibold text-text-primary m-0">{vendor.assessmentStatus}</p>
-                <p className="text-xs text-text-tertiary m-0">Assessment status</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-md bg-status-warning/10 border border-status-warning/20 flex items-center justify-center text-status-warning">
-                <Clock size={20} />
-              </div>
-              <div>
-                <p className="text-2xl font-semibold text-text-primary m-0 tabular-nums">{pendingCount}</p>
-                <p className="text-xs text-text-tertiary m-0">Pending requests</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-md bg-status-success/10 border border-status-success/20 flex items-center justify-center text-status-success">
-                <FileCheck size={20} />
-              </div>
-              <div>
-                <p className="text-2xl font-semibold text-text-primary m-0 tabular-nums">{docs.filter(d => d.status === 'Verified').length}</p>
-                <p className="text-xs text-text-tertiary m-0">Verified documents</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <MetricStrip
+        ariaLabel="Vendor portal summary"
+        items={[
+          { label: 'Assessment status', value: vendor.assessmentStatus },
+          { label: 'Pending requests', value: pendingCount, detail: `of ${requests.length} requests` },
+          { label: 'Verified documents', value: docs.filter(d => d.status === 'Verified').length, detail: `of ${docs.length} documents` },
+        ]}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-        {/* Pending requests */}
-        <Card>
-          <CardHeader className="border-b border-border px-6 py-4">
-            <CardTitle className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider">
-              <ClipboardList size={18} className="text-text-secondary" />
-              Action Required
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-6 space-y-3">
-            {requests.map(req => (
-              <div key={req.id} className="p-4 rounded-md border border-border bg-base space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-semibold text-text-primary m-0">{req.title}</p>
+        <section>
+          <SectionHeading title="Action Required" />
+          <DataTable
+            caption="Action required requests"
+            rows={requests}
+            rowKey={req => req.id}
+            columns={[
+              {
+                key: 'request', header: 'Request',
+                render: req => (
+                  <>
+                    <span className="font-medium text-text-primary">{req.title}</span>
                     <p className="text-xs text-text-tertiary mt-0.5 m-0">
                       {req.type === 'questionnaire' ? 'Questionnaire' : 'Evidence upload'} • Due {req.due}
                       {req.framework && ` • ${req.framework}`}
                     </p>
-                  </div>
-                  {req.status === 'submitted'
-                    ? <span className="flex items-center gap-1 text-xs font-semibold uppercase text-status-success"><CheckCircle2 size={14} /> Submitted</span>
-                    : req.status === 'in-progress'
-                      ? <span className="flex items-center gap-1 text-xs font-semibold uppercase text-info"><Clock size={14} /> In progress</span>
-                      : <span className="flex items-center gap-1 text-xs font-semibold uppercase text-status-warning"><AlertCircle size={14} /> Pending</span>
-                  }
-                </div>
-                {req.status !== 'submitted' ? (
+                    {req.status === 'submitted' && req.submittedFile && (
+                      <p className="text-xs text-text-tertiary mt-0.5 m-0 flex items-center gap-1.5">
+                        <FileText aria-hidden="true" size={16} strokeWidth={1.5} className="shrink-0" /> <span className="truncate">{req.submittedFile}</span>
+                      </p>
+                    )}
+                  </>
+                ),
+              },
+              {
+                key: 'status', header: 'Status',
+                render: req => req.status === 'submitted'
+                  ? <StatusChip tone="low" label="Submitted" />
+                  : req.status === 'in-progress'
+                    ? <StatusChip tone="info" label="In progress" />
+                    : <StatusChip tone="moderate" label="Pending" />,
+              },
+              {
+                key: 'action', header: 'Actions',
+                render: req => req.status !== 'submitted' ? (
                   <Button size="sm" variant="primary" onClick={() => req.type === 'questionnaire' ? openQuestionnaire(req.id) : handleRequestUpload(req.id)}>
                     {req.type === 'questionnaire' ? (req.status === 'in-progress' ? 'Continue Questionnaire' : 'Start Questionnaire') : 'Upload Document'}
                   </Button>
-                ) : (
-                  req.submittedFile && (
-                    <p className="text-xs text-text-tertiary m-0 flex items-center gap-1.5">
-                      <FileText size={12} className="shrink-0" /> <span className="truncate">{req.submittedFile}</span>
-                    </p>
-                  )
-                )}
-              </div>
-            ))}
-            {pendingCount === 0 && (
-              <p className="text-sm text-status-success font-medium text-center py-4">All caught up — nothing pending.</p>
-            )}
-          </CardContent>
-        </Card>
+                ) : null,
+              },
+            ]}
+          />
+          {pendingCount === 0 && (
+            <p className="text-sm text-status-success font-medium py-3 m-0">All caught up — nothing pending.</p>
+          )}
+        </section>
 
-        {/* Document vault */}
-        <Card>
-          <CardHeader className="border-b border-border px-6 py-4">
-            <CardTitle className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider">
-              <FileCheck size={18} className="text-text-secondary" />
-              Your Document Vault
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-6 space-y-3">
-            {docs.map((doc, idx) => (
-              <div key={idx} className="flex items-center justify-between p-3.5 rounded-lg border border-border bg-surface">
-                <div>
-                  <p className="text-sm font-semibold text-text-primary m-0">{doc.name}</p>
-                  <p className="text-xs text-text-tertiary mt-0.5 m-0">{doc.type} • Uploaded {doc.uploaded}</p>
-                </div>
-                <span className={`text-xs font-semibold uppercase px-2.5 py-1 rounded border ${
-                  doc.status === 'Verified' ? 'bg-status-success/10 text-status-success border-status-success/20'
-                  : doc.status === 'Expired' ? 'bg-risk-critical/10 text-risk-critical border-risk-critical/20'
-                  : 'bg-status-warning/10 text-status-warning border-status-warning/20'
-                }`}>
-                  {doc.status}
-                </span>
-              </div>
-            ))}
-            <Button size="sm" variant="secondary" onClick={handleVaultUpload} className="w-full justify-center gap-2">
-              <Upload size={14} /> Upload New Document
-            </Button>
-            {uploadToast && (
-              <p className="text-xs text-status-success font-medium text-center animate-in fade-in">Document received — under review.</p>
-            )}
-          </CardContent>
-        </Card>
+        <section>
+          <SectionHeading title="Your Document Vault" />
+          <DataTable
+            caption="Your document vault"
+            rows={docs}
+            rowKey={doc => `${doc.name}-${doc.uploaded}`}
+            columns={[
+              {
+                key: 'document', header: 'Document',
+                render: doc => <span className="font-medium text-text-primary">{doc.name}</span>,
+              },
+              { key: 'type', header: 'Type', render: doc => <span className="text-text-secondary">{doc.type}</span> },
+              {
+                key: 'uploaded', header: 'Uploaded',
+                render: doc => <span className="font-mono text-xs text-text-secondary">{doc.uploaded}</span>,
+              },
+              {
+                key: 'status', header: 'Status',
+                render: doc => doc.status === 'Verified'
+                  ? <StatusChip tone="low" label="Verified" />
+                  : doc.status === 'Expired'
+                    ? <StatusChip tone="critical" label="Expired" />
+                    : <StatusChip tone="moderate" label="Under Review" />,
+              },
+            ]}
+          />
+          <Button size="sm" variant="secondary" onClick={handleVaultUpload} className="w-full justify-center gap-2 mt-3">
+            <Upload aria-hidden="true" size={16} strokeWidth={1.5} /> Upload New Document
+          </Button>
+          {uploadToast && (
+            <p className="text-xs text-status-success font-medium mt-2">Document received — under review.</p>
+          )}
+        </section>
       </div>
 
-      {/* Messages */}
-      <Card>
-        <CardHeader className="border-b border-border px-6 py-4">
-          <CardTitle className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider">
-            <MessageSquare size={18} className="text-text-secondary" />
-            Messages with Your Assessor
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-6 space-y-4">
+      <section>
+        <SectionHeading title="Messages with Your Assessor" />
+        <div className="border border-border bg-surface rounded-md p-4 space-y-4">
           <div className="space-y-3 max-h-64 overflow-y-auto">
             {messages.map((msg, idx) => (
               <div key={idx} className={`flex ${msg.mine ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[75%] p-3 rounded-md ${msg.mine ? 'bg-info text-white' : 'bg-base border border-border'}`}>
-                  <p className={`text-xs font-semibold mb-1 ${msg.mine ? 'text-white/80' : 'text-text-tertiary'}`}>
+                <div className={`max-w-[75%] p-3 rounded-md border ${msg.mine ? 'bg-interactive border-border-strong' : 'bg-base border-border'}`}>
+                  <p className="text-xs font-medium mb-1 text-text-tertiary">
                     {msg.from} • {msg.role}
                   </p>
-                  <p className={`text-sm m-0 ${msg.mine ? 'text-white' : 'text-text-primary'}`}>{msg.text}</p>
-                  <p className={`text-xs mt-1 m-0 ${msg.mine ? 'text-white/60' : 'text-text-tertiary'}`}>{msg.time}</p>
+                  <p className="text-sm m-0 text-text-primary">{msg.text}</p>
+                  <p className="text-xs mt-1 m-0 text-text-tertiary font-mono">{msg.time}</p>
                 </div>
               </div>
             ))}
@@ -315,14 +272,14 @@ export function VendorPortalWorkspace() {
               onChange={(e) => setMessageText(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
               placeholder="Write a message to your assessor..."
-              className="flex-1 bg-base border border-border rounded-lg px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
+              className="flex-1 bg-base border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
             />
             <Button size="sm" variant="primary" onClick={sendMessage} disabled={!messageText.trim()} aria-label="Send message">
-              <Send size={14} />
+              <Send aria-hidden="true" size={16} strokeWidth={1.5} />
             </Button>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
       {/* Hidden real file inputs */}
       <input ref={vaultFileRef} type="file" className="hidden" aria-hidden="true" tabIndex={-1} onChange={onVaultFileChosen} />
@@ -331,16 +288,16 @@ export function VendorPortalWorkspace() {
       {/* Questionnaire modal */}
       {openQuestionnaireId && createPortal(
         <div role="dialog" aria-modal="true" aria-labelledby="questionnaire-title" className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4 animate-in fade-in duration-200" onClick={closeQuestionnaire}>
-          <div className="bg-surface rounded-md max-w-lg w-full p-6 space-y-5 shadow-none dark:shadow-none" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-surface rounded-md max-w-lg w-full p-6 space-y-5" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">Questionnaire</p>
+                <p className="text-xs font-medium text-text-secondary m-0">Questionnaire</p>
                 <h2 id="questionnaire-title" className="text-base font-semibold text-text-primary mt-1 m-0">
                   {requests.find(r => r.id === openQuestionnaireId)?.title}
                 </h2>
               </div>
-              <button type="button" onClick={closeQuestionnaire} className="p-1.5 rounded-lg hover:bg-surface-hover text-text-tertiary hover:text-text-primary focus:outline-none focus:ring-2 focus:ring-info" aria-label="Close questionnaire">
-                <X size={18} />
+              <button type="button" onClick={closeQuestionnaire} className="p-1.5 rounded-md hover:bg-surface-hover text-text-tertiary hover:text-text-primary focus:outline-none focus:ring-2 focus:ring-info" aria-label="Close questionnaire">
+                <X aria-hidden="true" size={16} strokeWidth={1.5} />
               </button>
             </div>
 
@@ -390,14 +347,14 @@ export function VendorPortalWorkspace() {
                 onChange={(e) => setAnswers(a => ({ ...a, notes: e.target.value }))}
                 rows={3}
                 placeholder="Anything the assessor should know..."
-                className="w-full bg-base border border-border rounded-lg px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
+                className="w-full bg-base border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
               />
             </div>
 
             <div className="flex justify-end gap-2 pt-1">
               <Button size="sm" variant="secondary" onClick={closeQuestionnaire}>Cancel</Button>
               <Button size="sm" variant="primary" onClick={submitQuestionnaire} disabled={!questionnaireValid}>
-                <CheckCircle2 size={14} className="mr-1.5" /> Submit Responses
+                <CheckCircle2 aria-hidden="true" size={16} strokeWidth={1.5} className="mr-1.5" /> Submit Responses
               </Button>
             </div>
             {!questionnaireValid && (

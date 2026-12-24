@@ -1,7 +1,8 @@
 // src/features/fourth-parties/ConcentrationSection.tsx
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Network } from 'lucide-react';
-import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState } from '../../shared/ui/core';
+import { Button, EmptyState } from '../../shared/ui/core';
+import { DataTable, DetailDrawer, FilterBar, MetricStrip, SectionHeading, StatusChip } from '../../shared/ui/ledger';
 import { TableSkeleton } from '../../shared/ui/loading';
 import { navigateTo } from '../../shared/navigation';
 import type {
@@ -33,7 +34,7 @@ import { LatestRequestScope } from '../access-grants/latestRequest';
  */
 
 const inputCls =
- 'flex h-9 rounded-md border border-border-strong bg-surface px-3 py-1 text-body shadow-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+ 'flex h-8 rounded border border-border-strong bg-surface px-3 py-1 text-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
 const PAGE_SIZE = 25;
 
 function shareText(entry: ApiConcentrationEntries['entries'][number]): string {
@@ -114,19 +115,12 @@ export function ConcentrationSection({ refreshKey }: { refreshKey: number }) {
 
  return (
  <div className="space-y-6">
- <Card>
- <CardHeader className="border-b border-border px-6 py-4">
- <CardTitle className="text-sm font-semibold uppercase tracking-wider">
- Dependency impact &amp; concentration
- </CardTitle>
- <p className="text-xs text-text-secondary m-0 mt-1 max-w-3xl">
- Confirmed records only: distinct vendors and arrangements behind each fourth party.
- Unverified, revoked and ended claims are excluded from every count and shown separately as
- incomplete. Ranking is most connected by recorded counts — not highest risk, and no score is
- computed.
- </p>
- </CardHeader>
- <CardContent className="p-6 space-y-4">
+ <section>
+ <SectionHeading
+ title="Dependency impact & concentration"
+ description="Confirmed records only: distinct vendors and arrangements behind each fourth party. Unverified, revoked and ended claims are excluded from every count and shown separately as incomplete. Ranking is most connected by recorded counts — not highest risk, and no score is computed."
+ />
+ <div className="border border-border bg-surface rounded-md p-4 space-y-4">
  {loading && !result && <TableSkeleton />}
  {error && !result && (
  <div role="alert" className="space-y-2">
@@ -148,30 +142,27 @@ export function ConcentrationSection({ refreshKey }: { refreshKey: number }) {
  )}
 
  {overview && (
- <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
- {(
- [
- ['Fourth parties with confirmed vendors', overview.fourthPartiesWithConfirmedVendors],
- ['Distinct confirmed vendors', overview.distinctConfirmedVendors],
- ['Distinct confirmed arrangements', overview.distinctConfirmedArrangements],
- ['Confirmed relationships', overview.eligibleRelationships],
- ['Confirmed associations', overview.eligibleAssociations],
- [
- 'Incomplete (excluded) records',
- overview.excludedRelationships + overview.excludedAssociations,
- ],
- ['Revoked / ended fourth parties', overview.fourthPartiesRevoked + overview.fourthPartiesEnded],
- ['Unverified dependent-system names', overview.dependentSystemNames],
- ] as [string, number][]
- ).map(([label, value]) => (
- <div key={label} className="rounded-lg border border-border bg-surface p-4">
- <p className="text-xs font-semibold uppercase tracking-wider text-text-tertiary m-0">
- {label}
- </p>
- <p className="text-2xl font-semibold text-text-primary m-0 mt-1">{value}</p>
- </div>
- ))}
- </div>
+ <MetricStrip
+ ariaLabel="Concentration counts (confirmed records only)"
+ items={[
+ { label: 'Fourth parties with confirmed vendors', value: overview.fourthPartiesWithConfirmedVendors },
+ { label: 'Distinct confirmed vendors', value: overview.distinctConfirmedVendors },
+ { label: 'Distinct confirmed arrangements', value: overview.distinctConfirmedArrangements },
+ { label: 'Confirmed relationships', value: overview.eligibleRelationships },
+ { label: 'Confirmed associations', value: overview.eligibleAssociations },
+ {
+ label: 'Incomplete (excluded) records',
+ value: overview.excludedRelationships + overview.excludedAssociations,
+ detail: `${overview.excludedRelationships} relationships · ${overview.excludedAssociations} associations`,
+ },
+ {
+ label: 'Revoked / ended fourth parties',
+ value: overview.fourthPartiesRevoked + overview.fourthPartiesEnded,
+ detail: `${overview.fourthPartiesRevoked} revoked · ${overview.fourthPartiesEnded} ended`,
+ },
+ { label: 'Unverified dependent-system names', value: overview.dependentSystemNames },
+ ]}
+ />
  )}
 
  {overview && overview.materialityDistribution.length > 0 && (
@@ -185,16 +176,26 @@ export function ConcentrationSection({ refreshKey }: { refreshKey: number }) {
  )}
 
  {noConfirmed && (
- <Card className="p-4 border-status-warning">
+ <div className="border border-status-warning bg-surface rounded-md p-4">
  <p className="text-sm text-text-secondary m-0">
  No confirmed vendor relationship is recorded yet, so every count below is zero. Unverified
  claims are listed as incomplete — missing confirmation is not proof a dependency does not
  exist. Confirm a relationship above to start concentration analysis.
  </p>
- </Card>
+ </div>
  )}
 
- <div className="flex flex-wrap items-center gap-2">
+ <FilterBar
+ chips={[
+ ...(partyType !== 'all'
+ ? [{ label: `Type: ${PARTY_TYPE_LABELS[partyType as keyof typeof PARTY_TYPE_LABELS] ?? partyType}`, onRemove: () => { setPartyType('all'); setOffset(0); } }]
+ : []),
+ ...(materiality !== 'all'
+ ? [{ label: `Materiality: ${materiality}`, onRemove: () => { setMateriality('all'); setOffset(0); } }]
+ : []),
+ ]}
+ onClearAll={() => { setPartyType('all'); setMateriality('all'); setOffset(0); }}
+ >
  <select
  aria-label="Sort concentration entries"
  className={inputCls + ' w-52'}
@@ -238,7 +239,7 @@ export function ConcentrationSection({ refreshKey }: { refreshKey: number }) {
  <option value="Not Material">Has Not Material arrangements</option>
  <option value="Unknown">Has Unknown materiality</option>
  </select>
- </div>
+ </FilterBar>
 
  {result && result.totalEntries === 0 && !filtered && (
  <EmptyState
@@ -249,25 +250,74 @@ export function ConcentrationSection({ refreshKey }: { refreshKey: number }) {
  whyItsEmpty="No live fourth-party record exists for this tenant yet."
  />
  )}
- {result && result.totalEntries === 0 && filtered && (
- <p className="text-xs text-text-tertiary text-center py-4 m-0">
- No fourth party matches these filters. Try clearing the type or materiality filter.
+ {result && (result.entries.length > 0 || filtered) && (
+ <DataTable
+ caption="Fourth parties by confirmed concentration"
+ rows={result.entries}
+ rowKey={entry => entry.fourthPartyId}
+ emptyMessage="No fourth party matches these filters. Try clearing the type or materiality filter."
+ columns={[
+ {
+ key: 'fourth-party',
+ header: 'Fourth party',
+ render: entry => (
+ <>
+ <span className="font-medium text-text-primary">{entry.name}</span>
+ <p className="flex flex-wrap items-center gap-1.5 text-xs text-text-secondary m-0 mt-0.5">
+ <span>{PARTY_TYPE_LABELS[entry.partyType] ?? entry.partyType}</span>
+ <StatusChip
+ tone={entry.status === 'CONFIRMED' ? 'low' : entry.status === 'UNVERIFIED' ? 'moderate' : entry.status === 'REVOKED' ? 'critical' : 'neutral'}
+ label={`Entity ${statusLabel(entry.status).toLowerCase()}`}
+ />
  </p>
- )}
-
- {result?.entries.map(entry => (
- <div
- key={entry.fourthPartyId}
- className="rounded-lg border border-border bg-surface p-3.5 space-y-2"
- >
- <div className="flex flex-wrap items-center justify-between gap-2">
- <p className="text-sm font-semibold text-text-primary m-0">
- {entry.name}{' '}
- <span className="text-xs font-semibold text-text-secondary">
- {PARTY_TYPE_LABELS[entry.partyType] ?? entry.partyType} · Entity{' '}
- {statusLabel(entry.status).toLowerCase()}
+ </>
+ ),
+ },
+ {
+ key: 'vendors',
+ header: 'Confirmed vendors',
+ numeric: true,
+ render: entry => (
+ <span className="text-text-secondary">
+ <span className="font-semibold text-text-primary tabular-nums">{entry.confirmedVendorCount}</span>
+ {entry.confirmedVendors.length > 0 &&
+ `: ${entry.confirmedVendors.map(vendor => vendor.vendorName).join(', ')}`}
  </span>
- </p>
+ ),
+ },
+ {
+ key: 'arrangements',
+ header: 'Confirmed arrangements',
+ numeric: true,
+ render: entry => (
+ <span className="text-text-secondary">
+ <span className="font-semibold text-text-primary tabular-nums">{entry.confirmedArrangementCount}</span>
+ {' — share '}
+ {shareText(entry)} of arrangements with a confirmed association
+ {entry.materialityDistribution.length > 0 &&
+ ` · ${entry.materialityDistribution
+ .map(count => `${count.arrangements} ${count.materiality}`)
+ .join(', ')}`}
+ </span>
+ ),
+ },
+ {
+ key: 'evidence',
+ header: 'Evidence / incomplete',
+ render: entry => (
+ <span className="text-xs text-text-tertiary">
+ Evidence: {entry.hasEvidence ? `${entry.evidenceLinkCount} linked document(s)` : 'none linked'}
+ {entry.eligibleRecordsWithoutEvidence > 0 &&
+ ` · ${entry.eligibleRecordsWithoutEvidence} confirmed record(s) without evidence`}
+ {entry.incompleteCount > 0 &&
+ ` · Incomplete (excluded): ${entry.excludedRelationshipCount} relationship(s), ${entry.excludedAssociationCount} association(s) unverified/revoked/ended`}
+ </span>
+ ),
+ },
+ {
+ key: 'actions',
+ header: 'Actions',
+ render: entry => (
  <Button
  variant="secondary"
  size="sm"
@@ -275,28 +325,11 @@ export function ConcentrationSection({ refreshKey }: { refreshKey: number }) {
  >
  Impact detail
  </Button>
- </div>
- <p className="text-xs text-text-secondary m-0">
- <strong>{entry.confirmedVendorCount}</strong> confirmed vendor(s)
- {entry.confirmedVendors.length > 0 &&
- `: ${entry.confirmedVendors.map(vendor => vendor.vendorName).join(', ')}`}
- {' · '}
- <strong>{entry.confirmedArrangementCount}</strong> confirmed arrangement(s) — share{' '}
- {shareText(entry)} of arrangements with a confirmed association
- {entry.materialityDistribution.length > 0 &&
- ` · ${entry.materialityDistribution
- .map(count => `${count.arrangements} ${count.materiality}`)
- .join(', ')}`}
- </p>
- <p className="text-xs text-text-tertiary m-0">
- Evidence: {entry.hasEvidence ? `${entry.evidenceLinkCount} linked document(s)` : 'none linked'}
- {entry.eligibleRecordsWithoutEvidence > 0 &&
- ` · ${entry.eligibleRecordsWithoutEvidence} confirmed record(s) without evidence`}
- {entry.incompleteCount > 0 &&
- ` · Incomplete (excluded): ${entry.excludedRelationshipCount} relationship(s), ${entry.excludedAssociationCount} association(s) unverified/revoked/ended`}
- </p>
- </div>
- ))}
+ ),
+ },
+ ]}
+ />
+ )}
 
  {result && result.totalEntries > 0 && (
  <div className="flex items-center justify-between pt-2">
@@ -330,37 +363,29 @@ export function ConcentrationSection({ refreshKey }: { refreshKey: number }) {
  ))}
  </ul>
  )}
- </CardContent>
- </Card>
+ </div>
+ </section>
 
  {impactError && (
- <Card className="p-4" role="alert">
+ <div className="border border-border bg-surface rounded-md p-4" role="alert">
  <p className="text-sm text-risk-critical m-0">{impactError}</p>
- </Card>
+ </div>
  )}
 
  {impact && (
- <Card>
- <CardHeader className="border-b border-border px-6 py-4 flex items-center justify-between">
- <CardTitle className="text-sm font-semibold uppercase tracking-wider">
- {impact.entry.name} — impact detail
- </CardTitle>
- <Button
- variant="secondary"
- size="sm"
- onClick={() => {
+ <DetailDrawer
+ open
+ title={`${impact.entry.name} — impact detail`}
+ onClose={() => {
  impactIdRef.current = null;
  setImpact(null);
  }}
  >
- Close
- </Button>
- </CardHeader>
- <CardContent className="p-6 space-y-5">
+ <div className="space-y-5">
  <p className="text-sm text-text-secondary m-0">{impact.explanation}</p>
 
  <div>
- <h3 className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">
+ <h3 className="text-sm font-semibold text-text-primary m-0 mb-2">
  Confirmed vendors (direct relationship claims)
  </h3>
  {impact.entry.confirmedVendors.length === 0 && (
@@ -395,7 +420,7 @@ export function ConcentrationSection({ refreshKey }: { refreshKey: number }) {
  </div>
 
  <div>
- <h3 className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">
+ <h3 className="text-sm font-semibold text-text-primary m-0 mb-2">
  Confirmed arrangements (association claims)
  </h3>
  {impact.confirmedArrangements.length === 0 && (
@@ -407,7 +432,7 @@ export function ConcentrationSection({ refreshKey }: { refreshKey: number }) {
  {impact.confirmedArrangements.map(arrangement => (
  <div
  key={arrangement.associationId}
- className="rounded-lg border border-border bg-surface p-3.5 space-y-1 mb-2"
+ className="rounded-md border border-border bg-surface p-3.5 space-y-1 mb-2"
  >
  <div className="flex flex-wrap items-center justify-between gap-2">
  <p className="text-sm font-semibold text-text-primary m-0">
@@ -442,7 +467,7 @@ export function ConcentrationSection({ refreshKey }: { refreshKey: number }) {
  </div>
 
  <div>
- <h3 className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">
+ <h3 className="text-sm font-semibold text-text-primary m-0 mb-2">
  Vendor-associated system context
  </h3>
  <p className="text-xs text-text-secondary m-0">{impact.systemContextExplanation}</p>
@@ -474,7 +499,7 @@ export function ConcentrationSection({ refreshKey }: { refreshKey: number }) {
  </div>
 
  <div>
- <h3 className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">
+ <h3 className="text-sm font-semibold text-text-primary m-0 mb-2">
  Missing information
  </h3>
  {impact.missingInfo.notes.length === 0 && (
@@ -488,8 +513,8 @@ export function ConcentrationSection({ refreshKey }: { refreshKey: number }) {
  ))}
  </ul>
  </div>
- </CardContent>
- </Card>
+ </div>
+ </DetailDrawer>
  )}
  </div>
  );

@@ -1,7 +1,8 @@
 // src/features/ai/VendorBriefPanel.tsx
 import { useState, useEffect, useRef } from 'react';
-import { Bot, AlertTriangle, Loader2, XCircle } from 'lucide-react';
-import { Card, Button } from '../../shared/ui/core';
+import { AlertTriangle, Loader2, XCircle } from 'lucide-react';
+import { Button } from '../../shared/ui/core';
+import { ReferenceId, SectionHeading, StatusChip } from '../../shared/ui/ledger';
 import { agentsApi, VENDOR_INTELLIGENCE_AGENT_KEY, type AgentRun } from './agentsApi';
 import { briefFromRun } from './briefParsing';
 import { BriefResultView } from './BriefResultView';
@@ -17,6 +18,13 @@ import type { VendorRecord } from '../../data/vendors';
  */
 
 const TERMINAL: ReadonlySet<string> = new Set(['SUCCEEDED', 'FAILED', 'CANCELLED', 'WAITING_APPROVAL']);
+
+function runStateTone(state: string): 'low' | 'critical' | 'moderate' | 'info' {
+ if (state === 'SUCCEEDED') return 'low';
+ if (state === 'FAILED' || state === 'CANCELLED') return 'critical';
+ if (state === 'WAITING_APPROVAL') return 'moderate';
+ return 'info';
+}
 
 export function VendorBriefPanel({ initialVendorId }: { initialVendorId?: string }) {
  const [vendors, setVendors] = useState<VendorRecord[] | null>(null);
@@ -94,26 +102,16 @@ export function VendorBriefPanel({ initialVendorId }: { initialVendorId?: string
  const isRunning = !!run && (run.state === 'PENDING' || run.state === 'RUNNING');
 
  return (
- <Card className="shadow-sm">
- <div className="p-5 space-y-4">
- <div className="flex items-start justify-between gap-3">
- <div>
- <h2 className="text-sm font-semibold text-text-primary m-0 flex items-center gap-2">
- Vendor Intelligence Brief
- <span className="text-xs font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-status-success/10 text-status-success border border-status-success/20">
- Real · AgentEngine
- </span>
- </h2>
- <p className="text-xs text-text-secondary mt-1 m-0">
- Runs the <span className="font-mono">vendor.intelligence</span> agent on the existing engine against a
- real vendor record. Facts in the brief cite the record fields they came from; the agent invents no
- scores and claims no external verification.
- </p>
- </div>
- </div>
+ <section className="border border-border bg-surface rounded-md p-4">
+ <div className="space-y-4">
+ <SectionHeading
+ title="Vendor Intelligence Brief"
+ description="Runs the vendor.intelligence agent on the existing engine against a real vendor record. Facts in the brief cite the record fields they came from; the agent invents no scores and claims no external verification."
+ actions={<StatusChip tone="low" label="Real · AgentEngine" />}
+ />
 
  {unavailable ? (
- <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-status-warning/30 bg-status-warning/10 px-3.5 py-3">
+ <div role="alert" className="flex items-start gap-2.5 rounded-md border border-status-warning/30 bg-status-warning/10 px-3.5 py-3">
  <AlertTriangle aria-hidden="true" size={16} className="text-status-warning shrink-0 mt-0.5" />
  <p className="text-sm text-text-secondary m-0">{unavailable}</p>
  </div>
@@ -128,21 +126,20 @@ export function VendorBriefPanel({ initialVendorId }: { initialVendorId?: string
  id="brief-vendor"
  value={selectedVendorId}
  onChange={e => setSelectedVendorId(e.target.value)}
- className="flex-1 bg-surface border border-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-info"
+ className="flex-1 bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-info"
  >
  {vendors.map(v => (
  <option key={v.id} value={v.id}>{v.name} ({v.code}){v.status === 'Terminated' ? ' — Terminated' : ''}</option>
  ))}
  </select>
  <Button variant="primary" size="sm" onClick={handleRequestBrief} disabled={!selectedVendorId || isCreating || isRunning} className="h-[38px]">
- <Bot aria-hidden="true" size={14} className="mr-1.5" />
  {isCreating ? 'Starting run…' : 'Request Brief'}
  </Button>
  </div>
  )}
 
  {createError && (
- <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-risk-critical/30 bg-risk-critical/10 px-3.5 py-3">
+ <div role="alert" className="flex items-start gap-2.5 rounded-md border border-risk-critical/30 bg-risk-critical/10 px-3.5 py-3">
  <XCircle aria-hidden="true" size={16} className="text-risk-critical shrink-0 mt-0.5" />
  <div>
  <p className="text-sm font-semibold text-risk-critical m-0">The run could not be created</p>
@@ -155,20 +152,13 @@ export function VendorBriefPanel({ initialVendorId }: { initialVendorId?: string
  <div className="rounded-md border border-border bg-base p-4 space-y-4" aria-live="polite">
  <div className="flex flex-wrap items-center gap-2 text-xs">
  <span className="font-semibold text-text-primary">Run</span>
- <span className="font-mono text-text-tertiary">{run.id.slice(0, 8)}…</span>
+ <ReferenceId value={run.id} label={`${run.id.slice(0, 8)}…`} />
  <span className="text-text-tertiary">·</span>
- <span className="text-text-secondary">{run.agentKey}</span>
+ <span className="font-mono text-text-secondary">{run.agentKey}</span>
  <span className="text-text-tertiary">·</span>
  <span className="text-text-secondary">Mode: {run.mode}</span>
- <span className={`inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider text-xs px-2 py-0.5 rounded border ${
- run.state === 'SUCCEEDED' ? 'bg-status-success/10 text-status-success border-status-success/20'
- : run.state === 'FAILED' || run.state === 'CANCELLED' ? 'bg-risk-critical/10 text-risk-critical border-risk-critical/20'
- : run.state === 'WAITING_APPROVAL' ? 'bg-status-warning/10 text-status-warning border-status-warning/20'
- : 'bg-info/10 text-info border-info/20'
- }`}>
- {isRunning && <Loader2 aria-hidden="true" size={11} className="animate-spin" />}
- {run.state}
- </span>
+ {isRunning && <Loader2 aria-hidden="true" size={14} strokeWidth={1.5} className="animate-spin motion-reduce:animate-none" />}
+ <StatusChip tone={runStateTone(run.state)} label={run.state} />
  </div>
 
  {run.tasks.length > 0 && (
@@ -178,11 +168,7 @@ export function VendorBriefPanel({ initialVendorId }: { initialVendorId?: string
  <span className="font-mono text-text-tertiary w-6">{task.seq}.</span>
  <span className="font-mono text-text-primary">{task.toolKey}</span>
  <span className="text-text-tertiary">({task.riskClass})</span>
- <span className={`font-semibold ${
- task.state === 'SUCCEEDED' ? 'text-status-success'
- : task.state === 'FAILED' ? 'text-risk-critical'
- : 'text-text-secondary'
- }`}>{task.state}</span>
+ <StatusChip tone={runStateTone(task.state)} label={task.state} />
  {task.attempts > 1 && <span className="text-text-tertiary">· {task.attempts} attempts</span>}
  {task.error && <span className="text-risk-critical">— {task.error}</span>}
  </li>
@@ -195,7 +181,7 @@ export function VendorBriefPanel({ initialVendorId }: { initialVendorId?: string
  )}
 
  {run.state === 'WAITING_APPROVAL' && (
- <div className="flex items-start gap-2.5 rounded-lg border border-status-warning/30 bg-status-warning/10 px-3.5 py-3">
+ <div className="flex items-start gap-2.5 rounded-md border border-status-warning/30 bg-status-warning/10 px-3.5 py-3">
  <AlertTriangle aria-hidden="true" size={16} className="text-status-warning shrink-0 mt-0.5" />
  <p className="text-sm text-text-secondary m-0">
  This run is parked waiting for a human approval decision in the engine. It has not produced a brief.
@@ -204,7 +190,7 @@ export function VendorBriefPanel({ initialVendorId }: { initialVendorId?: string
  )}
 
  {run.state === 'FAILED' && (
- <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-risk-critical/30 bg-risk-critical/10 px-3.5 py-3">
+ <div role="alert" className="flex items-start gap-2.5 rounded-md border border-risk-critical/30 bg-risk-critical/10 px-3.5 py-3">
  <XCircle aria-hidden="true" size={16} className="text-risk-critical shrink-0 mt-0.5" />
  <div>
  <p className="text-sm font-semibold text-risk-critical m-0">Run failed — no brief was produced</p>
@@ -218,13 +204,13 @@ export function VendorBriefPanel({ initialVendorId }: { initialVendorId?: string
  )}
 
  {run.state === 'SUCCEEDED' && !brief && (
- <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-status-warning/30 bg-status-warning/10 px-3.5 py-3">
+ <div role="alert" className="flex items-start gap-2.5 rounded-md border border-status-warning/30 bg-status-warning/10 px-3.5 py-3">
  <AlertTriangle aria-hidden="true" size={16} className="text-status-warning shrink-0 mt-0.5" />
  <div>
  <p className="text-sm font-semibold text-text-primary m-0">The run finished, but its result is not a valid brief</p>
  <p className="text-sm text-text-secondary mt-0.5 m-0">The result is shown raw below and is NOT rendered as a brief.</p>
  {briefOutcome?.raw && (
- <pre className="mt-2 max-h-48 overflow-auto rounded-lg bg-surface border border-border p-3 text-xs text-text-secondary whitespace-pre-wrap">{briefOutcome.raw}</pre>
+ <pre className="mt-2 max-h-48 overflow-auto rounded-md bg-surface border border-border p-3 font-mono text-xs text-text-secondary whitespace-pre-wrap">{briefOutcome.raw}</pre>
  )}
  </div>
  </div>
@@ -234,6 +220,6 @@ export function VendorBriefPanel({ initialVendorId }: { initialVendorId?: string
  </div>
  )}
  </div>
- </Card>
+ </section>
  );
 }

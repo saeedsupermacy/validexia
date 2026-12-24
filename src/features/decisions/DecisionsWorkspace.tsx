@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Scale } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle, EmptyState, SectionLabel, StatusBadge } from '../../shared/ui/core';
+import { EmptyState } from '../../shared/ui/core';
+import { DataTable, DecisionStamp, FilterBar, PageHeader, SectionHeading, StatusChip } from '../../shared/ui/ledger';
 import type { TenantContext } from '../../shared/api/session';
 import type { ApiDecision } from '../remediation/api';
 import {
@@ -21,7 +22,22 @@ import { OutcomeAssessmentsPanel } from '../outcome-assessments/OutcomeAssessmen
  * deletes, or fabricates a decision. No demo data.
  */
 
-const selectCls = 'flex h-9 rounded-md border border-border-strong bg-surface px-3 py-1 text-body shadow-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+const selectCls = 'flex h-8 rounded-md border border-border-strong bg-surface px-3 py-1 text-body transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+
+function decisionStamp(decisionType: string) {
+ const tone = decisionType === 'CLOSE_COMPLETED' || decisionType === 'ACCEPT_RISK'
+ ? 'approved' as const
+ : decisionType === 'REJECT_SUBMISSION' ? 'rejected' as const : 'neutral' as const;
+ return <DecisionStamp tone={tone} label={DECISION_LABELS[decisionType] ?? decisionType} />;
+}
+
+function severityChip(severity: string) {
+ const tone = severity === 'Critical' ? 'critical' as const
+ : severity === 'High' ? 'high' as const
+ : severity === 'Medium' ? 'moderate' as const
+ : severity === 'Low' ? 'low' as const : 'neutral' as const;
+ return <StatusChip tone={tone} label={severity} />;
+}
 
 export function DecisionsWorkspace() {
  const [decisions, setDecisions] = useState<ApiDecision[] | null>(null);
@@ -50,20 +66,23 @@ export function DecisionsWorkspace() {
 
  return (
  <div className="space-y-6">
- <div>
- <SectionLabel>Assurance &amp; Audits</SectionLabel>
- <h2 className="text-2xl font-semibold text-text-primary mt-1">Decisions</h2>
- <p className="text-sm text-text-secondary mt-1 max-w-2xl">
- Read-only history of human remediation decisions — closure, risk acceptance, rejected
- submissions, and reopens — each with its reason, decider, and the submission it judged.
- Decisions are recorded in the Remediation workspace and are never edited or deleted.
- </p>
- </div>
+ <PageHeader
+ reference="Assurance & Audits"
+ title="Decisions"
+ description="Read-only history of human remediation decisions — closure, risk acceptance, rejected submissions, and reopens — each with its reason, decider, and the submission it judged. Decisions are recorded in the Remediation workspace and are never edited or deleted."
+ />
 
- <Card>
- <CardHeader><CardTitle>Decision history</CardTitle></CardHeader>
- <CardContent>
- <div className="flex flex-wrap gap-3 mb-4">
+ <section aria-label="Decision history">
+ <SectionHeading title="Decision history" />
+ <FilterBar
+ chips={[
+ ...(typeFilter ? [{ label: `Decision: ${DECISION_LABELS[typeFilter] ?? typeFilter}`, onRemove: () => setTypeFilter('') }] : []),
+ ...(severityFilter ? [{ label: `Severity: ${severityFilter}`, onRemove: () => setSeverityFilter('') }] : []),
+ ]}
+ onClearAll={typeFilter || severityFilter
+ ? () => { setTypeFilter(''); setSeverityFilter(''); }
+ : undefined}
+ >
  <label className="text-xs text-text-secondary">Decision
  <select aria-label="Decision type filter" className={`${selectCls} mt-1`} value={typeFilter} onChange={e => setTypeFilter(e.target.value)}>
  <option value="">All decisions</option>
@@ -74,9 +93,9 @@ export function DecisionsWorkspace() {
  <option value="">All severities</option>
  {['Critical', 'High', 'Medium', 'Low'].map(value => <option key={value} value={value}>{value}</option>)}
  </select></label>
- </div>
+ </FilterBar>
 
- {error && <p className="text-sm text-risk-critical mb-4">{error}</p>}
+ {error && <p className="text-sm text-risk-critical mb-4" role="alert">{error}</p>}
  {decisions === null && <p className="text-sm text-text-secondary">Loading decision history…</p>}
  {decisions !== null && visible.length === 0 && !error && (
  <EmptyState icon={Scale} title="No decisions recorded"
@@ -85,64 +104,66 @@ export function DecisionsWorkspace() {
  whyItsEmpty="No decision matches the current filters, or none has been recorded yet." />
  )}
  {visible.length > 0 && (
- <div className="overflow-x-auto">
- <table className="w-full text-sm">
- <thead><tr className="text-left text-xs text-text-secondary border-b border-border">
- <th className="py-2 pr-3">Decision</th><th className="py-2 pr-3">Plan / finding</th>
- <th className="py-2 pr-3">Severity</th><th className="py-2 pr-3">Reason</th>
- <th className="py-2 pr-3">Decided by</th><th className="py-2 pr-3">When</th>
- <th className="py-2">Plan now</th>
- </tr></thead>
- <tbody>
- {visible.map(decision => (
- <tr key={decision.id} className="border-b border-border/60">
- <td className="py-3 pr-3">
- <StatusBadge
- status={decision.decisionType === 'CLOSE_COMPLETED' ? 'success'
- : decision.decisionType === 'ACCEPT_RISK' ? 'warning'
- : decision.decisionType === 'REJECT_SUBMISSION' ? 'critical' : 'info'}
- label={DECISION_LABELS[decision.decisionType] ?? decision.decisionType} />
- <p className="text-xs text-text-secondary mt-1">Submission #{decision.submissionVersion}</p>
- </td>
- <td className="py-3 pr-3">
- <p className="font-medium text-text-primary">{decision.planTitle}</p>
- <p className="text-xs text-text-secondary">{decision.findingTitle}</p>
- </td>
- <td className="py-3 pr-3">{decision.severity}</td>
- <td className="py-3 pr-3 max-w-xs">{decision.reason}</td>
- <td className="py-3 pr-3">{userLabel(decision.decidedByUserId, tenant)}</td>
- <td className="py-3 pr-3">{formatInstant(decision.decidedAt)}</td>
- <td className="py-3">{PLAN_STATUS_LABELS[decision.planStatus] ?? decision.planStatus}</td>
- </tr>
- ))}
- </tbody>
- </table>
- </div>
+ <DataTable
+ caption="Decision history"
+ columns={[
+ {
+ key: 'decision',
+ header: 'Decision',
+ render: (decision) => (
+ <span>
+ {decisionStamp(decision.decisionType)}
+ <span className="block text-xs text-text-secondary mt-1 font-mono">Submission #{decision.submissionVersion}</span>
+ </span>
+ ),
+ },
+ {
+ key: 'plan',
+ header: 'Plan / finding',
+ render: (decision) => (
+ <span>
+ <span className="block font-medium text-text-primary">{decision.planTitle}</span>
+ <span className="block text-xs text-text-secondary">{decision.findingTitle}</span>
+ </span>
+ ),
+ },
+ { key: 'severity', header: 'Severity', render: (decision) => severityChip(decision.severity) },
+ { key: 'reason', header: 'Reason', render: (decision) => <span className="block max-w-xs">{decision.reason}</span> },
+ { key: 'decidedBy', header: 'Decided by', render: (decision) => userLabel(decision.decidedByUserId, tenant) },
+ { key: 'when', header: 'When', render: (decision) => <span className="font-mono text-xs">{formatInstant(decision.decidedAt)}</span> },
+ {
+ key: 'planNow',
+ header: 'Plan now',
+ render: (decision) => (
+ <StatusChip tone="neutral" label={PLAN_STATUS_LABELS[decision.planStatus] ?? decision.planStatus} />
+ ),
+ },
+ ]}
+ rows={visible}
+ rowKey={(decision) => decision.id}
+ />
  )}
- </CardContent>
- </Card>
+ </section>
 
- <div>
- <h3 className="text-lg font-semibold text-text-primary mt-2">
- Outcome effectiveness review
- </h3>
+ <section aria-label="Outcome effectiveness review">
+ <SectionHeading title="Outcome effectiveness review" />
  <p className="text-sm text-text-secondary mt-1 max-w-2xl">
  Pending human outcome assessments awaiting an independent manager decision, with their
  proposed conclusions, evidence, and limitations. The submitter can never decide their own
  assessment; approving records a human conclusion only and establishes no causality.
  </p>
  <OutcomeAssessmentsPanel tenant={tenant} />
- </div>
+ </section>
 
- <div>
- <h3 className="text-lg font-semibold text-text-primary mt-2">Scenario decision packages</h3>
+ <section aria-label="Scenario decision packages">
+ <SectionHeading title="Scenario decision packages" />
  <p className="text-sm text-text-secondary mt-1 max-w-2xl mb-4">
  Documented preparation around historical simulation snapshots, with evidence and
  independent manager review. Approving a package approves the preparation only and
  authorizes no execution.
  </p>
  <ScenarioDecisionPackages />
- </div>
+ </section>
  </div>
  );
 }

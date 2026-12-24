@@ -1,11 +1,11 @@
 // src/features/team/TeamWorkspace.tsx
 import { useState, useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
-import { 
- Users, Shield, Mail, CheckCircle2, Clock, UserPlus, ArrowRight, X, AlertTriangle, ShieldCheck, Search,
+import {
+ Users, Shield, Mail, UserPlus, ArrowRight, X, ShieldCheck, Search,
  UserCheck, UserX, RefreshCw, KeyRound
 } from 'lucide-react';
-import { Card, CardContent, Button, SectionLabel} from '../../shared/ui/core';
+import { Button } from '../../shared/ui/core';
+import { DataTable, DetailDrawer, FilterBar, MetadataList, PageHeader, StatusChip } from '../../shared/ui/ledger';
 import { NetworkErrorBanner, PermissionErrorModal, ExpiredSessionModal } from '../../shared/ui/ErrorStates';
 import { getNavParams, clearNavParams } from '../../shared/navigation';
 import { Dialog } from '../../shared/ui/Dialog';
@@ -200,44 +200,22 @@ export function TeamWorkspace() {
  ? ROLES_DEFINITIONS.find(r => r.name === selectedUser.role)?.permissions ?? []
  : [];
 
- const getStatusBadge = (status: UserStatus) => {
+ const getStatusChip = (status: UserStatus) => {
  switch (status) {
- case 'Active':
- return (
- <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-status-success/10 text-status-success ">
- <CheckCircle2 aria-hidden="true" size={12} />
- <span>Active</span>
- </span>
- );
- case 'Pending Invitation':
- return (
- <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-status-warning/10 text-status-warning ">
- <Clock aria-hidden="true" size={12} />
- <span>Pending</span>
- </span>
- );
- case 'Suspended':
- return (
- <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-risk-critical/10 text-risk-critical ">
- <AlertTriangle aria-hidden="true" size={12} />
- <span>Suspended</span>
- </span>
- );
+ case 'Active': return <StatusChip tone="low" label="Active" />;
+ case 'Pending Invitation': return <StatusChip tone="moderate" label="Pending" />;
+ case 'Suspended': return <StatusChip tone="critical" label="Suspended" />;
  }
  };
 
- const getRoleBadge = (role: UserRole, customName?: string) => {
- const styles: Record<UserRole, string> = {
- 'Admin': 'bg-accent-muted text-accent ',
- 'Analyst': 'bg-info/10 text-info border-info/30',
- 'Viewer': 'bg-surface-hover text-text-secondary border-border',
- 'Custom': 'bg-risk-moderate/10 text-risk-moderate '
+ const getRoleChip = (role: UserRole, customName?: string) => {
+ const tones: Record<UserRole, 'info' | 'neutral' | 'moderate'> = {
+ 'Admin': 'info',
+ 'Analyst': 'info',
+ 'Viewer': 'neutral',
+ 'Custom': 'moderate',
  };
- return (
- <span className={`px-2.5 py-0.5 rounded text-xs font-semibold uppercase tracking-wider ${styles[role]}`}>
- {role === 'Custom' && customName ? customName : role}
- </span>
- );
+ return <StatusChip tone={tones[role]} label={role === 'Custom' && customName ? customName : role} />;
  };
 
  return (
@@ -251,30 +229,24 @@ export function TeamWorkspace() {
  {showPermissionModal && <PermissionErrorModal onClose={() => setShowPermissionModal(false)} />}
  {showSessionExpired && <ExpiredSessionModal onReauth={() => setShowSessionExpired(false)} />}
 
- {/* Header */}
- <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 ledger-rule pb-4">
- <div>
- <SectionLabel>Administration</SectionLabel>
- <h1 className="text-page-title">Team & Access Control</h1>
- <p className="text-body-secondary mt-1">
- Manage user provisioning, roles, and backend-enforced security permissions.
- </p>
- </div>
- <div className="flex flex-wrap items-center gap-3">
- <Button 
+ <PageHeader
+ title="Team & Access Control"
+ description="Manage user provisioning, roles, and backend-enforced security permissions."
+ actions={(
+ <Button
  type="button"
  ref={inviteButtonRef}
- variant="primary" 
- onClick={() => setIsInviteModalOpen(true)} 
- className="gap-2 font-semibold text-xs h-9"
+ variant="primary"
+ onClick={() => setIsInviteModalOpen(true)}
+ className="gap-2"
  >
- <UserPlus aria-hidden="true" size={16} /> Invite Team Member
+ <UserPlus aria-hidden="true" size={16} strokeWidth={1.5} /> Invite Team Member
  </Button>
- </div>
- </div>
+ )}
+ />
 
  {/* Sub-navigation Tabs */}
- <div className="flex items-center gap-3 border-b border-border pb-4" role="tablist" aria-label="Team views">
+ <div className="flex items-center gap-2 border-b border-border pb-3" role="tablist" aria-label="Team views">
  <button
  type="button"
  role="tab"
@@ -282,13 +254,13 @@ export function TeamWorkspace() {
  aria-controls="users-panel"
  id="users-tab"
  onClick={() => setActiveTab('users')}
- className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all focus:outline-none focus:ring-2 focus:ring-info ${
- activeTab === 'users' 
- ? 'bg-surface text-text-primary shadow-sm border border-border-strong' 
- : 'text-text-secondary hover:text-text-primary hover:bg-surface-hover'
+ className={`flex items-center gap-2 px-3 py-1.5 rounded-md border text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-info ${
+ activeTab === 'users'
+ ? 'bg-interactive text-text-primary border-border-strong'
+ : 'border-transparent text-text-secondary hover:text-text-primary hover:bg-surface-hover'
  }`}
  >
- <Users aria-hidden="true" size={15} className={activeTab === 'users' ? 'text-info' : 'text-text-tertiary'} />
+ <Users aria-hidden="true" size={16} strokeWidth={1.5} className="text-text-secondary" />
  <span>Users ({members.length})</span>
  </button>
 
@@ -299,148 +271,126 @@ export function TeamWorkspace() {
  aria-controls="roles-panel"
  id="roles-tab"
  onClick={() => setActiveTab('roles')}
- className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all focus:outline-none focus:ring-2 focus:ring-info ${
- activeTab === 'roles' 
- ? 'bg-surface text-text-primary shadow-sm border border-border-strong' 
- : 'text-text-secondary hover:text-text-primary hover:bg-surface-hover'
+ className={`flex items-center gap-2 px-3 py-1.5 rounded-md border text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-info ${
+ activeTab === 'roles'
+ ? 'bg-interactive text-text-primary border-border-strong'
+ : 'border-transparent text-text-secondary hover:text-text-primary hover:bg-surface-hover'
  }`}
  >
- <Shield aria-hidden="true" size={15} className={activeTab === 'roles' ? 'text-info' : 'text-text-tertiary'} />
+ <Shield aria-hidden="true" size={16} strokeWidth={1.5} className="text-text-secondary" />
  <span>Roles & Permissions Matrix</span>
  </button>
  </div>
 
  {/* Users Tab View */}
  {activeTab === 'users' && (
- <div id="users-panel" role="tabpanel" aria-labelledby="users-tab" className="space-y-6">
- <Card className="shadow-sm">
- <CardContent className="p-4 flex items-center justify-between gap-4">
+ <div id="users-panel" role="tabpanel" aria-labelledby="users-tab">
+ <FilterBar
+ chips={searchQuery ? [{ label: `Search: ${searchQuery}`, onRemove: () => setSearchQuery('') }] : []}
+ onClearAll={() => setSearchQuery('')}
+ >
  <div className="relative flex-1 max-w-md">
  <label htmlFor="teamSearchInput" className="sr-only">Search team members</label>
- <Search aria-hidden="true" size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-tertiary" />
+ <Search aria-hidden="true" size={16} strokeWidth={1.5} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-tertiary" />
  <input
  id="teamSearchInput"
  type="search"
  value={searchQuery}
  onChange={(e) => setSearchQuery(e.target.value)}
  placeholder="Search by name, email, or role..."
- className="w-full bg-surface border border-border rounded-lg pl-10 pr-4 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info shadow-sm"
+ className="w-full bg-surface border border-border rounded-md pl-9 pr-4 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
  />
  </div>
- <span className="text-xs text-text-tertiary font-mono">Backend RBAC Enforced</span>
- </CardContent>
- </Card>
+ <span className="text-xs text-text-tertiary font-mono ml-auto">Backend RBAC Enforced</span>
+ </FilterBar>
 
- <Card className="overflow-hidden shadow-sm">
- <div className="overflow-x-auto">
- <table className="w-full text-left text-sm whitespace-nowrap">
- <caption className="sr-only">List of team members, roles, and statuses</caption>
- <thead className="bg-surface-hover border-b border-border text-label">
- <tr>
- <th scope="col" className="py-3 px-5 font-semibold uppercase tracking-wider text-xs">User & Email</th>
- <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Role</th>
- <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Status</th>
- <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Last Activity</th>
- <th scope="col" className="py-3 px-5 text-right font-semibold uppercase tracking-wider text-xs"><span className="sr-only">Manage</span></th>
- </tr>
- </thead>
- <tbody className="divide-y divide-border-subtle bg-surface">
- {filteredMembers.map((user) => (
- <tr 
- key={user.id}
- tabIndex={0}
- role="button"
- onClick={() => setSelectedUser(user)}
- onKeyDown={(e) => {
- if (e.key === 'Enter' || e.key === ' ') {
- e.preventDefault();
- setSelectedUser(user);
- }
- }}
- aria-label={`Configure permissions for ${user.name}`}
- className="hover:bg-surface-hover transition-colors cursor-pointer group focus:outline-none focus:bg-surface-hover focus:ring-2 focus:ring-inset focus:ring-info"
- >
- <td className="py-4 px-5">
- <div className="font-semibold text-text-primary text-xs">{user.name}</div>
+ <DataTable
+ caption="List of team members, roles, and statuses"
+ rows={filteredMembers}
+ rowKey={user => user.id}
+ onRowClick={user => setSelectedUser(user)}
+ rowLabel={user => `Configure permissions for ${user.name}`}
+ columns={[
+ {
+ key: 'user', header: 'User & Email',
+ render: user => (
+ <>
+ <div className="font-medium text-text-primary">{user.name}</div>
  <div className="text-xs font-mono text-text-tertiary mt-0.5 flex items-center gap-1">
- <Mail aria-hidden="true" size={12} /> <span>{user.email}</span>
+ <Mail aria-hidden="true" size={16} strokeWidth={1.5} /> <span>{user.email}</span>
  </div>
- </td>
-
- <td className="py-4 px-4">
- {getRoleBadge(user.role, user.customRoleName)}
- </td>
-
- <td className="py-4 px-4">
- {getStatusBadge(user.status)}
- </td>
-
- <td className="py-4 px-4 font-mono text-xs text-text-secondary">
- {user.lastActivity}
- </td>
-
- <td className="py-4 px-5 text-right">
- <button 
+ </>
+ ),
+ },
+ { key: 'role', header: 'Role', render: user => getRoleChip(user.role, user.customRoleName) },
+ { key: 'status', header: 'Status', render: user => getStatusChip(user.status) },
+ {
+ key: 'activity', header: 'Last Activity',
+ render: user => <span className="font-mono text-xs text-text-secondary">{user.lastActivity}</span>,
+ },
+ {
+ key: 'manage', header: 'Manage',
+ render: user => (
+ <button
  type="button"
  onClick={(e) => { e.stopPropagation(); setSelectedUser(user); }}
- onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); }}
  aria-label={`Configure permissions for ${user.name}`}
- className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-text-secondary bg-base hover:bg-surface-hover border border-border rounded-md transition-colors focus:ring-2 focus:ring-info focus:outline-none"
+ className="inline-flex items-center gap-1 px-2.5 py-1 text-sm font-medium text-text-secondary bg-base hover:bg-surface-hover border border-border rounded-md transition-colors focus:ring-2 focus:ring-info focus:outline-none"
  >
- Configure <ArrowRight aria-hidden="true" size={12} />
+ Configure <ArrowRight aria-hidden="true" size={16} strokeWidth={1.5} />
  </button>
- </td>
- </tr>
- ))}
- </tbody>
- </table>
- </div>
- </Card>
+ ),
+ },
+ ]}
+ />
  </div>
  )}
 
  {/* Roles & Permissions Tab View */}
  {activeTab === 'roles' && (
- <div id="roles-panel" role="tabpanel" aria-labelledby="roles-tab" className="grid grid-cols-1 md:grid-cols-2 gap-6">
- {ROLES_DEFINITIONS.map((role) => (
- <Card key={role.name} className="shadow-sm flex flex-col justify-between">
- <CardContent className="p-6 space-y-4">
- <div className="flex items-start justify-between">
- <div>
+ <div id="roles-panel" role="tabpanel" aria-labelledby="roles-tab">
+ <DataTable
+ caption="Roles and permissions matrix"
+ rows={ROLES_DEFINITIONS}
+ rowKey={role => role.name}
+ columns={[
+ {
+ key: 'role', header: 'Role',
+ render: role => (
  <div className="flex items-center gap-2">
- <h3 className="text-base font-semibold text-text-primary m-0">{role.name}</h3>
- {role.isCustom && (
- <span className="px-2 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-risk-moderate/10 text-risk-moderate ">Future Custom Role</span>
- )}
+ <ShieldCheck aria-hidden="true" size={16} strokeWidth={1.5} className="text-text-secondary shrink-0" />
+ <span className="font-medium text-text-primary">{role.name}</span>
+ {role.isCustom && <StatusChip tone="moderate" label="Future Custom Role" />}
  </div>
- <p className="text-xs text-text-tertiary font-mono mt-0.5 m-0">{role.userCount} active users assigned</p>
- </div>
- <div className="p-2.5 rounded-md bg-base border border-border" aria-hidden="true">
- <ShieldCheck size={18} className="text-info" />
- </div>
- </div>
-
- <p className="text-xs text-text-secondary leading-relaxed m-0">
- {role.description}
- </p>
-
- <div className="space-y-2 pt-2 border-t border-border-subtle">
- <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block">Enforced Backend Scopes</span>
+ ),
+ },
+ {
+ key: 'users', header: 'Active users assigned', numeric: true,
+ render: role => <span className="font-mono text-xs">{role.userCount}</span>,
+ },
+ {
+ key: 'description', header: 'Description',
+ render: role => (
+ <>
+ <span className="text-text-secondary">{role.description}</span>
+ <p className="text-xs font-mono text-text-tertiary mt-1 m-0">Server-Side Authorization Validated</p>
+ </>
+ ),
+ },
+ {
+ key: 'scopes', header: 'Enforced Backend Scopes',
+ render: role => (
  <div className="flex flex-wrap gap-1.5" aria-label={`Scopes for ${role.name}`}>
  {role.permissions.map((perm, idx) => (
- <span key={idx} className="font-mono text-xs px-2 py-0.5 bg-base border border-border rounded text-text-primary">
+ <span key={idx} className="font-mono text-xs px-2 py-0.5 bg-base border border-border rounded-sm text-text-primary">
  {perm}
  </span>
  ))}
  </div>
- </div>
- </CardContent>
-
- <div className="px-6 py-3 bg-surface-hover/30 border-t border-border flex items-center justify-between text-xs">
- <span className="text-xs font-mono text-text-tertiary">🛡️ Server-Side Authorization Validated</span>
- </div>
- </Card>
- ))}
+ ),
+ },
+ ]}
+ />
  </div>
  )}
 
@@ -459,32 +409,32 @@ export function TeamWorkspace() {
  inviteButtonRef.current?.focus();
  }} 
  aria-label="Close invite modal"
- className="p-1.5 rounded-lg hover:bg-surface-hover text-text-tertiary hover:text-text-primary transition-colors focus:outline-none focus:ring-2 focus:ring-info"
+ className="p-1.5 rounded-md hover:bg-surface-hover text-text-tertiary hover:text-text-primary transition-colors focus:outline-none focus:ring-2 focus:ring-info"
  >
- <X aria-hidden="true" size={18} />
+ <X aria-hidden="true" size={16} strokeWidth={1.5} />
  </button>
  </div>
 
  <div className="space-y-4 text-xs">
  <div className="space-y-1.5">
- <label htmlFor="inviteEmailInput" className="font-semibold uppercase tracking-wider text-xs text-text-tertiary block">Email Address</label>
+ <label htmlFor="inviteEmailInput" className="text-xs font-medium text-text-secondary block">Email Address</label>
  <input 
  id="inviteEmailInput"
  type="email" 
  placeholder="colleague@enterprise.com"
  value={inviteEmail}
  onChange={(e) => setInviteEmail(e.target.value)}
- className="w-full bg-base border border-border rounded-lg px-3 py-2 text-xs text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
+ className="w-full bg-base border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
  />
  </div>
 
  <div className="space-y-1.5">
- <label htmlFor="inviteRoleSelect" className="font-semibold uppercase tracking-wider text-xs text-text-tertiary block">Assigned Role</label>
+ <label htmlFor="inviteRoleSelect" className="text-xs font-medium text-text-secondary block">Assigned Role</label>
  <select 
  id="inviteRoleSelect"
  value={selectedRole}
  onChange={(e) => setSelectedRole(e.target.value)}
- className="w-full bg-base border border-border rounded-lg px-3 py-2 text-xs text-text-secondary font-medium focus:outline-none focus:ring-2 focus:ring-info"
+ className="w-full bg-base border border-border rounded-md px-3 py-2 text-sm text-text-secondary font-medium focus:outline-none focus:ring-2 focus:ring-info"
  >
  <option value="Analyst">Analyst (Core Operations)</option>
  <option value="Admin">Admin (Tenant Management)</option>
@@ -495,19 +445,19 @@ export function TeamWorkspace() {
 
  {selectedRole === 'Custom' && (
  <div className="space-y-1.5 animate-in fade-in duration-200">
- <label htmlFor="customRoleNameInput" className="font-semibold uppercase tracking-wider text-xs text-accent block">Custom Role Name</label>
+ <label htmlFor="customRoleNameInput" className="text-xs font-medium text-text-secondary block">Custom Role Name</label>
  <input 
  id="customRoleNameInput"
  type="text" 
  value={customRoleInput}
  onChange={(e) => setCustomRoleInput(e.target.value)}
  placeholder="e.g. External Auditor, Legal Counsel" 
- className="w-full bg-black/[0.03] dark:bg-white/[0.04] border border-transparent rounded-lg px-3 py-2 text-xs text-text-primary placeholder:text-text-tertiary focus:outline-none focus:bg-surface focus:border-accent/40 focus:ring-4 focus:ring-accent/10 transition-all"
+ className="w-full bg-base border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
  />
  </div>
  )}
 
- <div className="p-3 bg-accent-muted/50 border border-accent/25 rounded-lg text-accent text-xs leading-relaxed">
+ <div className="p-3 border border-border rounded-md text-text-secondary text-sm leading-relaxed">
  <strong>Demo note:</strong> no email is sent. Invited members appear in the list with "Pending Invitation" status. Roles are illustrative only.
  </div>
  </div>
@@ -554,68 +504,41 @@ export function TeamWorkspace() {
  </div>
  </Dialog>
 
- {/* User Detail Drawer — opened by clicking a row or "Configure" */}
- {selectedUser && createPortal(
- <div 
- role="dialog"
- aria-modal="true"
- aria-labelledby="user-drawer-title"
- className="fixed inset-0 z-[100] flex justify-end bg-black/50 animate-in fade-in duration-200"
- onClick={() => setSelectedUser(null)}
+ <DetailDrawer
+ open={selectedUser !== null}
+ title={selectedUser?.name ?? ''}
+ reference={selectedUser?.email}
+ onClose={() => setSelectedUser(null)}
  >
- <div 
- onClick={(e) => e.stopPropagation()}
- className="bg-surface border-l border-border w-full max-w-md h-full shadow-none dark:shadow-none flex flex-col animate-in slide-in-from-right duration-200"
- >
- <div className="flex items-start justify-between border-b border-border px-6 py-5 shrink-0">
+ {selectedUser && (
+ <div className="space-y-5">
  <div className="flex items-center gap-3">
- <div className="w-11 h-11 rounded-full bg-accent-muted text-accent flex items-center justify-center text-sm font-semibold shrink-0" aria-hidden="true">
+ <div className="w-10 h-10 rounded-full bg-interactive border border-border text-text-secondary flex items-center justify-center text-sm font-semibold shrink-0" aria-hidden="true">
  {selectedUser.name.split(' ').map(n => n[0]).join('')}
  </div>
- <div>
- <h2 id="user-drawer-title" className="text-base font-semibold text-text-primary m-0">{selectedUser.name}</h2>
- <p className="text-xs font-mono text-text-tertiary mt-0.5 m-0 flex items-center gap-1">
- <Mail aria-hidden="true" size={12} /> {selectedUser.email}
- </p>
- </div>
- </div>
- <button 
- type="button"
- onClick={() => setSelectedUser(null)} 
- aria-label="Close user details"
- className="p-1.5 rounded-lg hover:bg-surface-hover text-text-tertiary hover:text-text-primary transition-colors focus:outline-none focus:ring-2 focus:ring-info"
- >
- <X aria-hidden="true" size={18} />
- </button>
- </div>
-
- <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
  <div className="flex items-center gap-2">
- {getRoleBadge(selectedUser.role, selectedUser.customRoleName)}
- {getStatusBadge(selectedUser.status)}
+ {getRoleChip(selectedUser.role, selectedUser.customRoleName)}
+ {getStatusChip(selectedUser.status)}
+ </div>
  </div>
 
- <div className="grid grid-cols-2 gap-4 text-xs">
- <div>
- <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block">Last Activity</span>
- <span className="text-text-primary font-medium font-mono block mt-1">{selectedUser.lastActivity}</span>
- </div>
- <div>
- <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block">Mode</span>
- <span className="text-text-primary font-medium block mt-1 flex items-center gap-1.5">
- <ShieldCheck aria-hidden="true" size={13} className="text-status-warning" />
+ <MetadataList items={[
+ { term: 'Last Activity', value: <span className="font-mono text-xs">{selectedUser.lastActivity}</span> },
+ { term: 'Mode', value: (
+ <span className="inline-flex items-center gap-1.5">
+ <ShieldCheck aria-hidden="true" size={16} strokeWidth={1.5} className="text-status-warning" />
  Demo (client-side)
  </span>
- </div>
- </div>
+ ) },
+ ]} />
 
  <div className="space-y-2.5">
- <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary flex items-center gap-1.5">
- <KeyRound aria-hidden="true" size={12} /> Enforced Permission Scopes
+ <span className="text-xs font-medium text-text-secondary flex items-center gap-1.5">
+ <KeyRound aria-hidden="true" size={16} strokeWidth={1.5} /> Enforced Permission Scopes
  </span>
  <div className="flex flex-wrap gap-1.5">
  {selectedUserScopes.map((perm, idx) => (
- <span key={idx} className="font-mono text-xs px-2 py-0.5 bg-base border border-border rounded text-text-primary">
+ <span key={idx} className="font-mono text-xs px-2 py-0.5 bg-base border border-border rounded-sm text-text-primary">
  {perm}
  </span>
  ))}
@@ -623,12 +546,12 @@ export function TeamWorkspace() {
  </div>
 
  <div className="space-y-2">
- <label htmlFor="drawerRoleSelect" className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block">Assigned Role</label>
- <select 
+ <label htmlFor="drawerRoleSelect" className="text-xs font-medium text-text-secondary block">Assigned Role</label>
+ <select
  id="drawerRoleSelect"
  value={selectedUser.role}
  onChange={(e) => updateMember(selectedUser.id, { role: e.target.value as UserRole })}
- className="w-full bg-base border border-border rounded-lg px-3 py-2 text-xs text-text-secondary font-medium focus:outline-none focus:ring-2 focus:ring-info"
+ className="w-full bg-base border border-border rounded-md px-3 py-2 text-sm text-text-secondary font-medium focus:outline-none focus:ring-2 focus:ring-info"
  >
  <option value="Admin">Admin (Tenant Management)</option>
  <option value="Analyst">Analyst (Core Operations)</option>
@@ -636,45 +559,44 @@ export function TeamWorkspace() {
  <option value="Custom">Custom Role</option>
  </select>
  </div>
- </div>
 
- <div className="border-t border-border px-6 py-4 shrink-0 flex items-center gap-2.5">
+ <div className="border-t border-border pt-4 flex items-center gap-2.5">
  {selectedUser.status === 'Suspended' ? (
- <Button 
+ <Button
  type="button"
- variant="primary" 
- size="sm" 
+ variant="primary"
+ size="sm"
  onClick={() => updateMember(selectedUser.id, { status: 'Active' })}
- className="flex-1 gap-1.5 text-xs font-semibold"
+ className="flex-1 gap-1.5"
  >
- <UserCheck aria-hidden="true" size={14} /> Reactivate User
+ <UserCheck aria-hidden="true" size={16} strokeWidth={1.5} /> Reactivate User
  </Button>
  ) : (
- <Button 
+ <Button
  type="button"
- variant="secondary" 
- size="sm" 
+ variant="secondary"
+ size="sm"
  onClick={() => updateMember(selectedUser.id, { status: 'Suspended' })}
- className="flex-1 gap-1.5 text-xs font-semibold text-risk-critical hover:bg-risk-critical/10"
+ className="flex-1 gap-1.5 text-risk-critical hover:bg-risk-critical/10"
  >
- <UserX aria-hidden="true" size={14} /> Suspend Access
+ <UserX aria-hidden="true" size={16} strokeWidth={1.5} /> Suspend Access
  </Button>
  )}
  {selectedUser.status === 'Pending Invitation' && (
- <Button 
+ <Button
  type="button"
- variant="secondary" 
- size="sm" 
+ variant="secondary"
+ size="sm"
  onClick={() => updateMember(selectedUser.id, { status: 'Active', lastActivity: 'Just now (invitation accepted)' })}
- className="flex-1 gap-1.5 text-xs font-semibold"
+ className="flex-1 gap-1.5"
  >
- <RefreshCw aria-hidden="true" size={14} /> Resend Invitation
+ <RefreshCw aria-hidden="true" size={16} strokeWidth={1.5} /> Resend Invitation
  </Button>
  )}
  </div>
  </div>
- </div>
- , document.body)}
+ )}
+ </DetailDrawer>
 
  </div>
  );

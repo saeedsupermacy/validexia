@@ -1,7 +1,8 @@
 // src/features/reports/ReportsWorkspace.tsx
 import { useCallback, useEffect, useState } from 'react';
-import { BarChart2, Download, FileText, ShieldAlert } from 'lucide-react';
-import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, SectionLabel, Skeleton, StatusBadge } from '../../shared/ui/core';
+import { BarChart2, Download, ShieldAlert } from 'lucide-react';
+import { Button, EmptyState, Skeleton } from '../../shared/ui/core';
+import { DataTable, FilterBar, MetricStrip, PageHeader, SectionHeading, StatusChip } from '../../shared/ui/ledger';
 import { Input } from '../../shared/ui/forms';
 import { showToast } from '../../shared/ui/toast';
 import {
@@ -29,13 +30,13 @@ import {
  * exactly the report and applied filters on screen.
  */
 
-const selectCls = 'flex h-9 w-full rounded-md border border-border-strong bg-surface px-3 py-1 text-body shadow-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+const selectCls = 'flex h-8 w-full rounded-md border border-border-strong bg-surface px-3 py-1 text-body transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
 const labelCls = 'block text-xs font-medium text-text-secondary mb-1';
 const UUID_FILTERS = new Set(['vendorId', 'arrangementId', 'fourthPartyId', 'systemId', 'ownerUserId']);
 
-function coverageBadge(coverage: Coverage) {
- const status = coverage === 'COMPLETE' ? 'success' : coverage === 'PARTIAL' ? 'warning' : 'info';
- return <StatusBadge status={status} label={coverage} />;
+function coverageChip(coverage: Coverage) {
+ const tone = coverage === 'COMPLETE' ? 'low' : coverage === 'PARTIAL' ? 'moderate' : 'neutral';
+ return <StatusChip tone={tone} label={coverage} />;
 }
 
 function formatGenerated(iso: string): string {
@@ -119,6 +120,29 @@ export function ReportsWorkspace() {
  void loadReport(slug, filters);
  };
 
+ const clearFilters = () => {
+ setDraftFilters({});
+ setAppliedFilters({});
+ void loadReport(slug, {});
+ };
+
+ const appliedChips = Object.entries(appliedFilters)
+ .filter((entry): entry is [string, string] => Boolean(entry[1]))
+ .map(([name, value]) => ({
+ label: `${FILTER_LABELS[name] ?? name}: ${value}`,
+ onRemove: () => {
+ const next = { ...appliedFilters };
+ delete next[name as keyof ReportFilterValues];
+ setAppliedFilters(next);
+ setDraftFilters((current) => {
+ const draft = { ...current };
+ delete draft[name as keyof ReportFilterValues];
+ return draft;
+ });
+ void loadReport(slug, next);
+ },
+ }));
+
  const exportCsv = async () => {
  setExporting(true);
  try {
@@ -144,23 +168,20 @@ export function ReportsWorkspace() {
 
  return (
  <div className="space-y-6 pb-28">
- <div className="ledger-rule pb-4">
- <SectionLabel>Governance</SectionLabel>
- <h1 className="text-page-title">Reporting</h1>
- <p className="text-body-secondary mt-1">
- Deterministic counts of records stored in this AI third-party risk management platform, each
- with its definition, denominator and coverage.
- </p>
+ <div>
+ <PageHeader
+ reference="Governance"
+ title="Reporting"
+ description="Deterministic counts of records stored in this AI third-party risk management platform, each with its definition, denominator and coverage."
+ />
  {catalogue && (
- <p className="text-xs text-text-secondary mt-3 border border-border rounded-lg px-3 py-2 bg-surface">
+ <p className="text-xs text-text-secondary border border-border rounded-md px-3 py-2 bg-surface">
  {catalogue.disclaimer}
  </p>
  )}
  </div>
 
  {catalogueError && (
- <Card className="shadow-sm">
- <CardContent className="p-6">
  <EmptyState
  icon={ShieldAlert}
  title={catalogueStatus === 403 ? 'No access to reporting for this tenant' : 'Reports could not be loaded'}
@@ -170,8 +191,6 @@ export function ReportsWorkspace() {
  actionLabel="Retry"
  onAction={() => void loadCatalogue()}
  />
- </CardContent>
- </Card>
  )}
 
  {!catalogue && !catalogueError && (
@@ -183,23 +202,18 @@ export function ReportsWorkspace() {
 
  {catalogue && (
  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
- <Card className="shadow-sm">
- <CardHeader className="border-b border-border px-5 py-4 bg-surface-hover/20">
- <CardTitle className="text-xs font-semibold uppercase tracking-wider flex items-center gap-2">
- <FileText aria-hidden="true" size={15} className="text-info" /> Reports
- </CardTitle>
- </CardHeader>
- <CardContent className="p-4 space-y-2">
- <div className="space-y-1" role="group" aria-label="Report catalogue">
+ <section aria-label="Reports">
+ <SectionHeading title="Reports" />
+ <div className="border border-border bg-surface rounded-md divide-y divide-border-subtle" role="group" aria-label="Report catalogue">
  {catalogue.reports.map((item) => (
  <button
  key={item.slug}
  type="button"
  onClick={() => selectReport(item.slug)}
  aria-pressed={slug === item.slug}
- className={`w-full text-left px-3.5 py-2.5 rounded-lg text-xs transition-all focus:outline-none focus:ring-2 focus:ring-info ${
+ className={`w-full text-left px-3 py-2.5 text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-info ${
  slug === item.slug
- ? 'bg-surface text-text-primary shadow-sm border border-border-strong font-semibold'
+ ? 'bg-selected text-text-primary font-semibold'
  : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'
  }`}
  >
@@ -208,16 +222,13 @@ export function ReportsWorkspace() {
  </button>
  ))}
  </div>
- </CardContent>
- </Card>
+ </section>
 
  <div className="lg:col-span-2 space-y-6">
  {entry && (
- <Card className="shadow-sm">
- <CardHeader className="border-b border-border px-5 py-4 bg-surface-hover/20">
- <CardTitle className="text-xs font-semibold uppercase tracking-wider">Filters</CardTitle>
- </CardHeader>
- <CardContent className="p-5 space-y-4">
+ <section aria-label="Filters" className="border border-border bg-surface rounded-md p-4">
+ <SectionHeading title="Filters" />
+ <div className="space-y-4">
  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
  {supportedFilters.map((name) => {
  const options = optionsFor(slug, name);
@@ -264,26 +275,20 @@ export function ReportsWorkspace() {
  Only filters this report supports are shown. Unsupported filters are rejected by the
  server, never silently ignored. Date ranges are half-open [from, to) in UTC.
  </p>
- <div className="flex flex-wrap gap-2">
+ <FilterBar chips={appliedChips} onClearAll={appliedChips.length > 0 ? clearFilters : undefined}>
  <Button type="button" variant="primary" size="sm" onClick={applyFilters} disabled={loading}>
  Apply filters
  </Button>
- <Button
- type="button"
- variant="secondary"
- size="sm"
- onClick={() => { setDraftFilters({}); setAppliedFilters({}); void loadReport(slug, {}); }}
- disabled={loading}
- >
+ <Button type="button" variant="secondary" size="sm" onClick={clearFilters} disabled={loading}>
  Clear filters
  </Button>
  <Button type="button" variant="outline" size="sm" onClick={() => void exportCsv()} disabled={exporting || loading || !report}>
- <Download aria-hidden="true" size={14} strokeWidth={1.5} className="mr-1.5" />
+ <Download aria-hidden="true" size={16} strokeWidth={1.5} className="mr-1.5" />
  {exporting ? 'Exporting…' : 'Export CSV'}
  </Button>
+ </FilterBar>
  </div>
- </CardContent>
- </Card>
+ </section>
  )}
 
  {loading && (
@@ -294,8 +299,6 @@ export function ReportsWorkspace() {
  )}
 
  {reportError && !loading && (
- <Card className="shadow-sm">
- <CardContent className="p-6">
  <EmptyState
  icon={ShieldAlert}
  title="Report could not be loaded"
@@ -305,29 +308,23 @@ export function ReportsWorkspace() {
  actionLabel="Retry"
  onAction={() => void loadReport(slug, appliedFilters)}
  />
- </CardContent>
- </Card>
  )}
 
  {report && !loading && (
  <>
- <Card className="shadow-sm">
- <CardHeader className="border-b border-border px-5 py-4 bg-surface-hover/20">
- <CardTitle className="text-base font-semibold flex flex-wrap items-center gap-2">
- {report.title} {coverageBadge(report.coverage)}
- </CardTitle>
- </CardHeader>
- <CardContent className="p-5 space-y-3">
+ <section aria-label={report.title} className="border border-border bg-surface rounded-md p-4">
+ <SectionHeading title={report.title} actions={coverageChip(report.coverage)} />
+ <div className="space-y-3">
  <p className="text-xs text-text-secondary">{report.description}</p>
  <p className="text-xs text-text-tertiary">
  Generated {formatGenerated(report.generatedAt)} · Coverage {report.coverage} — counts
  cover records entered in Validexia; completeness depends on the data entered.
  </p>
- <p className="text-xs text-text-secondary border border-border rounded-lg px-3 py-2">
+ <p className="text-xs text-text-secondary border border-border rounded-md px-3 py-2">
  {report.disclaimer}
  </p>
  {report.notice && (
- <p className="text-xs text-text-secondary border border-border rounded-lg px-3 py-2">
+ <p className="text-xs text-text-secondary border border-border rounded-md px-3 py-2">
  {report.notice}
  </p>
  )}
@@ -340,87 +337,67 @@ export function ReportsWorkspace() {
  whyItsEmpty="No stored records match this report and filter combination."
  />
  )}
- </CardContent>
- </Card>
+ </div>
+ </section>
 
- <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
- {report.summary.map((metric) => (
- <Card key={metric.id} className="shadow-sm">
- <CardContent className="p-4 space-y-2">
- <div className="flex items-start justify-between gap-2">
- <span className="text-xs font-semibold text-text-secondary">{metric.label}</span>
- {coverageBadge(metric.coverage)}
- </div>
- <div className="font-mono font-semibold text-text-primary text-xl">
- {metric.value === null ? 'UNAVAILABLE' : metric.value}
- {metric.percentage !== null && (
- <span className="text-sm text-text-secondary"> ({metric.percentage}%)</span>
- )}
- </div>
- {metric.denominator !== null && (
- <div className="text-xs text-text-tertiary">
- {metric.numerator ?? metric.value} of {metric.denominator}
- </div>
- )}
- <p className="text-xs text-text-tertiary">{metric.definition}</p>
- </CardContent>
- </Card>
- ))}
- </div>
+ <section aria-label="Summary metrics" className="space-y-3">
+ <SectionHeading title="Summary" />
+ <MetricStrip
+ ariaLabel="Report summary metrics"
+ items={report.summary.map((metric) => ({
+ label: metric.label,
+ value: metric.value === null
+ ? 'UNAVAILABLE'
+ : `${metric.value}${metric.percentage !== null ? ` (${metric.percentage}%)` : ''}`,
+ detail: [
+ metric.denominator !== null ? `${metric.numerator ?? metric.value} of ${metric.denominator}` : null,
+ metric.coverage,
+ ].filter(Boolean).join(' · '),
+ tone: metric.value === null ? 'warning' as const : 'default' as const,
+ }))}
+ />
+ <DataTable
+ caption="Metric definitions, numerators, denominators and coverage"
+ columns={[
+ { key: 'metric', header: 'Metric', render: (metric) => <span className="font-medium text-text-primary">{metric.label}</span> },
+ { key: 'definition', header: 'Definition', render: (metric) => <span className="text-text-secondary">{metric.definition}</span> },
+ { key: 'numerator', header: 'Numerator', numeric: true, render: (metric) => <span className="font-mono">{metric.numerator ?? metric.value ?? '—'}</span> },
+ { key: 'denominator', header: 'Denominator', numeric: true, render: (metric) => <span className="font-mono">{metric.denominator ?? '—'}</span> },
+ { key: 'coverage', header: 'Coverage', render: (metric) => coverageChip(metric.coverage) },
+ ]}
+ rows={report.summary}
+ rowKey={(metric) => metric.id}
+ emptyMessage="No summary metrics in this report."
+ />
+ </section>
 
  {report.breakdowns.map((breakdown) => (
- <Card key={breakdown.id} className="shadow-sm overflow-hidden">
- <CardHeader className="border-b border-border px-5 py-4 bg-surface-hover/20">
- <CardTitle className="text-xs font-semibold uppercase tracking-wider flex flex-wrap items-center gap-2">
- {breakdown.title} {coverageBadge(breakdown.coverage)}
- </CardTitle>
- </CardHeader>
- <CardContent className="p-5 space-y-3">
- <p className="text-xs text-text-tertiary">{breakdown.definition}</p>
- {breakdown.rows.length === 0 ? (
- <p className="text-xs text-text-secondary">No records in scope for this breakdown.</p>
- ) : (
- <div className="overflow-x-auto">
- <table className="w-full text-xs">
- <thead>
- <tr className="text-left text-text-tertiary border-b border-border">
- <th className="py-2 pr-3 font-semibold">Bucket</th>
- <th className="py-2 pr-3 font-semibold">Count</th>
- <th className="py-2 pr-3 font-semibold">Of</th>
- <th className="py-2 font-semibold">Share</th>
- </tr>
- </thead>
- <tbody>
- {breakdown.rows.map((row) => (
- <tr key={row.key} className="border-b border-border-subtle">
- <td className="py-2 pr-3 text-text-primary">{row.label}</td>
- <td className="py-2 pr-3 font-mono">{row.value}</td>
- <td className="py-2 pr-3 font-mono">{row.denominator ?? '—'}</td>
- <td className="py-2 font-mono">
- {row.percentage === null ? '—' : `${row.percentage}%`}
- </td>
- </tr>
- ))}
- </tbody>
- </table>
- </div>
- )}
- </CardContent>
- </Card>
+ <section key={breakdown.id} aria-label={breakdown.title}>
+ <SectionHeading title={breakdown.title} actions={coverageChip(breakdown.coverage)} />
+ <p className="text-xs text-text-tertiary mb-2">{breakdown.definition}</p>
+ <DataTable
+ caption={`${breakdown.title} breakdown`}
+ columns={[
+ { key: 'bucket', header: 'Bucket', render: (row) => <span className="text-text-primary">{row.label}</span> },
+ { key: 'count', header: 'Count', numeric: true, render: (row) => <span className="font-mono">{row.value}</span> },
+ { key: 'of', header: 'Of', numeric: true, render: (row) => <span className="font-mono">{row.denominator ?? '—'}</span> },
+ { key: 'share', header: 'Share', numeric: true, render: (row) => <span className="font-mono">{row.percentage === null ? '—' : `${row.percentage}%`}</span> },
+ ]}
+ rows={breakdown.rows}
+ rowKey={(row) => row.key}
+ emptyMessage="No records in scope for this breakdown."
+ />
+ </section>
  ))}
 
- <Card className="shadow-sm">
- <CardHeader className="border-b border-border px-5 py-4 bg-surface-hover/20">
- <CardTitle className="text-xs font-semibold uppercase tracking-wider">Limitations</CardTitle>
- </CardHeader>
- <CardContent className="p-5">
- <ul className="list-disc pl-5 space-y-1 text-xs text-text-secondary">
+ <section aria-label="Limitations" className="border border-border bg-surface rounded-md p-4">
+ <SectionHeading title="Limitations" />
+ <ul className="list-disc pl-5 space-y-1 text-xs text-text-secondary m-0">
  {report.limitations.map((limitation) => (
  <li key={limitation}>{limitation}</li>
  ))}
  </ul>
- </CardContent>
- </Card>
+ </section>
  </>
  )}
  </div>

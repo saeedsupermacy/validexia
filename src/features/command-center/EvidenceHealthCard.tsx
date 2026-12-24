@@ -1,6 +1,6 @@
 // src/features/command-center/EvidenceHealthCard.tsx
-import { FileCheck, ShieldAlert, Clock, ArrowRight, CheckCircle2 } from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardContent } from '../../shared/ui/core';
+import { ShieldAlert, Clock, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { SectionHeading } from '../../shared/ui/ledger';
 import { navigateTo } from '../../shared/navigation';
 import { getVendors } from '../../data/vendors';
 
@@ -77,28 +77,17 @@ export function EvidenceHealthCard() {
  };
 
  return (
- <Card className="flex flex-col h-full shadow-sm">
- <CardHeader className="border-b border-border px-6 py-4">
- <div>
- <CardTitle className="flex items-center gap-2">
- <FileCheck aria-hidden="true" size={18} className="text-text-secondary" strokeWidth={1.75} />
- Evidence Sufficiency & Confidence
- </CardTitle>
- <p className="text-xs text-text-secondary mt-1">
- Evaluating whether available documentation is sufficient to support decisions.
- </p>
- </div>
- </CardHeader>
-
- <CardContent className="p-6 flex-1 flex flex-col justify-between space-y-6">
+ <section>
+ <SectionHeading title="Evidence sufficiency & confidence" description="Evaluating whether available documentation is sufficient to support decisions." />
+ <div className="border border-border bg-surface rounded-md p-4 flex flex-col space-y-4">
  
  <div className="space-y-3">
  <div className="flex justify-between text-xs font-semibold">
- <span className="text-text-secondary uppercase tracking-wider">Decision Confidence Ratio</span>
+ <span className="text-text-secondary">Decision confidence ratio</span>
  <span className="text-text-primary tabular-nums">{sufficientPct}% Sufficient</span>
  </div>
  
- <div className="flex h-3 w-full rounded-full overflow-hidden bg-surface-hover border border-border-subtle" role="progressbar" aria-valuenow={Number(sufficientPct)} aria-valuemin={0} aria-valuemax={100} aria-label="Decision confidence ratio">
+ <div className="flex h-2 w-full rounded-sm overflow-hidden bg-surface-hover border border-border-subtle" role="progressbar" aria-valuenow={Number(sufficientPct)} aria-valuemin={0} aria-valuemax={100} aria-label="Decision confidence ratio">
  <div style={{ width: `${pct(verified)}%` }} className="bg-status-success" title={`Verified & Current (${pct(verified)}%)`} />
  <div style={{ width: `${pct(expiringStale)}%` }} className="bg-status-warning" title={`Expiring or Stale (${pct(expiringStale)}%)`} />
  <div style={{ width: `${pct(missing)}%` }} className="bg-risk-critical" title={`Critical Missing Gaps (${pct(missing)}%)`} />
@@ -120,7 +109,7 @@ export function EvidenceHealthCard() {
  </div>
  </div>
 
- <div className="space-y-2.5">
+ <div className="divide-y divide-border-subtle border-t border-border-subtle">
  {EVIDENCE_METRICS.map((item) => {
  const isCritical = item.severity === 'critical';
  const isWarning = item.severity === 'warning';
@@ -130,24 +119,18 @@ export function EvidenceHealthCard() {
  key={item.id}
  type="button"
  onClick={() => handleDrillDown(item.filterKey, item.label)}
- className={`w-full group text-left p-3.5 rounded-lg border transition-all flex items-center justify-between gap-4 focus:outline-none focus:ring-2 focus:ring-info ${
- isCritical 
- ? 'bg-risk-critical/5 hover:bg-risk-critical/10 border-risk-critical/20' 
- : isWarning 
- ? 'bg-status-warning/5 hover:bg-status-warning/10 border-status-warning/20' 
- : 'bg-surface border-border-subtle hover:bg-surface-hover'
- }`}
+className="w-full group text-left py-3 flex items-center justify-between gap-4 hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-info"
  >
  <div className="flex items-start gap-3 min-w-0">
  <div className="mt-0.5 shrink-0" aria-hidden="true">
- {isCritical && <ShieldAlert size={16} className="text-risk-critical" strokeWidth={2} />}
- {isWarning && <Clock size={16} className="text-status-warning" strokeWidth={2} />}
- {item.severity === 'success' && <CheckCircle2 size={16} className="text-status-success" strokeWidth={2} />}
+ {isCritical && <ShieldAlert size={16} className="text-risk-critical" strokeWidth={1.5} />}
+ {isWarning && <Clock size={16} className="text-status-warning" strokeWidth={1.5} />}
+ {item.severity === 'success' && <CheckCircle2 size={16} className="text-status-success" strokeWidth={1.5} />}
  </div>
  <div className="min-w-0">
  <div className="flex items-center gap-2">
- <p className="text-sm font-semibold text-text-primary group-hover:text-info transition-colors m-0">
- {item.count} vendors have {item.label.toLowerCase()}
+ <p className="text-sm font-semibold text-text-primary group-hover:text-accent transition-colors m-0">
+ {item.count} of {item.total} vendors have {item.label.toLowerCase()}
  </p>
  </div>
  <p className="text-xs text-text-secondary mt-0.5 leading-snug m-0">
@@ -156,16 +139,16 @@ export function EvidenceHealthCard() {
  </div>
  </div>
 
- <div className="shrink-0 flex items-center gap-1.5 text-xs font-semibold text-text-tertiary group-hover:text-info transition-colors">
+ <div className="shrink-0 flex items-center gap-1.5 text-xs font-semibold text-text-tertiary group-hover:text-accent transition-colors">
  <span className="hidden sm:inline">Inspect</span>
- <ArrowRight aria-hidden="true" size={14} strokeWidth={2} className="transform group-hover:translate-x-0.5 transition-transform" />
+ <ArrowRight aria-hidden="true" size={16} strokeWidth={2} className="transform group-hover:translate-x-0.5 transition-transform" />
  </div>
  </button>
  );
  })}
  </div>
 
- </CardContent>
- </Card>
+ </div>
+ </section>
  );
 }

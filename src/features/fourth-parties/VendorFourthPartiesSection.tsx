@@ -1,7 +1,7 @@
 // src/features/fourth-parties/VendorFourthPartiesSection.tsx
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Network } from 'lucide-react';
-import { Button, Card, CardContent, CardHeader, CardTitle } from '../../shared/ui/core';
+import { Button } from '../../shared/ui/core';
+import { DataTable, SectionHeading, StatusChip } from '../../shared/ui/ledger';
 import { Dialog } from '../../shared/ui/Dialog';
 import { showToast } from '../../shared/ui/toast';
 import type { TenantContext } from '../../shared/api/session';
@@ -34,7 +34,7 @@ import { LatestRequestScope } from '../access-grants/latestRequest';
  */
 
 const inputCls =
- 'flex h-9 w-full rounded-md border border-border-strong bg-surface px-3 py-1 text-body shadow-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+ 'flex h-8 w-full rounded border border-border-strong bg-surface px-3 py-1 text-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
 const labelCls = 'block text-xs font-semibold text-text-secondary mb-1';
 
 export function VendorFourthPartiesSection({ vendorId }: { vendorId: string }) {
@@ -94,16 +94,11 @@ export function VendorFourthPartiesSection({ vendorId }: { vendorId: string }) {
  );
 
  return (
- <Card className="shadow-sm">
- <CardHeader className="border-b border-border px-6 py-4">
- <CardTitle className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider">
- <Network size={18} strokeWidth={1.5} className="text-text-secondary" />
- Fourth Parties
- </CardTitle>
- </CardHeader>
- <CardContent className="p-6 space-y-4">
+ <section>
+ <SectionHeading title="Fourth parties" />
+ <div className="border border-border bg-surface rounded-md p-4 space-y-4">
  {error && (
- <div role="alert" className="rounded-lg border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">
+ <div role="alert" className="rounded-md border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">
  {error}
  </div>
  )}
@@ -116,20 +111,41 @@ export function VendorFourthPartiesSection({ vendorId }: { vendorId: string }) {
  that no subcontractor exists.
  </p>
  )}
- {relationships?.map(relationship => (
- <div key={relationship.id} className="rounded-lg border border-border bg-surface p-3.5 space-y-2">
- <div className="flex flex-wrap items-center justify-between gap-2">
- <span className="text-sm font-semibold text-text-primary">{relationship.fourthPartyName}</span>
- <span className="text-xs font-semibold text-text-secondary">
- {statusLabel(relationship.status)}
- </span>
- </div>
- <p className="text-xs text-text-secondary m-0">
+ {relationships !== null && relationships.length > 0 && (
+ <DataTable
+ caption="Fourth-party relationships for this vendor"
+ rows={relationships}
+ rowKey={relationship => relationship.id}
+ columns={[
+ {
+ key: 'fourth-party',
+ header: 'Fourth party',
+ render: relationship => (
+ <>
+ <span className="font-medium text-text-primary">{relationship.fourthPartyName}</span>
+ <p className="text-xs text-text-secondary m-0 mt-0.5">
  {RELATIONSHIP_TYPE_LABELS[relationship.relationshipType] ?? relationship.relationshipType}
  {' · '}Data: {relationship.dataHandled ?? '—'}
  {' · '}Residency: {relationship.residency ?? '—'}
  {' · '}Source: {SOURCE_KIND_LABELS[relationship.sourceKind] ?? relationship.sourceKind}
  </p>
+ </>
+ ),
+ },
+ {
+ key: 'status',
+ header: 'Status',
+ render: relationship => (
+ <StatusChip
+ tone={relationship.status === 'CONFIRMED' ? 'low' : relationship.status === 'UNVERIFIED' ? 'moderate' : relationship.status === 'REVOKED' ? 'critical' : 'neutral'}
+ label={statusLabel(relationship.status)}
+ />
+ ),
+ },
+ {
+ key: 'actions',
+ header: 'Actions',
+ render: relationship => (
  <div className="flex flex-wrap items-center gap-2">
  {relationship.status !== 'REVOKED' && relationship.status !== 'ENDED' && (
  <Button variant="secondary" size="sm" onClick={() => setEditing(relationship)}>
@@ -146,11 +162,14 @@ export function VendorFourthPartiesSection({ vendorId }: { vendorId: string }) {
  onChanged={() => void load()}
  />
  </div>
- </div>
- ))}
+ ),
+ },
+ ]}
+ />
+ )}
  {dependentSystems.length > 0 && (
  <div className="space-y-2">
- <h3 className="text-xs font-semibold uppercase tracking-wider text-text-tertiary m-0">
+ <h3 className="text-sm font-semibold text-text-primary m-0">
  Unverified dependent-system names
  </h3>
  <p className="text-xs text-text-tertiary m-0">
@@ -158,10 +177,10 @@ export function VendorFourthPartiesSection({ vendorId }: { vendorId: string }) {
  claim for human confirmation; the name itself stays untouched.
  </p>
  {dependentSystems.map(system => (
- <div key={system.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-border bg-surface p-3">
+ <div key={system.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed border-border bg-surface p-3">
  <span className="text-sm text-text-secondary">{system.name}</span>
  {promotedIds.has(system.id) ? (
- <span className="text-xs font-semibold text-text-tertiary">Promoted</span>
+ <StatusChip tone="info" label="Promoted" />
  ) : (
  <Button variant="secondary" size="sm" onClick={() => setPromoting(system)}>
  Promote
@@ -194,8 +213,8 @@ export function VendorFourthPartiesSection({ vendorId }: { vendorId: string }) {
  }}
  />
  )}
- </CardContent>
- </Card>
+ </div>
+ </section>
  );
 }
 
@@ -304,7 +323,7 @@ function PromoteDialog({
  </div>
  )}
  {error && (
- <div role="alert" className="rounded-lg border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">
+ <div role="alert" className="rounded-md border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">
  {error}
  </div>
  )}

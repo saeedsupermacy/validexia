@@ -1,7 +1,8 @@
 // src/features/dependencies/DependenciesWorkspace.tsx
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, Network } from 'lucide-react';
-import { Button, Card, EmptyState, SectionLabel, StatusBadge } from '../../shared/ui/core';
+import { Button, EmptyState } from '../../shared/ui/core';
+import { DataTable, DetailDrawer, FilterBar, MetadataList, MetricStrip, PageHeader, SectionHeading, StatusChip } from '../../shared/ui/ledger';
 import { TableSkeleton } from '../../shared/ui/loading';
 import type { TenantContext } from '../../shared/api/session';
 import { LatestRequestScope } from '../access-grants/latestRequest';
@@ -28,7 +29,7 @@ import { apiErrorMessage, loadDetail, loadOverview } from './service';
  * local fallback: loading, empty and error states render honestly.
  */
 
-const selectCls = 'flex h-9 w-full rounded-md border border-border-strong bg-surface px-3 py-1 text-body shadow-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+const selectCls = 'flex h-8 w-full rounded border border-border-strong bg-surface px-3 py-1 text-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
 
 const ENTITY_LABEL: Record<ApiEntityType, string> = {
  arrangement: 'Arrangement',
@@ -36,103 +37,101 @@ const ENTITY_LABEL: Record<ApiEntityType, string> = {
  internal_system: 'Internal system',
 };
 
-function statusBadge(status: string) {
- if (status === 'Active' || status === 'Confirmed') return <StatusBadge status="success" label={status} />;
- if (status === 'Suspended' || status === 'Unverified') return <StatusBadge status="warning" label={status} />;
- if (status === 'Revoked' || status === 'Rejected') return <StatusBadge status="critical" label={status} />;
- return <StatusBadge status="info" label={status} />;
+function statusChip(status: string) {
+ if (status === 'Active' || status === 'Confirmed') return <StatusChip tone="low" label={status} />;
+ if (status === 'Suspended' || status === 'Unverified') return <StatusChip tone="moderate" label={status} />;
+ if (status === 'Revoked' || status === 'Rejected') return <StatusChip tone="critical" label={status} />;
+ return <StatusChip tone="info" label={status} />;
 }
 
-function RelationshipRow({
- relationship,
- onSelect,
-}: {
- relationship: ApiRelationship;
- onSelect: (type: ApiEntityType, id: string) => void;
-}) {
- const access = relationship.type === 'vendor_system_access';
+function entityCell(type: ApiEntityType, id: string, name: string, onSelect: (type: ApiEntityType, id: string) => void) {
  return (
- <tr className="border-b border-border-subtle last:border-0 hover:bg-surface-hover/50 transition-colors">
- <td className="px-5 py-3.5">
+ <>
  <button
  type="button"
  className="font-medium text-text-primary underline-offset-2 hover:underline text-left"
- onClick={() => onSelect(relationship.sourceType, relationship.sourceId)}
+ onClick={() => onSelect(type, id)}
  >
- {relationship.sourceName}
+ {name}
  </button>
- <p className="text-xs text-text-secondary mt-0.5 m-0">{ENTITY_LABEL[relationship.sourceType]}</p>
- </td>
- <td className="px-2 py-3.5 text-text-tertiary" aria-hidden="true">
- <ArrowRight size={14} strokeWidth={1.5} />
- </td>
- <td className="px-5 py-3.5">
- <button
- type="button"
- className="font-medium text-text-primary underline-offset-2 hover:underline text-left"
- onClick={() => onSelect(relationship.targetType, relationship.targetId)}
- >
- {relationship.targetName}
- </button>
- <p className="text-xs text-text-secondary mt-0.5 m-0">{ENTITY_LABEL[relationship.targetType]}</p>
- </td>
- <td className="px-5 py-3.5">
- <div className="flex flex-wrap gap-1.5">
- {statusBadge(relationship.status)}
- {relationship.verificationStatus && statusBadge(relationship.verificationStatus)}
- {relationship.materiality && <StatusBadge status="info" label={relationship.materiality} />}
- </div>
- </td>
- <td className="px-5 py-3.5 text-text-secondary">
- {access
- ? `${relationship.privilegeLevel ?? '—'} · ${relationship.accessMethod ?? '—'}`
- : 'Register record'}
- </td>
- <td className="px-5 py-3.5 text-text-secondary">
- {access
- ? relationship.evidenceDocumentIds.length > 0
- ? `${relationship.evidenceDocumentIds.length} evidence document(s)`
- : 'No evidence linked'
- : '—'}
- <p className="text-xs text-text-tertiary mt-0.5 m-0">{relationship.provenance}</p>
- </td>
- </tr>
+ <p className="text-xs text-text-secondary mt-0.5 m-0">{ENTITY_LABEL[type]}</p>
+ </>
  );
 }
 
 function RelationshipTable({
  relationships,
  onSelect,
+ caption,
+ emptyMessage,
 }: {
  relationships: ApiRelationship[];
  onSelect: (type: ApiEntityType, id: string) => void;
+ caption: string;
+ emptyMessage?: string;
 }) {
  return (
- <Card>
- <div className="overflow-x-auto">
- <table className="w-full text-sm">
- <thead>
- <tr className="border-b border-border-subtle text-left">
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">From</th>
- <th scope="col" className="px-2 py-3"><span className="sr-only">to</span></th>
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">To</th>
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">Status</th>
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">Access</th>
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">Evidence / source</th>
- </tr>
- </thead>
- <tbody>
- {relationships.map(relationship => (
- <RelationshipRow
- key={`${relationship.type}-${relationship.id}`}
- relationship={relationship}
- onSelect={onSelect}
- />
- ))}
- </tbody>
- </table>
+ <DataTable
+ caption={caption}
+ rows={relationships}
+ rowKey={relationship => `${relationship.type}-${relationship.id}`}
+ emptyMessage={emptyMessage}
+ columns={[
+ {
+ key: 'from',
+ header: 'From',
+ render: relationship => entityCell(relationship.sourceType, relationship.sourceId, relationship.sourceName, onSelect),
+ },
+ {
+ key: 'to-arrow',
+ header: '',
+ render: () => <ArrowRight aria-hidden="true" size={16} strokeWidth={1.5} className="text-text-tertiary" />,
+ },
+ {
+ key: 'to',
+ header: 'To',
+ render: relationship => entityCell(relationship.targetType, relationship.targetId, relationship.targetName, onSelect),
+ },
+ {
+ key: 'status',
+ header: 'Status',
+ render: relationship => (
+ <div className="flex flex-wrap gap-1.5">
+ {statusChip(relationship.status)}
+ {relationship.verificationStatus && statusChip(relationship.verificationStatus)}
+ {relationship.materiality && <StatusChip tone="info" label={relationship.materiality} />}
  </div>
- </Card>
+ ),
+ },
+ {
+ key: 'access',
+ header: 'Access',
+ render: relationship => (
+ <span className="text-text-secondary">
+ {relationship.type === 'vendor_system_access'
+ ? `${relationship.privilegeLevel ?? '—'} · ${relationship.accessMethod ?? '—'}`
+ : 'Register record'}
+ </span>
+ ),
+ },
+ {
+ key: 'evidence',
+ header: 'Evidence / source',
+ render: relationship => (
+ <>
+ <span className="text-text-secondary">
+ {relationship.type === 'vendor_system_access'
+ ? relationship.evidenceDocumentIds.length > 0
+ ? `${relationship.evidenceDocumentIds.length} evidence document(s)`
+ : 'No evidence linked'
+ : '—'}
+ </span>
+ <p className="text-xs text-text-tertiary mt-0.5 m-0">{relationship.provenance}</p>
+ </>
+ ),
+ },
+ ]}
+ />
  );
 }
 
@@ -197,53 +196,54 @@ export function DependenciesWorkspace() {
 
  return (
  <div>
- <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
- <div>
- <SectionLabel>Program</SectionLabel>
- <h1 className="text-xl font-semibold text-text-primary tracking-tight m-0">Dependency Intelligence</h1>
- <p className="text-sm text-text-secondary mt-1 m-0 max-w-xl">
- Which arrangements rely on which vendors, and which internal systems those vendors can
- reach — from recorded relationships only. Missing links are shown as missing, never filled
- in: no recorded grant does not mean no access, and an arrangement is never assigned its
- vendor&apos;s systems.
- {tenant && <> Showing live data for <span className="font-medium text-text-primary">{tenant.tenantName}</span>.</>}
- </p>
- </div>
- </div>
+ <PageHeader
+ reference="Program"
+ title="Dependency Intelligence"
+ description={`Which arrangements rely on which vendors, and which internal systems those vendors can reach — from recorded relationships only. Missing links are shown as missing, never filled in: no recorded grant does not mean no access, and an arrangement is never assigned its vendor's systems.${tenant ? ` Showing live data for ${tenant.tenantName}.` : ''}`}
+ />
 
  {loading && overview === null && <TableSkeleton rows={5} cols={6} />}
 
  {!loading && loadError && overview === null && (
- <Card className="p-6" role="alert">
+ <div className="border border-border bg-surface rounded-md p-4" role="alert">
  <h2 className="text-sm font-semibold text-text-primary m-0">Dependency data could not be loaded</h2>
  <p className="text-sm text-text-secondary mt-1">{loadError}</p>
  <Button type="button" variant="outline" size="sm" className="mt-4" onClick={() => load(filters)}>
  Try again
  </Button>
- </Card>
+ </div>
  )}
 
  {overview !== null && counts && (
  <>
  {loadError && (
- <Card className="p-4 mb-4 border-status-warning" role="alert">
+ <div className="border border-status-warning bg-surface rounded-md p-4 mb-4" role="alert">
  <p className="text-sm text-text-secondary m-0">
  The latest refresh failed ({loadError}). Showing the last successfully loaded data — it may be stale.
  <Button type="button" variant="outline" size="sm" className="ml-3" onClick={() => load(filters)}>
  Retry
  </Button>
  </p>
- </Card>
+ </div>
  )}
 
- <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mb-4 text-sm text-text-secondary">
- <span><span className="font-semibold text-text-primary">{counts.arrangements}</span> arrangements ({counts.materialArrangements} material)</span>
- <span><span className="font-semibold text-text-primary">{counts.vendors}</span> vendors</span>
- <span><span className="font-semibold text-text-primary">{counts.internalSystems}</span> internal systems</span>
- <span><span className="font-semibold text-text-primary">{counts.recordedAccessRelationships}</span> recorded access relationships</span>
- <span>{counts.unverifiedGrants} unverified · {counts.revokedGrants} revoked · {counts.suspendedGrants} suspended</span>
- <span>{counts.vendorsWithNoRecordedGrant} vendor(s) with no recorded grant</span>
- <span>{counts.vendorsOnMultipleSystems} vendor(s) on multiple systems</span>
+ <div className="mb-4">
+ <MetricStrip
+ ariaLabel="Dependency counts"
+ items={[
+ { label: 'Arrangements', value: counts.arrangements, detail: `${counts.materialArrangements} material` },
+ { label: 'Vendors', value: counts.vendors },
+ { label: 'Internal systems', value: counts.internalSystems },
+ { label: 'Recorded access relationships', value: counts.recordedAccessRelationships },
+ {
+ label: 'Unverified grants',
+ value: counts.unverifiedGrants,
+ detail: `${counts.revokedGrants} revoked · ${counts.suspendedGrants} suspended`,
+ },
+ { label: 'Vendors with no recorded grant', value: counts.vendorsWithNoRecordedGrant },
+ { label: 'Vendors on multiple systems', value: counts.vendorsOnMultipleSystems },
+ ]}
+ />
  </div>
 
  {empty ? (
@@ -256,7 +256,20 @@ export function DependenciesWorkspace() {
  />
  ) : (
  <>
- <div className="flex flex-wrap gap-3 mb-4">
+ <FilterBar
+ chips={[
+ ...(filters.status
+ ? [{ label: `Status: ${filters.status}`, onRemove: () => applyFilters({ status: undefined }) }]
+ : []),
+ ...(filters.privilegeLevel
+ ? [{ label: `Privilege: ${filters.privilegeLevel}`, onRemove: () => applyFilters({ privilegeLevel: undefined }) }]
+ : []),
+ ...(filters.accessMethod
+ ? [{ label: `Access method: ${filters.accessMethod}`, onRemove: () => applyFilters({ accessMethod: undefined }) }]
+ : []),
+ ]}
+ onClearAll={() => applyFilters({ status: undefined, privilegeLevel: undefined, accessMethod: undefined })}
+ >
  <div className="w-48">
  <select
  className={selectCls}
@@ -301,18 +314,14 @@ export function DependenciesWorkspace() {
  <option value="File Exchange">File Exchange</option>
  </select>
  </div>
- </div>
+ </FilterBar>
 
- {overview.relationships.length === 0 ? (
- <Card className="p-6">
- <p className="text-sm text-text-secondary m-0">
- No recorded relationships match the current filters. That is a statement about the
- records, not proof that no dependency exists.
- </p>
- </Card>
- ) : (
- <RelationshipTable relationships={overview.relationships} onSelect={selectEntity} />
- )}
+ <RelationshipTable
+ relationships={overview.relationships}
+ onSelect={selectEntity}
+ caption="Recorded dependency relationships"
+ emptyMessage="No recorded relationships match the current filters. That is a statement about the records, not proof that no dependency exists."
+ />
 
  <div className="flex flex-wrap items-center gap-3 mt-4 text-sm text-text-secondary">
  <span>
@@ -348,55 +357,56 @@ export function DependenciesWorkspace() {
  )}
  </div>
 
- <Card className="p-4 mt-4">
- <h2 className="text-sm font-semibold text-text-primary m-0">What this view cannot tell you yet</h2>
- <ul className="text-sm text-text-secondary mt-2 mb-0 pl-5">
+ <section className="mt-4">
+ <SectionHeading title="What this view cannot tell you yet" />
+ <div className="border border-border bg-surface rounded-md p-4">
+ <ul className="text-sm text-text-secondary m-0 pl-5">
  {overview.gaps.map(gap => (
  <li key={gap}>{gap}</li>
  ))}
  </ul>
- </Card>
+ </div>
+ </section>
  </>
  )}
 
  {detailError && (
- <Card className="p-4 mt-4 border-status-warning" role="alert">
+ <div className="border border-status-warning bg-surface rounded-md p-4 mt-4" role="alert">
  <p className="text-sm text-text-secondary m-0">Detail could not be loaded: {detailError}</p>
- </Card>
+ </div>
  )}
 
  {detail && (
- <div className="mt-6">
- <div className="flex flex-wrap items-center gap-3 mb-3">
- <h2 className="text-base font-semibold text-text-primary m-0">
- {ENTITY_LABEL[detail.entity.type]}: {detail.entity.name}
- </h2>
- {statusBadge(detail.entity.status)}
- {detail.entity.detail && (
- <span className="text-sm text-text-secondary">{detail.entity.detail}</span>
- )}
- <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={() => setDetail(null)}>
- Close detail
- </Button>
+ <DetailDrawer
+ open
+ title={`${ENTITY_LABEL[detail.entity.type]}: ${detail.entity.name}`}
+ onClose={() => setDetail(null)}
+ >
+ <MetadataList
+ items={[
+ { term: 'Status', value: statusChip(detail.entity.status) },
+ ...(detail.entity.detail ? [{ term: 'Detail', value: detail.entity.detail }] : []),
+ ]}
+ />
+ <div className="mt-4">
+ <RelationshipTable
+ relationships={detail.relationships}
+ onSelect={selectEntity}
+ caption={`Recorded relationships for ${detail.entity.name}`}
+ emptyMessage={`No relationships are recorded for this ${ENTITY_LABEL[detail.entity.type].toLowerCase()}. That means none are recorded — not that none exist.`}
+ />
  </div>
-
- {detail.relationships.length > 0 ? (
- <RelationshipTable relationships={detail.relationships} onSelect={selectEntity} />
- ) : (
- <Card className="p-6">
- <p className="text-sm text-text-secondary m-0">
- No relationships are recorded for this {ENTITY_LABEL[detail.entity.type].toLowerCase()}.
- That means none are recorded — not that none exist.
- </p>
- </Card>
- )}
 
  {detail.vendorAccessRelationships.length > 0 && (
  <>
  <h3 className="text-sm font-semibold text-text-primary mt-5 mb-2">
  Vendor&apos;s recorded access (not this arrangement&apos;s systems)
  </h3>
- <RelationshipTable relationships={detail.vendorAccessRelationships} onSelect={selectEntity} />
+ <RelationshipTable
+ relationships={detail.vendorAccessRelationships}
+ onSelect={selectEntity}
+ caption="Vendor's recorded access relationships"
+ />
  </>
  )}
 
@@ -416,14 +426,14 @@ export function DependenciesWorkspace() {
  </div>
  )}
 
- <Card className="p-4 mt-4">
+ <div className="border border-border bg-surface rounded-md p-4 mt-4">
  <ul className="text-sm text-text-secondary m-0 pl-5">
  {detail.gaps.map(gap => (
  <li key={gap}>{gap}</li>
  ))}
  </ul>
- </Card>
  </div>
+ </DetailDrawer>
  )}
  </>
  )}

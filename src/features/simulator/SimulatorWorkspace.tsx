@@ -1,7 +1,8 @@
 // src/features/simulator/SimulatorWorkspace.tsx
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, Eye, FlaskConical } from 'lucide-react';
-import { Button, Card, EmptyState, SectionLabel, StatusBadge } from '../../shared/ui/core';
+import { Button, EmptyState } from '../../shared/ui/core';
+import { DataTable, MetricStrip, PageHeader, SectionHeading, StatusChip } from '../../shared/ui/ledger';
 import { TableSkeleton } from '../../shared/ui/loading';
 import { navigateTo, type NavParams, type ViewKey } from '../../shared/navigation';
 import type { TenantContext } from '../../shared/api/session';
@@ -38,7 +39,7 @@ import { ScenarioDecisionPackages } from '../scenario-decisions/ScenarioDecision
  * empty and error states render honestly, and zero is shown as zero.
  */
 
-const selectCls = 'flex h-9 w-full rounded-md border border-border-strong bg-surface px-3 py-1 text-body shadow-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info disabled:opacity-50';
+const selectCls = 'flex h-9 w-full rounded-md border border-border-strong bg-surface px-3 py-1 text-body transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info disabled:opacity-50';
 
 const COUNT_LABELS: { field: keyof ApiSimulatorCounts; label: string }[] = [
  { field: 'vendors', label: 'Vendors' },
@@ -106,7 +107,7 @@ function effectDestination(
 
 function HypotheticalBanner() {
  return (
- <Card className="p-4 mb-4 border-status-warning" role="note">
+ <div className="border border-status-warning bg-surface rounded-md p-4 mb-4" role="note">
  <p className="text-sm text-text-primary m-0 flex items-start gap-2">
  <FlaskConical aria-hidden="true" size={16} strokeWidth={1.5} className="mt-0.5 shrink-0" />
  <span>
@@ -115,49 +116,19 @@ function HypotheticalBanner() {
  and leaving or refreshing this page leaves nothing behind.
  </span>
  </p>
- </Card>
- );
-}
-
-function CountsGrid({ counts }: { counts: ApiSimulatorCounts }) {
- return (
- <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
- {COUNT_LABELS.map(({ field, label }) => (
- <div key={field}>
- <p className="text-lg font-semibold text-text-primary m-0">{counts[field]}</p>
- <p className="text-xs text-text-secondary m-0">{label}</p>
- </div>
- ))}
  </div>
  );
 }
 
-function EffectRow({ effect }: { effect: ApiSimulatorEffect }) {
- const destination = effectDestination(effect);
+function CountsGrid({ counts, label }: { counts: ApiSimulatorCounts; label: string }) {
  return (
- <tr className="border-b border-border-subtle last:border-0 hover:bg-surface-hover/50 transition-colors align-top">
- <td className="px-5 py-3.5">
- {destination ? (
- <button
- type="button"
- className="font-medium text-text-primary underline-offset-2 hover:underline text-left"
- onClick={() => navigateTo(destination.view, destination.params)}
- >
- {effect.recordName}
- </button>
- ) : (
- <span className="font-medium text-text-primary">{effect.recordName}</span>
- )}
- <p className="text-xs text-text-secondary mt-0.5 m-0">{typeLabel(effect.recordType)}</p>
- </td>
- <td className="px-5 py-3.5 text-text-secondary whitespace-nowrap">
- {effect.before || '—'}{' '}
- <ArrowRight aria-hidden="true" size={12} strokeWidth={1.5} className="inline" />{' '}
- <span className="font-medium text-text-primary">{effect.after || '—'}</span>
- </td>
- <td className="px-5 py-3.5 text-text-secondary">{effect.explanation}</td>
- <td className="px-5 py-3.5 text-text-secondary">{effect.path || '—'}</td>
- </tr>
+ <MetricStrip
+ ariaLabel={label}
+ items={COUNT_LABELS.map(({ field, label: itemLabel }) => ({
+ label: itemLabel,
+ value: counts[field],
+ }))}
+ />
  );
 }
 
@@ -171,43 +142,61 @@ function EffectsSection({
  effects: ApiSimulatorEffect[];
 }) {
  return (
- <div className="mt-6">
- <h3 className="text-sm font-semibold text-text-primary m-0">
- {title} ({effects.length})
- </h3>
- <p className="text-sm text-text-secondary mt-1 mb-3">{description}</p>
- {effects.length === 0 ? (
- <Card className="p-6">
- <p className="text-sm text-text-secondary m-0">
- No {title.toLowerCase()} in this preview (0). That is a statement about the recorded,
- confirmed relationships — not proof that nothing depends on this record.
- </p>
- </Card>
+ <section className="mt-6">
+ <SectionHeading title={`${title} (${effects.length})`} description={description} />
+ <DataTable
+ caption={title}
+ rows={effects.map((effect, index) => ({ effect, index }))}
+ rowKey={({ effect, index }) => `${effect.recordType}-${effect.recordId}-${index}`}
+ emptyMessage={`No ${title.toLowerCase()} in this preview (0). That is a statement about the recorded, confirmed relationships — not proof that nothing depends on this record.`}
+ columns={[
+ {
+ key: 'record',
+ header: 'Record',
+ render: ({ effect }) => {
+ const destination = effectDestination(effect);
+ return (
+ <>
+ {destination ? (
+ <button
+ type="button"
+ className="font-medium text-text-primary underline-offset-2 hover:underline text-left"
+ onClick={() => navigateTo(destination.view, destination.params)}
+ >
+ {effect.recordName}
+ </button>
  ) : (
- <Card>
- <div className="overflow-x-auto">
- <table className="w-full text-sm">
- <thead>
- <tr className="border-b border-border-subtle text-left">
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">Record</th>
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">Before → after</th>
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">Explanation</th>
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">Recorded path</th>
- </tr>
- </thead>
- <tbody>
- {effects.map((effect, index) => (
- <EffectRow
- key={`${effect.recordType}-${effect.recordId}-${index}`}
- effect={effect}
- />
- ))}
- </tbody>
- </table>
- </div>
- </Card>
+ <span className="font-medium text-text-primary">{effect.recordName}</span>
  )}
- </div>
+ <p className="text-xs text-text-secondary mt-0.5 m-0">{typeLabel(effect.recordType)}</p>
+ </>
+ );
+ },
+ },
+ {
+ key: 'before-after',
+ header: 'Before → after',
+ render: ({ effect }) => (
+ <span className="text-text-secondary whitespace-nowrap">
+ {effect.before || '—'}{' '}
+ <ArrowRight aria-hidden="true" size={12} strokeWidth={1.5} className="inline" />{' '}
+ <span className="font-medium text-text-primary">{effect.after || '—'}</span>
+ </span>
+ ),
+ },
+ {
+ key: 'explanation',
+ header: 'Explanation',
+ render: ({ effect }) => <span className="text-text-secondary">{effect.explanation}</span>,
+ },
+ {
+ key: 'path',
+ header: 'Recorded path',
+ render: ({ effect }) => <span className="font-mono text-xs text-text-secondary">{effect.path || '—'}</span>,
+ },
+ ]}
+ />
+ </section>
  );
 }
 
@@ -383,31 +372,24 @@ export function SimulatorWorkspace() {
 
  return (
  <div>
- <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
- <div>
- <SectionLabel>Intelligence</SectionLabel>
- <h1 className="text-xl font-semibold text-text-primary tracking-tight m-0">Risk Simulator</h1>
- <p className="text-sm text-text-secondary mt-1 m-0 max-w-xl">
- Preview what the recorded, confirmed relationships would look like under one hypothetical
- change — a vendor or fourth party unavailable, a grant no longer in place, or an
- arrangement&apos;s recorded materiality different. Counts and recorded paths only.
- {tenant && <> Showing live data for <span className="font-medium text-text-primary">{tenant.tenantName}</span>.</>}
- </p>
- </div>
- </div>
+ <PageHeader
+ reference="Intelligence"
+ title="Risk Simulator"
+ description={`Preview what the recorded, confirmed relationships would look like under one hypothetical change — a vendor or fourth party unavailable, a grant no longer in place, or an arrangement's recorded materiality different. Counts and recorded paths only.${tenant ? ` Showing live data for ${tenant.tenantName}.` : ''}`}
+ />
 
  <HypotheticalBanner />
 
  {typesLoading && scenarioTypes === null && <TableSkeleton rows={4} cols={3} />}
 
  {!typesLoading && typesError && scenarioTypes === null && (
- <Card className="p-6" role="alert">
+ <section className="border border-border bg-surface rounded-md p-4" role="alert">
  <h2 className="text-sm font-semibold text-text-primary m-0">Scenarios could not be loaded</h2>
  <p className="text-sm text-text-secondary mt-1">{typesError}</p>
  <Button type="button" variant="outline" size="sm" className="mt-4" onClick={() => { setTypesLoading(true); void loadTypes(); }}>
  Try again
  </Button>
- </Card>
+ </section>
  )}
 
  {scenarioTypes !== null && scenarioTypes.length === 0 && (
@@ -468,7 +450,7 @@ export function SimulatorWorkspace() {
 
  {scenarioTypes !== null && scenarioTypes.length > 0 && mode === 'single' && (
  <>
- <Card className="p-6">
+ <section className="border border-border bg-surface rounded-md p-4">
  <div className="grid gap-5 md:grid-cols-2">
  <div>
  <label htmlFor="simulator-scenario" className="block text-sm font-semibold text-text-primary mb-2">
@@ -598,25 +580,25 @@ export function SimulatorWorkspace() {
  isLoading={previewLoading}
  onClick={() => void run()}
  >
- <Eye aria-hidden="true" size={14} strokeWidth={1.5} className="mr-2" />
+ <Eye aria-hidden="true" size={16} strokeWidth={1.5} className="mr-2" />
  Run preview
  </Button>
  <p className="text-xs text-text-secondary m-0">
  Changing any input clears the previous preview. Run it again to preview the new inputs.
  </p>
  </div>
- </Card>
+ </section>
 
  {previewLoading && (
- <Card className="p-6 mt-4" role="status">
+ <div className="border border-border bg-surface rounded-md p-4 mt-4" role="status">
  <p className="text-sm text-text-secondary m-0">
  Computing the hypothetical preview from confirmed, active records…
  </p>
- </Card>
+ </div>
  )}
 
  {previewError && !previewLoading && (
- <Card className="p-6 mt-4 border-status-warning" role="alert">
+ <section className="border border-status-warning bg-surface rounded-md p-4 mt-4" role="alert">
  <h2 className="text-sm font-semibold text-text-primary m-0">
  {previewErrorHeading(previewError)}
  </h2>
@@ -650,7 +632,7 @@ export function SimulatorWorkspace() {
  </Button>
  )}
  </div>
- </Card>
+ </section>
  )}
 
  {preview && !previewLoading && (
@@ -662,11 +644,11 @@ export function SimulatorWorkspace() {
  Preview: {preview.targetName}
  </h2>
  {preview.completeness.complete ? (
- <StatusBadge status="success" label="Complete preview" />
+ <StatusChip tone="low" label="Complete preview" />
  ) : (
- <StatusBadge status="warning" label="Incomplete preview" />
+ <StatusChip tone="moderate" label="Incomplete preview" />
  )}
- <span className="text-sm text-text-secondary">
+ <span className="font-mono text-xs text-text-secondary">
  Generated {formatGeneratedAt(preview.generatedAt)}
  </span>
  <Button
@@ -680,7 +662,7 @@ export function SimulatorWorkspace() {
  </Button>
  </div>
 
- <Card className="p-6">
+ <section className="border border-border bg-surface rounded-md p-4">
  <p className="text-sm font-medium text-text-primary m-0">{preview.hypotheticalStatement}</p>
  {preview.assumptions.length > 0 && (
  <>
@@ -692,108 +674,75 @@ export function SimulatorWorkspace() {
  </ul>
  </>
  )}
- </Card>
+ </section>
 
  {!preview.completeness.complete && (
- <Card className="p-4 mt-4 border-status-warning" role="alert">
+ <div className="border border-status-warning bg-surface rounded-md p-4 mt-4" role="alert">
  <p className="text-sm text-text-primary m-0">
  <span className="font-semibold">This preview is incomplete.</span>{' '}
  It must not be read as the full recorded effect of the hypothetical change.
  </p>
- </Card>
+ </div>
  )}
  {preview.completeness.limitations.length > 0 && (
- <Card className="p-4 mt-4">
+ <section className="border border-border bg-surface rounded-md p-4 mt-4">
  <h3 className="text-sm font-semibold text-text-primary m-0">Completeness and limitations</h3>
  <ul className="text-sm text-text-secondary mt-2 mb-0 pl-5">
  {preview.completeness.limitations.map((limitation, index) => (
  <li key={index}>{limitation}</li>
  ))}
  </ul>
- </Card>
+ </section>
  )}
 
- <Card className="p-6 mt-4">
- <h3 className="text-sm font-semibold text-text-primary m-0 mb-3">
- Starting counts (confirmed, active records)
- </h3>
- <CountsGrid counts={preview.startingCounts} />
- </Card>
+ <section className="mt-6">
+ <SectionHeading title="Starting counts (confirmed, active records)" />
+ <CountsGrid counts={preview.startingCounts} label="Starting counts (confirmed, active records)" />
+ </section>
 
- <div className="mt-6">
- <h3 className="text-sm font-semibold text-text-primary m-0 mb-3">Before / after counts</h3>
- {preview.beforeAfterCounts.length === 0 ? (
- <Card className="p-6">
- <p className="text-sm text-text-secondary m-0">
- No before/after counts were returned for this preview (0).
- </p>
- </Card>
- ) : (
- <Card>
- <div className="overflow-x-auto">
- <table className="w-full text-sm">
- <thead>
- <tr className="border-b border-border-subtle text-left">
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">Count</th>
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">Before</th>
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">After (hypothetical)</th>
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">Change</th>
- </tr>
- </thead>
- <tbody>
- {preview.beforeAfterCounts.map(row => (
- <tr key={row.label} className="border-b border-border-subtle last:border-0">
- <td className="px-5 py-3.5 font-medium text-text-primary">{row.label}</td>
- <td className="px-5 py-3.5 text-text-secondary">{row.before}</td>
- <td className="px-5 py-3.5 text-text-secondary">{row.after}</td>
- <td className="px-5 py-3.5 text-text-secondary">
- {row.after - row.before > 0 ? `+${row.after - row.before}` : row.after - row.before}
- </td>
- </tr>
- ))}
- </tbody>
- </table>
- </div>
- </Card>
- )}
- </div>
+ <section className="mt-6">
+ <SectionHeading title="Before / after counts" />
+ <DataTable
+ caption="Before / after counts"
+ rows={preview.beforeAfterCounts}
+ rowKey={row => row.label}
+ emptyMessage="No before/after counts were returned for this preview (0)."
+ columns={[
+ {
+ key: 'count',
+ header: 'Count',
+ render: row => <span className="font-medium text-text-primary">{row.label}</span>,
+ },
+ { key: 'before', header: 'Before', numeric: true, render: row => row.before },
+ { key: 'after', header: 'After (hypothetical)', numeric: true, render: row => row.after },
+ {
+ key: 'change',
+ header: 'Change',
+ numeric: true,
+ render: row => (row.after - row.before > 0 ? `+${row.after - row.before}` : row.after - row.before),
+ },
+ ]}
+ />
+ </section>
 
- <div className="mt-6">
- <h3 className="text-sm font-semibold text-text-primary m-0 mb-3">
- Materiality distribution (arrangements)
- </h3>
- {distributionRows.length === 0 ? (
- <Card className="p-6">
- <p className="text-sm text-text-secondary m-0">
- No materiality distribution was recorded for this preview (0 arrangements in every
- materiality).
- </p>
- </Card>
- ) : (
- <Card>
- <div className="overflow-x-auto">
- <table className="w-full text-sm">
- <thead>
- <tr className="border-b border-border-subtle text-left">
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">Materiality</th>
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">Before</th>
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">After (hypothetical)</th>
- </tr>
- </thead>
- <tbody>
- {distributionRows.map(row => (
- <tr key={row.materiality} className="border-b border-border-subtle last:border-0">
- <td className="px-5 py-3.5 font-medium text-text-primary">{row.materiality}</td>
- <td className="px-5 py-3.5 text-text-secondary">{row.before}</td>
- <td className="px-5 py-3.5 text-text-secondary">{row.after}</td>
- </tr>
- ))}
- </tbody>
- </table>
- </div>
- </Card>
- )}
- </div>
+ <section className="mt-6">
+ <SectionHeading title="Materiality distribution (arrangements)" />
+ <DataTable
+ caption="Materiality distribution (arrangements)"
+ rows={distributionRows}
+ rowKey={row => row.materiality}
+ emptyMessage="No materiality distribution was recorded for this preview (0 arrangements in every materiality)."
+ columns={[
+ {
+ key: 'materiality',
+ header: 'Materiality',
+ render: row => <span className="font-medium text-text-primary">{row.materiality}</span>,
+ },
+ { key: 'before', header: 'Before', numeric: true, render: row => row.before },
+ { key: 'after', header: 'After (hypothetical)', numeric: true, render: row => row.after },
+ ]}
+ />
+ </section>
 
  <EffectsSection
  title="Direct effects"
@@ -806,34 +755,26 @@ export function SimulatorWorkspace() {
  effects={preview.downstreamEffects}
  />
 
- <Card className="p-6 mt-6">
- <h3 className="text-sm font-semibold text-text-primary m-0 mb-3">
- Unchanged counts
- </h3>
- <p className="text-sm text-text-secondary mt-0 mb-3">
- Recorded counts this hypothetical change does not touch.
- </p>
- <CountsGrid counts={preview.unchangedCounts} />
- </Card>
+ <section className="mt-6">
+ <SectionHeading
+ title="Unchanged counts"
+ description="Recorded counts this hypothetical change does not touch."
+ />
+ <CountsGrid counts={preview.unchangedCounts} label="Unchanged counts" />
+ </section>
 
- <Card className="p-6 mt-4">
- <h3 className="text-sm font-semibold text-text-primary m-0 mb-3">
- Excluded from this preview
- </h3>
- <p className="text-sm text-text-secondary mt-0 mb-3">
- These records exist but are not confirmed and active, so they are counted here with the
- reason and never included in the effects above.
- </p>
- <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
- {EXCLUDED_LABELS.map(({ field, label }) => (
- <div key={field}>
- <p className="text-lg font-semibold text-text-primary m-0">
- {preview.excluded[field]}
- </p>
- <p className="text-xs text-text-secondary m-0">{label}</p>
- </div>
- ))}
- </div>
+ <section className="mt-6">
+ <SectionHeading
+ title="Excluded from this preview"
+ description="These records exist but are not confirmed and active, so they are counted here with the reason and never included in the effects above."
+ />
+ <MetricStrip
+ ariaLabel="Excluded from this preview"
+ items={EXCLUDED_LABELS.map(({ field, label }) => ({
+ label,
+ value: preview.excluded[field],
+ }))}
+ />
  {preview.excluded.notes.length > 0 && (
  <ul className="text-sm text-text-secondary mt-4 mb-0 pl-5">
  {preview.excluded.notes.map((note, index) => (
@@ -841,7 +782,7 @@ export function SimulatorWorkspace() {
  ))}
  </ul>
  )}
- </Card>
+ </section>
  </div>
  )}
  </>

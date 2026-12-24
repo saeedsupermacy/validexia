@@ -1,10 +1,11 @@
 // src/features/vendors/BusinessImpactSection.tsx
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { 
  Briefcase, Database, DollarSign, ShieldAlert, Clock, 
- RefreshCw, Server, FileText, X 
+ RefreshCw, Server, FileText 
 } from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardContent, Button } from '../../shared/ui/core';
+import { Button } from '../../shared/ui/core';
+import { SectionHeading, StatusChip, DataTable, DetailDrawer, MetadataList } from '../../shared/ui/ledger';
 
 export interface BusinessImpactDimension {
  id: string;
@@ -115,160 +116,102 @@ const DEFAULT_BUSINESS_IMPACT_MODEL: BusinessImpactModel = {
 export function BusinessImpactSection({ model = DEFAULT_BUSINESS_IMPACT_MODEL }: { model?: BusinessImpactModel }) {
  const [selectedDimension, setSelectedDimension] = useState<BusinessImpactDimension | null>(null);
 
- useEffect(() => {
- const handleKeyDown = (e: KeyboardEvent) => {
- if (e.key === 'Escape' && selectedDimension) {
- setSelectedDimension(null);
- }
- };
- document.addEventListener('keydown', handleKeyDown);
- return () => document.removeEventListener('keydown', handleKeyDown);
- }, [selectedDimension]);
-
- const getSeverityBadge = (severity: BusinessImpactDimension['severity']) => {
+ const getSeverityChip = (severity: BusinessImpactDimension['severity']) => {
  switch (severity) {
- case 'Critical':
- return <span className="px-2 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-risk-critical/10 text-risk-critical ">Critical</span>;
- case 'High':
- return <span className="px-2 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-risk-high/10 text-risk-high ">High</span>;
- case 'Moderate':
- return <span className="px-2 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-status-warning/10 text-status-warning ">Moderate</span>;
- case 'Low':
- return <span className="px-2 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-status-success/10 text-status-success ">Low</span>;
+ case 'Critical': return <StatusChip label="Critical" tone="critical" />;
+ case 'High': return <StatusChip label="High" tone="high" />;
+ case 'Moderate': return <StatusChip label="Moderate" tone="moderate" />;
+ case 'Low': return <StatusChip label="Low" tone="low" />;
  }
  };
 
  return (
- <Card className="shadow-sm overflow-hidden border-border-strong">
- <CardHeader className="bg-surface border-b border-border px-6 py-4 flex flex-row items-center justify-between">
- <div className="flex items-center gap-2.5">
- <div aria-hidden="true" className="w-8 h-8 rounded-lg bg-info/10 border border-info/20 flex items-center justify-center text-info">
- <Briefcase size={18} />
- </div>
- <div>
- <CardTitle className="text-base font-semibold text-text-primary">Business Impact & Enterprise Coupling</CardTitle>
- <p className="text-xs text-text-secondary mt-0.5">Structured operational, financial, and regulatory exposure dimensions</p>
- </div>
- </div>
- <span className="text-xs font-semibold uppercase tracking-wider px-2.5 py-1 rounded bg-risk-critical/10 text-risk-critical ">
- {model.overallImpactTier}
- </span>
- </CardHeader>
-
- <CardContent className="p-6 space-y-6 bg-surface">
- 
- {/* Summary Rationale */}
- <div className="bg-surface-hover/60 border border-border p-4 rounded-md space-y-1">
- <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">Impact Synthesis</span>
- <p className="text-sm font-semibold text-text-primary leading-relaxed m-0">
+ <section>
+ <SectionHeading
+ title="Business impact & enterprise coupling"
+ description="Structured operational, financial, and regulatory exposure dimensions"
+ actions={<StatusChip label={model.overallImpactTier} tone="critical" />}
+ />
+ <div className="border border-border bg-surface rounded-md p-4 space-y-4">
+ <div className="border-l-2 border-border-strong pl-3 space-y-1">
+ <span className="text-xs font-medium text-text-tertiary">Impact synthesis</span>
+ <p className="text-sm font-medium text-text-primary leading-relaxed m-0">
  "{model.summaryRationale}"
  </p>
  </div>
 
- {/* 8 Structured Dimensions Grid */}
- <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
- {model.dimensions.map((dim) => (
- <div 
- key={dim.id}
- onClick={() => setSelectedDimension(dim)}
- onKeyDown={(e) => {
- if (e.key === 'Enter' || e.key === ' ') {
- e.preventDefault();
- setSelectedDimension(dim);
- }
- }}
- tabIndex={0}
- role="button"
- aria-label={`Inspect business impact dimension ${dim.label}: ${dim.headline}`}
- className="p-4 rounded-md border border-border bg-base flex flex-col justify-between space-y-3 cursor-pointer hover:border-info transition-all group focus:outline-none focus:ring-2 focus:ring-info"
- >
- <div className="flex items-start justify-between gap-2">
- <div className="flex items-center gap-2">
- <div aria-hidden="true" className="w-7 h-7 rounded-lg bg-surface border border-border-strong flex items-center justify-center shrink-0">
- {dim.icon}
- </div>
- <span className="text-xs font-semibold text-text-primary">{dim.label}</span>
- </div>
- {getSeverityBadge(dim.severity)}
- </div>
-
- <div className="space-y-1">
- <p className="text-xs font-semibold text-text-primary line-clamp-1 group-hover:text-info transition-colors m-0">
- {dim.headline}
- </p>
- <div className="flex items-center justify-between text-xs font-mono text-text-tertiary pt-1 border-t border-border-subtle">
- <span>{dim.metricLabel}:</span>
- <strong className="text-text-primary font-semibold">{dim.metricValue}</strong>
- </div>
- </div>
- </div>
- ))}
- </div>
-
- {/* Inspectable Drawer / Modal when a dimension is clicked */}
- {selectedDimension && (
- <div 
- role="dialog"
- aria-modal="true"
- aria-labelledby="business-impact-modal-title"
- className="fixed inset-0 bg-base/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200"
- onClick={() => setSelectedDimension(null)}
- >
- <div className="bg-surface border border-border-strong rounded-md shadow-2xl max-w-lg w-full p-6 space-y-5" onClick={(e) => e.stopPropagation()}>
- <div className="flex items-center justify-between border-b border-border pb-4">
- <div className="flex items-center gap-2.5">
- <div aria-hidden="true" className="w-8 h-8 rounded-lg bg-surface border border-border-strong flex items-center justify-center">
- {selectedDimension.icon}
- </div>
- <div>
- <h3 id="business-impact-modal-title" className="text-base font-semibold text-text-primary m-0">{selectedDimension.label}</h3>
- <p className="text-xs text-text-secondary m-0">Detailed operational exposure analysis</p>
- </div>
- </div>
- <button 
- type="button"
- onClick={() => setSelectedDimension(null)}
- aria-label="Close dimension inspector"
- className="w-8 h-8 rounded-full bg-surface-hover flex items-center justify-center text-text-tertiary hover:text-text-primary transition-colors focus:outline-none focus:ring-2 focus:ring-info"
- >
- <X aria-hidden="true" size={16} />
+ <DataTable
+ caption="Business impact dimensions"
+ rows={model.dimensions}
+ rowKey={(dim) => dim.id}
+ onRowClick={(dim) => setSelectedDimension(dim)}
+ rowLabel={(dim) => `Inspect business impact dimension ${dim.label}: ${dim.headline}`}
+ columns={[
+ {
+ key: 'dimension',
+ header: 'Dimension',
+ render: (dim) => (
+ <span className="inline-flex items-center gap-2">
+ <span aria-hidden="true" className="shrink-0">{dim.icon}</span>
+ <button type="button" onClick={(e) => { e.stopPropagation(); setSelectedDimension(dim); }} className="text-sm font-medium text-text-primary hover:text-accent focus:outline-none focus:ring-2 focus:ring-info rounded text-left">
+ {dim.label}
  </button>
+ </span>
+ ),
+ },
+ {
+ key: 'headline',
+ header: 'Headline',
+ render: (dim) => <span className="text-sm text-text-primary">{dim.headline}</span>,
+ },
+ {
+ key: 'metric',
+ header: 'Metric',
+ render: (dim) => (
+ <span className="text-xs font-mono text-text-tertiary">
+ {dim.metricLabel}: <strong className="text-text-primary font-medium">{dim.metricValue}</strong>
+ </span>
+ ),
+ },
+ {
+ key: 'severity',
+ header: 'Severity',
+ render: (dim) => getSeverityChip(dim.severity),
+ },
+ ]}
+ />
  </div>
 
- <div className="space-y-4 text-xs">
- <div className="flex items-center justify-between bg-base p-3 rounded-md border border-border">
- <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">Severity Level</span>
- {getSeverityBadge(selectedDimension.severity)}
- </div>
-
+ <DetailDrawer
+ open={selectedDimension !== null}
+ title={selectedDimension?.label ?? ''}
+ reference="Detailed operational exposure analysis"
+ onClose={() => setSelectedDimension(null)}
+ >
+ {selectedDimension && (
+ <div className="space-y-4">
+ <MetadataList items={[
+ { term: 'Severity level', value: getSeverityChip(selectedDimension.severity) },
+ { term: selectedDimension.metricLabel, value: <span className="font-mono">{selectedDimension.metricValue}</span> },
+ ]} />
  <div className="space-y-1.5">
- <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block">Key Finding</span>
- <p className="text-sm font-semibold text-text-primary m-0">{selectedDimension.headline}</p>
+ <span className="text-xs font-medium text-text-tertiary block">Key finding</span>
+ <p className="text-sm font-medium text-text-primary m-0">{selectedDimension.headline}</p>
  </div>
-
  <div className="space-y-1.5">
- <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block">Operational Impact Analysis</span>
- <p className="text-sm text-text-secondary leading-relaxed bg-surface-hover p-4 rounded-md border border-border font-medium m-0">
+ <span className="text-xs font-medium text-text-tertiary block">Operational impact analysis</span>
+ <p className="text-sm text-text-secondary leading-relaxed m-0">
  {selectedDimension.detailedAnalysis}
  </p>
  </div>
-
- <div className="flex items-center justify-between bg-base p-3.5 rounded-md border border-border font-mono text-xs">
- <span className="text-text-tertiary">{selectedDimension.metricLabel}:</span>
- <strong className="text-text-primary font-semibold">{selectedDimension.metricValue}</strong>
- </div>
- </div>
-
- <div className="pt-2 border-t border-border flex justify-end">
+ <div className="pt-3 border-t border-border flex justify-end">
  <Button type="button" size="sm" onClick={() => setSelectedDimension(null)}>
  Close Inspector
  </Button>
  </div>
  </div>
- </div>
  )}
-
- </CardContent>
- </Card>
+ </DetailDrawer>
+ </section>
  );
 }
