@@ -1,10 +1,10 @@
 // src/features/integrations/IntegrationsWorkspace.tsx
 import { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import {
- CheckCircle2, AlertTriangle, XCircle, Settings, Shield, Lock, Cpu, Database, FileText, MessageSquare, Ticket, ShoppingBag, X, ArrowRight
+ Shield, Lock, Cpu, Database, FileText, MessageSquare, Ticket, ShoppingBag, ArrowRight
 } from 'lucide-react';
-import { Card, CardContent, Button, SectionLabel} from '../../shared/ui/core';
+import { Button } from '../../shared/ui/core';
+import { DataTable, DetailDrawer, FilterBar, MetadataList, PageHeader, StatusChip } from '../../shared/ui/ledger';
 import { NetworkErrorBanner, PermissionErrorModal, ExpiredSessionModal } from '../../shared/ui/ErrorStates';
 
 export type IntegrationCategory = 
@@ -147,29 +147,26 @@ export function IntegrationsWorkspace() {
  return item.category === selectedCategory;
  });
 
- const getStatusBadge = (status: ConnectionStatus) => {
+ const getStatusChip = (status: ConnectionStatus) => {
  switch (status) {
- case 'Connected':
- return <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-status-success/10 text-status-success "><CheckCircle2 aria-hidden="true" size={12} /> Connected</span>;
- case 'Needs attention':
- return <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-status-warning/10 text-status-warning "><AlertTriangle aria-hidden="true" size={12} /> Needs attention</span>;
- case 'Not connected':
- return <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-surface-hover text-text-tertiary border border-border-subtle"><XCircle aria-hidden="true" size={12} /> Not connected</span>;
- case 'Configuration':
- return <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-info/10 text-info"><Settings aria-hidden="true" size={12} /> Configuration</span>;
+ case 'Connected': return <StatusChip tone="low" label="Connected" />;
+ case 'Needs attention': return <StatusChip tone="moderate" label="Needs attention" />;
+ case 'Not connected': return <StatusChip tone="neutral" label="Not connected" />;
+ case 'Configuration': return <StatusChip tone="info" label="Configuration" />;
  }
  };
 
  const getCategoryIcon = (category: IntegrationCategory) => {
+ const cls = 'text-text-secondary shrink-0';
  switch (category) {
- case 'Identity': return <Lock aria-hidden="true" size={16} className="text-info" />;
- case 'Procurement': return <ShoppingBag aria-hidden="true" size={16} className="text-accent" />;
- case 'Ticketing': return <Ticket aria-hidden="true" size={16} className="text-status-success" />;
- case 'Communication': return <MessageSquare aria-hidden="true" size={16} className="text-risk-high" />;
- case 'Security': return <Shield aria-hidden="true" size={16} className="text-risk-critical" />;
- case 'GRC': return <Cpu aria-hidden="true" size={16} className="text-accent" />;
- case 'Contracts': return <FileText aria-hidden="true" size={16} className="text-risk-moderate" />;
- case 'Data sources': return <Database aria-hidden="true" size={16} className="text-status-info" />;
+ case 'Identity': return <Lock aria-hidden="true" size={16} strokeWidth={1.5} className={cls} />;
+ case 'Procurement': return <ShoppingBag aria-hidden="true" size={16} strokeWidth={1.5} className={cls} />;
+ case 'Ticketing': return <Ticket aria-hidden="true" size={16} strokeWidth={1.5} className={cls} />;
+ case 'Communication': return <MessageSquare aria-hidden="true" size={16} strokeWidth={1.5} className={cls} />;
+ case 'Security': return <Shield aria-hidden="true" size={16} strokeWidth={1.5} className={cls} />;
+ case 'GRC': return <Cpu aria-hidden="true" size={16} strokeWidth={1.5} className={cls} />;
+ case 'Contracts': return <FileText aria-hidden="true" size={16} strokeWidth={1.5} className={cls} />;
+ case 'Data sources': return <Database aria-hidden="true" size={16} strokeWidth={1.5} className={cls} />;
  }
  };
 
@@ -184,169 +181,131 @@ export function IntegrationsWorkspace() {
  {showPermissionModal && <PermissionErrorModal onClose={() => setShowPermissionModal(false)} />}
  {showSessionExpired && <ExpiredSessionModal onReauth={() => setShowSessionExpired(false)} />}
 
- {/* Header */}
- <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 ledger-rule pb-4">
- <div>
- <SectionLabel>Administration</SectionLabel>
- <h1 className="text-page-title">Enterprise Integrations Hub</h1>
- <p className="text-body-secondary mt-1">
- Manage connectors across identity providers, ticketing systems, GRC repositories, and data sources.
- </p>
- </div>
- </div>
+ <PageHeader
+ title="Enterprise Integrations Hub"
+ description="Manage connectors across identity providers, ticketing systems, GRC repositories, and data sources."
+ />
 
- {/* Category Filter Pills */}
- <div className="flex items-center gap-2 overflow-x-auto py-1 px-0.5 -mx-0.5 pb-2" role="group" aria-label="Integration Category Filters">
+ <FilterBar
+ chips={selectedCategory !== 'All' ? [{ label: `Category: ${selectedCategory}`, onRemove: () => setSelectedCategory('All') }] : []}
+ onClearAll={() => setSelectedCategory('All')}
+ >
+ <div className="flex items-center gap-2 overflow-x-auto py-1" role="group" aria-label="Integration Category Filters">
  {['All', 'Identity', 'Procurement', 'Ticketing', 'Communication', 'Security', 'GRC', 'Contracts', 'Data sources'].map(cat => (
  <button
  key={cat}
  type="button"
  onClick={() => setSelectedCategory(cat)}
- className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors focus:outline-none focus:ring-2 focus:ring-info ${
- selectedCategory === cat 
- ? 'bg-surface-hover text-text-primary font-semibold shadow-sm' 
- : 'bg-surface border border-border text-text-secondary hover:bg-surface-hover'
+ aria-pressed={selectedCategory === cat}
+ className={`px-3 py-1.5 rounded-md border text-sm font-medium whitespace-nowrap transition-colors focus:outline-none focus:ring-2 focus:ring-info ${
+ selectedCategory === cat
+ ? 'bg-interactive text-text-primary border-border-strong'
+ : 'bg-surface border-border text-text-secondary hover:bg-surface-hover'
  }`}
  >
  {cat}
  </button>
  ))}
  </div>
+ </FilterBar>
 
- {/* Integration Cards Grid */}
- <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
- {filteredIntegrations.map(integration => (
- <Card 
- key={integration.id}
- onClick={() => setSelectedIntegration(integration)}
- onKeyDown={(e) => {
- if (e.key === 'Enter' || e.key === ' ') {
- e.preventDefault();
- setSelectedIntegration(integration);
- }
- }}
- tabIndex={0}
- role="button"
- aria-label={`Configure integration ${integration.name}`}
- className="cursor-pointer transition-all hover:border-border-strong hover:shadow-md shadow-sm flex flex-col justify-between focus:outline-none focus:ring-2 focus:ring-info"
- >
- <CardContent className="p-6 space-y-4">
- <div className="flex items-start justify-between">
+ <DataTable
+ caption="Enterprise integrations"
+ rows={filteredIntegrations}
+ rowKey={integration => integration.id}
+ onRowClick={integration => setSelectedIntegration(integration)}
+ rowLabel={integration => `Configure integration ${integration.name}`}
+ columns={[
+ {
+ key: 'integration', header: 'Integration',
+ render: integration => (
  <div className="flex items-center gap-2.5">
- <div aria-hidden="true" className="p-2.5 rounded-md bg-base border border-border">
  {getCategoryIcon(integration.category)}
- </div>
  <div>
- <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block">
- {integration.category}
+ <span className="font-medium text-text-primary">{integration.name}</span>
+ <p className="text-xs text-text-tertiary m-0">{integration.category}</p>
+ </div>
+ </div>
+ ),
+ },
+ {
+ key: 'description', header: 'Description',
+ render: integration => <span className="text-text-secondary">{integration.description}</span>,
+ },
+ {
+ key: 'status', header: 'Status',
+ render: integration => getStatusChip(integration.status),
+ },
+ {
+ key: 'auth', header: 'Auth Type',
+ render: integration => <span className="font-mono text-xs text-text-primary">{integration.authType}</span>,
+ },
+ {
+ key: 'sync', header: 'Last Sync',
+ render: integration => <span className="font-mono text-xs text-text-secondary">{integration.lastSync ?? '—'}</span>,
+ },
+ {
+ key: 'backend', header: 'Backend',
+ render: integration => (
+ <span className="text-xs font-mono text-text-tertiary">
+ {integration.backendSupported ? 'Live API Ready' : 'Dev Placeholder'}
  </span>
- <h3 className="text-sm font-semibold text-text-primary mt-0.5 m-0">{integration.name}</h3>
- </div>
- </div>
- </div>
-
- <p className="text-xs text-text-secondary leading-relaxed line-clamp-2 m-0">
- {integration.description}
- </p>
-
- <div className="space-y-2 pt-2 border-t border-border-subtle text-xs">
- <div className="flex items-center justify-between">
- <span className="text-text-tertiary font-mono">Status:</span>
- {getStatusBadge(integration.status)}
- </div>
-
- <div className="flex items-center justify-between font-mono">
- <span className="text-text-tertiary">Auth Type:</span>
- <span className="text-text-primary font-medium">{integration.authType}</span>
- </div>
-
- {integration.lastSync && (
- <div className="flex items-center justify-between font-mono">
- <span className="text-text-tertiary">Last Sync:</span>
- <span className="text-text-secondary">{integration.lastSync}</span>
- </div>
- )}
- </div>
- </CardContent>
-
- <div className="px-6 py-3 bg-surface-hover/30 border-t border-border flex items-center justify-between text-xs">
- <span className="text-xs font-mono font-semibold text-text-tertiary">
- {integration.backendSupported ? '🟢 Live API Ready' : '🟡 Dev Placeholder'}
- </span>
- <span className="font-semibold text-info flex items-center gap-1 group-hover:underline">
- Configure <ArrowRight aria-hidden="true" size={12} />
- </span>
- </div>
- </Card>
- ))}
- </div>
-
- {/* Configuration Modal */}
- {selectedIntegration && createPortal(
- <div 
- role="dialog"
- aria-modal="true"
- aria-labelledby="integration-modal-title"
- className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4 animate-in fade-in duration-200"
- >
- <div className="bg-surface rounded-md max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-none dark:shadow-none p-6 space-y-6">
- 
- <div className="flex items-start justify-between border-b border-border pb-4">
- <div className="flex items-center gap-3">
- <div aria-hidden="true" className="p-3 rounded-md bg-base border border-border">
- {getCategoryIcon(selectedIntegration.category)}
- </div>
- <div>
- <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">{selectedIntegration.category} Connector</span>
- <h2 id="integration-modal-title" className="text-base font-semibold text-text-primary mt-0.5 m-0">{selectedIntegration.name}</h2>
- </div>
- </div>
- <button 
+ ),
+ },
+ {
+ key: 'action', header: 'Actions',
+ render: integration => (
+ <button
  type="button"
- onClick={() => setSelectedIntegration(null)} 
- className="p-1.5 rounded-lg hover:bg-surface-hover text-text-tertiary hover:text-text-primary transition-colors focus:outline-none focus:ring-2 focus:ring-info"
- aria-label="Close configuration modal"
+ onClick={(e) => { e.stopPropagation(); setSelectedIntegration(integration); }}
+ aria-label={`Configure integration ${integration.name}`}
+ className="inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline focus:outline-none focus:ring-2 focus:ring-info rounded-md px-1"
  >
- <X aria-hidden="true" size={18} />
+ Configure <ArrowRight aria-hidden="true" size={16} strokeWidth={1.5} />
  </button>
- </div>
+ ),
+ },
+ ]}
+ />
 
- <div className="space-y-4 text-xs">
+ <DetailDrawer
+ open={selectedIntegration !== null}
+ title={selectedIntegration?.name ?? ''}
+ reference={selectedIntegration ? `${selectedIntegration.category} Connector` : undefined}
+ onClose={() => setSelectedIntegration(null)}
+ >
+ {selectedIntegration && (
+ <div className="space-y-4 text-sm">
+ <div className="flex items-center gap-2.5">
+ {getCategoryIcon(selectedIntegration.category)}
  <p className="text-text-secondary leading-relaxed m-0">{selectedIntegration.description}</p>
+ </div>
 
- <div className="p-4 bg-base border border-border rounded-md space-y-3 font-mono">
- <div className="flex justify-between items-center text-xs">
- <span className="text-text-tertiary">Connection State:</span>
- {getStatusBadge(selectedIntegration.status)}
- </div>
- <div className="flex justify-between items-center text-xs">
- <span className="text-text-tertiary">Sign-in method:</span>
- <span className="text-text-primary font-semibold">{selectedIntegration.authType}</span>
- </div>
- <div className="flex justify-between items-center text-xs">
- <span className="text-text-tertiary">Status:</span>
- <span className={selectedIntegration.backendSupported ? 'text-status-success font-semibold' : 'text-status-warning font-semibold'}>
+ <MetadataList items={[
+ { term: 'Connection State', value: getStatusChip(selectedIntegration.status) },
+ { term: 'Sign-in method', value: <span className="font-mono text-xs font-medium">{selectedIntegration.authType}</span> },
+ { term: 'Status', value: (
+ <span className={selectedIntegration.backendSupported ? 'text-status-success font-medium' : 'text-status-warning font-medium'}>
  {selectedIntegration.backendSupported ? 'Simulated' : 'Development Placeholder'}
  </span>
- </div>
- </div>
+ ) },
+ ]} />
 
  {!selectedIntegration.backendSupported && (
- <div className="p-3 bg-risk-moderate/10 border border-risk-moderate/25 rounded-lg text-risk-moderate text-xs">
+ <div className="p-3 border border-status-warning rounded-md text-text-secondary text-sm">
  <strong>Note:</strong> This connector is currently a development placeholder. Live ingestion endpoints for this service are not yet active in the current backend release.
  </div>
  )}
 
  <div className="space-y-1.5 pt-2">
- <label htmlFor="integrationWebhookInput" className="font-semibold uppercase tracking-wider text-xs text-text-tertiary block">API Endpoint / Webhook URL</label>
- <input 
+ <label htmlFor="integrationWebhookInput" className="text-xs font-medium text-text-secondary block">API Endpoint / Webhook URL</label>
+ <input
  id="integrationWebhookInput"
- type="text" 
- readOnly 
+ type="text"
+ readOnly
  value={`https://api.validexia.io/v1/integrations/${selectedIntegration.id}/webhook`}
- className="w-full bg-base border border-border rounded-lg px-3 py-2 text-xs font-mono text-text-secondary focus:outline-none focus:ring-2 focus:ring-info"
+ className="w-full bg-base border border-border rounded-md px-3 py-2 text-sm font-mono text-text-secondary focus:outline-none focus:ring-2 focus:ring-info"
  />
- </div>
  </div>
 
  <div className="flex items-center justify-between pt-4 border-t border-border">
@@ -357,10 +316,9 @@ export function IntegrationsWorkspace() {
  Save Configuration
  </Button>
  </div>
-
  </div>
- </div>
- , document.body)}
+ )}
+ </DetailDrawer>
 
  </div>
  );

@@ -1,7 +1,8 @@
 // src/features/arrangements/ArrangementsWorkspace.tsx
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ClipboardList, Download, FileText, Network, Pencil, Plus } from 'lucide-react';
-import { Button, Card, EmptyState, SectionLabel, StatusBadge } from '../../shared/ui/core';
+import { Button, EmptyState } from '../../shared/ui/core';
+import { DataTable, FilterBar, MetricStrip, PageHeader, StatusChip } from '../../shared/ui/ledger';
 import { Input, Textarea } from '../../shared/ui/forms';
 import { Dialog } from '../../shared/ui/Dialog';
 import { TableSkeleton } from '../../shared/ui/loading';
@@ -34,7 +35,7 @@ type FormState = { mode: 'create' } | { mode: 'edit'; arrangement: ApiArrangemen
 
 const UUID_PATTERN = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
-const selectCls = 'flex h-9 w-full rounded-md border border-border-strong bg-surface px-3 py-1 text-body shadow-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+const selectCls = 'flex h-9 w-full rounded-md border border-border-strong bg-surface px-3 py-1 text-body transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
 
 export function ArrangementsWorkspace() {
  const [arrangements, setArrangements] = useState<ApiArrangement[] | null>(null);
@@ -104,73 +105,71 @@ export function ArrangementsWorkspace() {
 
  return (
  <div>
- <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
- <div>
- <SectionLabel>Program</SectionLabel>
- <h1 className="text-xl font-semibold text-text-primary tracking-tight m-0">Arrangements Register</h1>
- <p className="text-sm text-text-secondary mt-1 m-0 max-w-xl">
- Every third-party arrangement your firm relies on, with the service it provides and your
- firm&apos;s own materiality determination for it — the register a firm maintains under the
- FCA&apos;s material third party reporting regime (PS26/2 / FG26/4). Materiality is your
- determination, recorded here; it is never calculated for you, and this register is not a
- regulatory submission.
- {tenant && <> Showing live data for <span className="font-medium text-text-primary">{tenant.tenantName}</span>.</>}
- </p>
- </div>
+ <PageHeader
+ reference={tenant ? `Showing live data for ${tenant.tenantName}` : undefined}
+ title="Arrangements Register"
+ description="Every third-party arrangement your firm relies on, with the service it provides and your firm's own materiality determination for it — the register a firm maintains under the FCA's material third party reporting regime (PS26/2 / FG26/4). Materiality is your determination, recorded here; it is never calculated for you, and this register is not a regulatory submission."
+ actions={(
  <Button type="button" variant="primary" onClick={() => setForm({ mode: 'create' })}>
- <Plus aria-hidden="true" size={14} strokeWidth={1.5} className="mr-1.5" /> Add arrangement
+ <Plus aria-hidden="true" size={16} strokeWidth={1.5} className="mr-1.5" /> Add arrangement
  </Button>
- </div>
+ )}
+ />
 
  {loading && arrangements === null && <TableSkeleton rows={5} cols={6} />}
 
  {!loading && loadError && arrangements === null && (
- <Card className="p-6" role="alert">
+ <div className="border border-border bg-surface rounded-md p-4" role="alert">
  <h2 className="text-sm font-semibold text-text-primary m-0">The arrangements register could not be loaded</h2>
  <p className="text-sm text-text-secondary mt-1">{loadError}</p>
  <Button type="button" variant="outline" size="sm" className="mt-4" onClick={() => load()}>
  Try again
  </Button>
- </Card>
+ </div>
  )}
 
  {arrangements !== null && (
  <>
  {staleError && (
- <Card className="p-4 mb-4 border-status-warning" role="alert">
+ <div className="border border-status-warning bg-surface rounded-md p-4 mb-4" role="alert">
  <p className="text-sm text-text-secondary m-0">
  The latest refresh failed ({staleError}). Showing the last successfully loaded data — it may be stale.
  <Button type="button" variant="outline" size="sm" className="ml-3" onClick={() => load()}>
  Retry
  </Button>
  </p>
- </Card>
+ </div>
  )}
 
  {vendorsUnavailable && (
- <Card className="p-4 mb-4 border-status-warning">
+ <div className="border border-status-warning bg-surface rounded-md p-4 mb-4">
  <p className="text-sm text-text-secondary m-0">
  Vendor names could not be loaded, so vendors are shown by short ID for now. The arrangements themselves loaded normally.
  <Button type="button" variant="outline" size="sm" className="ml-3" onClick={() => load()}>
  Retry
  </Button>
  </p>
- </Card>
+ </div>
  )}
 
- <div className="flex flex-wrap items-center gap-4 mb-4 text-sm text-text-secondary">
- <span><span className="font-semibold text-text-primary">{arrangements.length}</span> arrangements</span>
- <span><span className="font-semibold text-text-primary">{counts.material}</span> material</span>
- <span><span className="font-semibold text-text-primary">{counts.notMaterial}</span> not material</span>
- <span><span className="font-semibold text-text-primary">{counts.active}</span> active</span>
- <span className="ml-auto">
- <Button type="button" variant="outline" size="sm" onClick={exportCsv} disabled={visible.length === 0} aria-label="Export the visible arrangements as a CSV file">
- <Download aria-hidden="true" size={14} strokeWidth={1.5} className="mr-1.5" /> Export CSV ({visible.length})
- </Button>
- </span>
- </div>
-
- <div className="flex flex-wrap gap-3 mb-4">
+ <MetricStrip
+ ariaLabel="Arrangements register summary"
+ items={[
+ { label: 'Arrangements', value: arrangements.length },
+ { label: 'Material', value: counts.material, detail: `of ${arrangements.length}` },
+ { label: 'Not material', value: counts.notMaterial, detail: `of ${arrangements.length}` },
+ { label: 'Active', value: counts.active, detail: `of ${arrangements.length}` },
+ ]}
+ />
+ <div className="mt-4">
+ <FilterBar
+ chips={[
+ ...(filters.search ? [{ label: `Search: ${filters.search}`, onRemove: () => setFilters(f => ({ ...f, search: '' })) }] : []),
+ ...(filters.materiality !== 'all' ? [{ label: `Materiality: ${filters.materiality}`, onRemove: () => setFilters(f => ({ ...f, materiality: 'all' })) }] : []),
+ ...(filters.status !== 'all' ? [{ label: `Status: ${filters.status}`, onRemove: () => setFilters(f => ({ ...f, status: 'all' })) }] : []),
+ ]}
+ onClearAll={() => setFilters({ search: '', materiality: 'all', status: 'all' })}
+ >
  <div className="w-64">
  <Input
  type="search"
@@ -194,6 +193,12 @@ export function ArrangementsWorkspace() {
  <option value="Ended">Ended</option>
  </select>
  </div>
+ <span className="ml-auto">
+ <Button type="button" variant="outline" size="sm" onClick={exportCsv} disabled={visible.length === 0} aria-label="Export the visible arrangements as a CSV file">
+ <Download aria-hidden="true" size={16} strokeWidth={1.5} className="mr-1.5" /> Export CSV ({visible.length})
+ </Button>
+ </span>
+ </FilterBar>
  </div>
 
  {arrangements.length === 0 && !loadError ? (
@@ -206,67 +211,67 @@ export function ArrangementsWorkspace() {
  actionLabel="Add your first arrangement"
  onAction={() => setForm({ mode: 'create' })}
  />
- ) : visible.length === 0 ? (
- <Card className="p-6">
- <p className="text-sm text-text-secondary m-0">No arrangements match the current filters.</p>
- </Card>
  ) : (
- <Card>
- <div className="overflow-x-auto">
- <table className="w-full text-sm">
- <thead>
- <tr className="border-b border-border-subtle text-left">
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">Vendor</th>
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">Service / function</th>
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">Materiality</th>
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">Owner</th>
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">Status</th>
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">Last updated</th>
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary"><span className="sr-only">Actions</span></th>
- </tr>
- </thead>
- <tbody>
- {visible.map(arrangement => (
- <tr key={arrangement.id} className="border-b border-border-subtle last:border-0 hover:bg-surface-hover/50 transition-colors">
- <td className="px-5 py-3.5 font-medium text-text-primary">{vendorLabel(arrangement, names)}</td>
- <td className="px-5 py-3.5">
+ <DataTable
+ caption="Arrangements register"
+ rows={visible}
+ rowKey={arrangement => arrangement.id}
+ emptyMessage="No arrangements match the current filters."
+ columns={[
+ {
+ key: 'vendor', header: 'Vendor',
+ render: arrangement => <span className="font-medium text-text-primary">{vendorLabel(arrangement, names)}</span>,
+ },
+ {
+ key: 'service', header: 'Service / function',
+ render: arrangement => (
+ <>
  <span className="text-text-primary">{arrangement.serviceName}</span>
  {arrangement.businessFunction && <p className="text-xs text-text-secondary mt-0.5 m-0">{arrangement.businessFunction}</p>}
  {(arrangement.startDate || arrangement.endDate) && (
- <p className="text-xs text-text-tertiary mt-0.5 m-0">{formatDate(arrangement.startDate)} → {formatDate(arrangement.endDate)}</p>
+ <p className="text-xs text-text-tertiary mt-0.5 m-0 font-mono">{formatDate(arrangement.startDate)} → {formatDate(arrangement.endDate)}</p>
  )}
- </td>
- <td className="px-5 py-3.5">
- {arrangement.materiality === 'Material'
- ? <StatusBadge status="high" label="Material" />
- : <StatusBadge status="low" label="Not Material" />}
- </td>
- <td className="px-5 py-3.5 text-text-secondary">{ownerLabel(arrangement.ownerUserId)}</td>
- <td className="px-5 py-3.5">
- {arrangement.status === 'Active'
- ? <StatusBadge status="success" label="Active" />
- : <StatusBadge status="warning" label="Ended" />}
- </td>
- <td className="px-5 py-3.5 text-text-secondary whitespace-nowrap">{formatInstant(arrangement.updatedAt)}</td>
- <td className="px-5 py-3.5">
+ </>
+ ),
+ },
+ {
+ key: 'materiality', header: 'Materiality',
+ render: arrangement => arrangement.materiality === 'Material'
+ ? <StatusChip tone="high" label="Material" />
+ : <StatusChip tone="low" label="Not Material" />,
+ },
+ {
+ key: 'owner', header: 'Owner',
+ render: arrangement => <span className="text-text-secondary">{ownerLabel(arrangement.ownerUserId)}</span>,
+ },
+ {
+ key: 'status', header: 'Status',
+ render: arrangement => arrangement.status === 'Active'
+ ? <StatusChip tone="low" label="Active" />
+ : <StatusChip tone="moderate" label="Ended" />,
+ },
+ {
+ key: 'updated', header: 'Last updated',
+ render: arrangement => <span className="text-text-secondary whitespace-nowrap font-mono text-xs">{formatInstant(arrangement.updatedAt)}</span>,
+ },
+ {
+ key: 'actions', header: 'Actions',
+ render: arrangement => (
  <div className="flex items-center justify-end">
  <Button type="button" variant="ghost" size="sm" onClick={() => setDocumentsFor(arrangement)} aria-label={`Document evidence for ${arrangement.serviceName}`}>
- <FileText aria-hidden="true" size={14} strokeWidth={1.5} />
+ <FileText aria-hidden="true" size={16} strokeWidth={1.5} />
  </Button>
  <Button type="button" variant="ghost" size="sm" onClick={() => setFourthPartiesFor(arrangement)} aria-label={`Fourth parties for ${arrangement.serviceName}`}>
- <Network aria-hidden="true" size={14} strokeWidth={1.5} />
+ <Network aria-hidden="true" size={16} strokeWidth={1.5} />
  </Button>
  <Button type="button" variant="ghost" size="sm" onClick={() => setForm({ mode: 'edit', arrangement })} aria-label={`Edit ${arrangement.serviceName}`}>
- <Pencil aria-hidden="true" size={14} strokeWidth={1.5} />
+ <Pencil aria-hidden="true" size={16} strokeWidth={1.5} />
  </Button>
  </div>
- </td>
- </tr>
- ))}
- </tbody>
- </table>
- </div>
- </Card>
+ ),
+ },
+ ]}
+ />
  )}
  </>
  )}

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, Plus } from 'lucide-react';
-import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, SectionLabel, StatusBadge } from '../../shared/ui/core';
-import { MetricStrip } from '../../shared/ui/ledger';
+import { Button, EmptyState } from '../../shared/ui/core';
+import { DataTable, DecisionStamp, DetailDrawer, FilterBar, MetadataList, MetricStrip, PageHeader, SectionHeading, StatusChip } from '../../shared/ui/ledger';
 import { Input, Textarea } from '../../shared/ui/forms';
 import { Dialog } from '../../shared/ui/Dialog';
 import { showToast } from '../../shared/ui/toast';
@@ -40,25 +40,25 @@ import {
  * user-reported and are not verified; evidence never proves an event.
  */
 
-const selectCls = 'flex h-9 rounded-md border border-border-strong bg-surface px-3 py-1 text-body shadow-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+const selectCls = 'flex h-9 rounded-md border border-border-strong bg-surface px-3 py-1 text-body transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
 const labelCls = 'block text-xs font-medium text-text-secondary mb-1';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TERMINAL = ['RESOLVED', 'ACCEPTED', 'FALSE_POSITIVE'];
 
 function severityBadge(severity: string) {
- const status = severity === 'CRITICAL' ? 'critical'
+ const tone = severity === 'CRITICAL' ? 'critical'
  : severity === 'HIGH' ? 'high'
  : severity === 'MEDIUM' ? 'moderate'
- : severity === 'LOW' ? 'low' : 'warning';
- return <StatusBadge status={status} label={SEVERITY_LABELS[severity] ?? severity} />;
+ : severity === 'LOW' ? 'low' : 'moderate';
+ return <StatusChip tone={tone} label={SEVERITY_LABELS[severity] ?? severity} />;
 }
 
 function eventBadge(event: ApiRiskEvent) {
- const status = event.status === 'RESOLVED' ? 'success'
- : event.status === 'ACCEPTED' ? 'warning'
- : event.status === 'FALSE_POSITIVE' ? 'low'
+ const tone = event.status === 'RESOLVED' ? 'low'
+ : event.status === 'ACCEPTED' ? 'moderate'
+ : event.status === 'FALSE_POSITIVE' ? 'neutral'
  : event.status === 'NEW' ? 'critical' : 'info';
- return <StatusBadge status={status} label={EVENT_STATUS_LABELS[event.status] ?? event.status} />;
+ return <StatusChip tone={tone} label={EVENT_STATUS_LABELS[event.status] ?? event.status} />;
 }
 
 export function RiskEventsWorkspace() {
@@ -114,26 +114,33 @@ export function RiskEventsWorkspace() {
 
  return (
  <div className="space-y-6">
- <div className="flex flex-wrap items-start justify-between gap-4">
- <div>
- <SectionLabel>Risk Operations</SectionLabel>
- <h2 className="text-2xl font-semibold text-text-primary mt-1">Risk Events</h2>
- <p className="text-sm text-text-secondary mt-1 max-w-2xl">{HONEST_NOTICE}</p>
- </div>
- <Button onClick={() => setCreateOpen(true)}><Plus size={14} className="mr-1.5" /> Report event</Button>
- </div>
+ <PageHeader
+ reference="Risk Operations"
+ title="Risk Events"
+ description={HONEST_NOTICE}
+ actions={<Button onClick={() => setCreateOpen(true)}><Plus aria-hidden="true" size={16} strokeWidth={1.5} className="mr-1.5" /> Report event</Button>}
+ />
 
  <MetricStrip ariaLabel="Risk events summary" items={[
- { label: 'Events shown', value: events?.length ?? '—' },
- { label: 'Open', value: openCount, tone: openCount > 0 ? 'warning' : 'default' },
- { label: 'Unassessed severity', value: unassessed },
+ { label: 'Events shown', value: events?.length ?? '—', detail: 'matching filters' },
+ { label: 'Open', value: openCount, detail: `of ${events?.length ?? 0} shown`, tone: openCount > 0 ? 'warning' : 'default' },
+ { label: 'Unassessed severity', value: unassessed, detail: 'open events shown' },
  { label: 'Your role', value: <span className="capitalize text-base">{tenant?.role ?? '—'}</span> },
  ]} />
 
- <Card>
- <CardHeader><CardTitle>Portfolio</CardTitle></CardHeader>
- <CardContent>
- <div className="flex flex-wrap gap-3 mb-4">
+ <section>
+ <SectionHeading title="Portfolio" />
+ <FilterBar
+ chips={[
+ ...(statusFilter ? [{ label: `Status: ${EVENT_STATUS_LABELS[statusFilter] ?? statusFilter}`, onRemove: () => setStatusFilter('') }] : []),
+ ...(severityFilter ? [{ label: `Severity: ${SEVERITY_LABELS[severityFilter] ?? severityFilter}`, onRemove: () => setSeverityFilter('') }] : []),
+ ...(typeFilter ? [{ label: `Type: ${EVENT_TYPE_LABELS[typeFilter] ?? typeFilter}`, onRemove: () => setTypeFilter('') }] : []),
+ ...(sourceFilter ? [{ label: `Source: ${SOURCE_TYPE_LABELS[sourceFilter] ?? sourceFilter}`, onRemove: () => setSourceFilter('') }] : []),
+ ...(targetTypeFilter ? [{ label: `Target type: ${TARGET_TYPE_LABELS[targetTypeFilter] ?? targetTypeFilter}`, onRemove: () => setTargetTypeFilter('') }] : []),
+ ...(ownerFilter ? [{ label: 'Owner: Mine', onRemove: () => setOwnerFilter('') }] : []),
+ ]}
+ onClearAll={() => { setStatusFilter(''); setSeverityFilter(''); setTypeFilter(''); setSourceFilter(''); setTargetTypeFilter(''); setOwnerFilter(''); }}
+ >
  <label className="text-xs text-text-secondary">Status
  <select aria-label="Status filter" className={`${selectCls} mt-1`} value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
  <option value="">All statuses</option>
@@ -164,10 +171,8 @@ export function RiskEventsWorkspace() {
  <option value="">All owners</option>
  {tenant && <option value={tenant.userId}>Mine</option>}
  </select></label>
- </div>
+ </FilterBar>
 
- {error && <p className="text-sm text-risk-critical mb-4">{error}</p>}
- {events === null && <p className="text-sm text-text-secondary">Loading risk events…</p>}
  {events !== null && events.length === 0 && !error && (
  <EmptyState icon={AlertTriangle} title="No risk events"
  description="Risk events appear when a supported change happens to an actively monitored target, or when a user reports one."
@@ -175,46 +180,49 @@ export function RiskEventsWorkspace() {
  whyItsEmpty="No event matches the current filters, or none has been generated or reported yet."
  actionLabel="Report event" onAction={() => setCreateOpen(true)} />
  )}
- {events !== null && events.length > 0 && (
- <div className="overflow-x-auto">
- <table className="w-full text-sm">
- <thead><tr className="text-left text-xs text-text-secondary border-b border-border">
- <th className="py-2 pr-3">Event</th><th className="py-2 pr-3">Severity</th>
- <th className="py-2 pr-3">Source</th><th className="py-2 pr-3">Target</th>
- <th className="py-2 pr-3">Owner</th><th className="py-2 pr-3">Status</th>
- <th className="py-2 pr-3">Detected</th><th className="py-2 pr-3">Evidence</th>
- <th className="py-2" />
- </tr></thead>
- <tbody>
- {events.map(event => (
- <tr key={event.id} className="border-b border-border/60 hover:bg-surface-hover/40">
- <td className="py-3 pr-3">
- <p className="font-medium text-text-primary">{event.title}</p>
- <p className="text-xs text-text-secondary">
+ {!(events !== null && events.length === 0 && !error) && (
+ <DataTable
+ caption="Risk events register"
+ rows={events ?? []}
+ rowKey={event => event.id}
+ state={events === null ? 'loading' : error ? 'error' : 'ready'}
+ errorMessage={error ?? undefined}
+ columns={[
+ {
+ key: 'event', header: 'Event',
+ render: event => (
+ <>
+ <p className="font-medium text-text-primary m-0">{event.title}</p>
+ <p className="text-xs text-text-secondary m-0">
  {EVENT_TYPE_LABELS[event.eventType] ?? event.eventType}
  {event.findingTitle ? ` · finding: ${event.findingTitle}` : ''}
  {event.remediationTitle ? ` · remediation: ${event.remediationTitle}` : ''}
  </p>
- </td>
- <td className="py-3 pr-3">{severityBadge(event.severity)}</td>
- <td className="py-3 pr-3">{SOURCE_TYPE_LABELS[event.sourceType] ?? event.sourceType}</td>
- <td className="py-3 pr-3">
- <p>{event.targetLabel ?? event.targetId.slice(0, 8)}</p>
- <p className="text-xs text-text-secondary">{TARGET_TYPE_LABELS[event.targetType] ?? event.targetType}</p>
- </td>
- <td className="py-3 pr-3">{userLabel(event.ownerUserId, tenant)}</td>
- <td className="py-3 pr-3">{eventBadge(event)}</td>
- <td className="py-3 pr-3">{formatInstant(event.detectedAt)}</td>
- <td className="py-3 pr-3">{event.evidenceCount}</td>
- <td className="py-3"><Button size="sm" variant="outline" onClick={() => void openDetail(event.id)}>Open</Button></td>
- </tr>
- ))}
- </tbody>
- </table>
- </div>
+ </>
+ ),
+ },
+ { key: 'severity', header: 'Severity', render: event => severityBadge(event.severity) },
+ { key: 'source', header: 'Source', render: event => SOURCE_TYPE_LABELS[event.sourceType] ?? event.sourceType },
+ {
+ key: 'target', header: 'Target',
+ render: event => (
+ <>
+ {event.targetLabel
+ ? <p className="m-0">{event.targetLabel}</p>
+ : <p className="font-mono text-xs m-0">{event.targetId.slice(0, 8)}</p>}
+ <p className="text-xs text-text-secondary m-0">{TARGET_TYPE_LABELS[event.targetType] ?? event.targetType}</p>
+ </>
+ ),
+ },
+ { key: 'owner', header: 'Owner', render: event => userLabel(event.ownerUserId, tenant) },
+ { key: 'status', header: 'Status', render: event => eventBadge(event) },
+ { key: 'detected', header: 'Detected', render: event => <span className="font-mono text-xs whitespace-nowrap">{formatInstant(event.detectedAt)}</span> },
+ { key: 'evidence', header: 'Evidence', numeric: true, render: event => event.evidenceCount },
+ { key: 'actions', header: 'Actions', render: event => <Button size="sm" variant="outline" onClick={() => void openDetail(event.id)}>Open</Button> },
+ ]}
+ />
  )}
- </CardContent>
- </Card>
+ </section>
 
  {detail && tenant && (
  <EventDetail
@@ -411,41 +419,31 @@ function EventDetail({ detail, tenant, busy, setBusy, onChanged, onClose }: {
  };
 
  return (
- <Card>
- <CardHeader>
- <div className="flex flex-wrap items-start justify-between gap-3">
- <div>
- <CardTitle>{event.title}</CardTitle>
- <p className="text-xs text-text-secondary mt-1">
- {EVENT_TYPE_LABELS[event.eventType] ?? event.eventType}
- {' · '}{SOURCE_TYPE_LABELS[event.sourceType] ?? event.sourceType}
- {event.sourceAction ? ` · source action ${event.sourceAction}` : ''}
- {event.reporterUserId ? ` · reported by ${userLabel(event.reporterUserId, tenant)}` : ''}
- {' · target '}{event.targetLabel ?? event.targetId}
- {' ('}{TARGET_TYPE_LABELS[event.targetType] ?? event.targetType}{')'}
- </p>
- {event.findingTitle && <p className="text-xs text-text-secondary mt-1">Linked finding: {event.findingTitle}</p>}
- {event.remediationTitle && <p className="text-xs text-text-secondary mt-1">Linked remediation: {event.remediationTitle}</p>}
- <p className="text-xs text-text-secondary mt-1">
- Detected {formatInstant(event.detectedAt)}
- {event.observedAt ? ` · observed ${formatInstant(event.observedAt)}` : ''}
- {' · owner '}{userLabel(event.ownerUserId, tenant)}
- {event.submittedByUserId
- ? ` · submitted by ${userLabel(event.submittedByUserId, tenant)} (submission ${event.submissionVersion})`
- : ''}
- </p>
- </div>
+ <DetailDrawer open title={event.title} onClose={onClose}>
+ <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
  <div className="flex items-center gap-2">
  {severityBadge(event.severity)}
  {eventBadge(event)}
+ </div>
  <Button size="sm" variant="ghost" onClick={onClose}>Close</Button>
  </div>
- </div>
- </CardHeader>
- <CardContent>
- <div className="grid md:grid-cols-2 gap-6">
+ <MetadataList items={[
+ { term: 'Type', value: EVENT_TYPE_LABELS[event.eventType] ?? event.eventType },
+ { term: 'Source', value: SOURCE_TYPE_LABELS[event.sourceType] ?? event.sourceType },
+ ...(event.sourceAction ? [{ term: 'Source action', value: event.sourceAction }] : []),
+ ...(event.reporterUserId ? [{ term: 'Reported by', value: userLabel(event.reporterUserId, tenant) }] : []),
+ { term: 'Target', value: `${event.targetLabel ?? event.targetId} (${TARGET_TYPE_LABELS[event.targetType] ?? event.targetType})` },
+ ...(event.findingTitle ? [{ term: 'Linked finding', value: event.findingTitle }] : []),
+ ...(event.remediationTitle ? [{ term: 'Linked remediation', value: event.remediationTitle }] : []),
+ { term: 'Detected', value: <span className="font-mono text-xs">{formatInstant(event.detectedAt)}</span> },
+ ...(event.observedAt ? [{ term: 'Observed', value: <span className="font-mono text-xs">{formatInstant(event.observedAt)}</span> }] : []),
+ { term: 'Owner', value: userLabel(event.ownerUserId, tenant) },
+ ...(event.submittedByUserId ? [{ term: 'Submitted by', value: `${userLabel(event.submittedByUserId, tenant)} (submission ${event.submissionVersion})` }] : []),
+ ]} />
+ <div className="mt-6">
+ <div className="space-y-6">
  <div className="space-y-4">
- <h4 className="text-sm font-semibold">Event</h4>
+ <SectionHeading title="Event" />
  <div><label className={labelCls} htmlFor="evt-edit-title">Title</label>
  <Input id="evt-edit-title" value={title} onChange={e => setTitle(e.target.value)} /></div>
  <div><label className={labelCls} htmlFor="evt-edit-desc">Description</label>
@@ -478,12 +476,12 @@ function EventDetail({ detail, tenant, busy, setBusy, onChanged, onClose }: {
  </p>
  )}
 
- <h4 className="text-sm font-semibold pt-2">Assignment</h4>
+ <div className="pt-2"><SectionHeading title="Assignment" /></div>
  <div><label className={labelCls} htmlFor="evt-assign-owner">Owner user ID (blank unassigns; manager only)</label>
  <Input id="evt-assign-owner" value={assignOwner} disabled={!manager} onChange={e => setAssignOwner(e.target.value)} /></div>
  <Button size="sm" variant="outline" disabled={busy || terminal || !manager} onClick={assign}>Assign</Button>
 
- <h4 className="text-sm font-semibold pt-2">Decision</h4>
+ <div className="pt-2"><SectionHeading title="Decision" /></div>
  {!manager && <p className="text-sm text-text-secondary">Final decisions require an owner or admin role.</p>}
  {manager && selfBlocked && !terminal && (
  <p className="text-sm text-text-secondary">
@@ -518,13 +516,16 @@ function EventDetail({ detail, tenant, busy, setBusy, onChanged, onClose }: {
  </div>
 
  <div className="space-y-4">
- <h4 className="text-sm font-semibold">Decision history</h4>
+ <SectionHeading title="Decision history" />
  {detail.decisions.length === 0 && <p className="text-sm text-text-secondary">No decisions yet.</p>}
  {detail.decisions.map(decision => (
  <div key={decision.id} className="border-b border-border/60 pb-2">
- <p className="text-sm font-medium">{EVENT_DECISION_LABELS[decision.decisionType] ?? decision.decisionType}</p>
- <p className="text-xs text-text-secondary">
- {formatInstant(decision.decidedAt)} · {userLabel(decision.decidedByUserId, tenant)}
+ <DecisionStamp
+ label={EVENT_DECISION_LABELS[decision.decisionType] ?? decision.decisionType}
+ tone={decision.decisionType === 'RESOLVE' || decision.decisionType === 'ACCEPT_RISK' ? 'approved' : decision.decisionType === 'REOPEN' ? 'pending' : 'neutral'}
+ />
+ <p className="text-xs text-text-secondary mt-1.5">
+ <span className="font-mono">{formatInstant(decision.decidedAt)}</span> · {userLabel(decision.decidedByUserId, tenant)}
  {' · from '}{EVENT_STATUS_LABELS[decision.previousStatus] ?? decision.previousStatus}
  {' · submission '}{decision.submissionVersion}
  </p>
@@ -536,7 +537,7 @@ function EventDetail({ detail, tenant, busy, setBusy, onChanged, onClose }: {
  <div className="mt-6">
  <DocumentEvidenceSection targetType="RISK_EVENT" targetId={event.id} />
  </div>
- </CardContent>
- </Card>
+ </div>
+ </DetailDrawer>
  );
 }

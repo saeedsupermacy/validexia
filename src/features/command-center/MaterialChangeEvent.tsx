@@ -37,25 +37,25 @@ interface MaterialChangeEventProps {
 
 function getEventIcon(type: ChangeEventType) {
  switch (type) {
- case 'risk_change': return <Activity aria-hidden="true" size={15} strokeWidth={2} />;
- case 'evidence_change': return <FileCheck aria-hidden="true" size={15} strokeWidth={2} />;
- case 'certificate_expiry': return <AlertTriangle aria-hidden="true" size={15} strokeWidth={2} />;
- case 'assessment_change': return <FileCheck aria-hidden="true" size={15} strokeWidth={2} />;
- case 'monitoring_signal': return <ShieldAlert aria-hidden="true" size={15} strokeWidth={2} />;
- case 'dependency_change': return <Network aria-hidden="true" size={15} strokeWidth={2} />;
- case 'contract_obligation': return <Scale aria-hidden="true" size={15} strokeWidth={2} />;
- case 'remediation_status': return <Wrench aria-hidden="true" size={15} strokeWidth={2} />;
- default: return <Clock aria-hidden="true" size={15} strokeWidth={2} />;
+ case 'risk_change': return <Activity aria-hidden="true" size={16} strokeWidth={1.5} />;
+ case 'evidence_change': return <FileCheck aria-hidden="true" size={16} strokeWidth={1.5} />;
+ case 'certificate_expiry': return <AlertTriangle aria-hidden="true" size={16} strokeWidth={1.5} />;
+ case 'assessment_change': return <FileCheck aria-hidden="true" size={16} strokeWidth={1.5} />;
+ case 'monitoring_signal': return <ShieldAlert aria-hidden="true" size={16} strokeWidth={1.5} />;
+ case 'dependency_change': return <Network aria-hidden="true" size={16} strokeWidth={1.5} />;
+ case 'contract_obligation': return <Scale aria-hidden="true" size={16} strokeWidth={1.5} />;
+ case 'remediation_status': return <Wrench aria-hidden="true" size={16} strokeWidth={1.5} />;
+ default: return <Clock aria-hidden="true" size={16} strokeWidth={1.5} />;
  }
 }
 
-function getSeverityStyles(severity: ChangeSeverity) {
+function getSeverityDot(severity: ChangeSeverity) {
  switch (severity) {
- case 'critical': return 'bg-risk-critical ring-risk-critical/30';
- case 'high': return 'bg-risk-high ring-risk-high/30';
- case 'moderate': return 'bg-risk-moderate ring-risk-moderate/30';
- case 'low': return 'bg-status-info ring-status-info/30';
- case 'info': return 'bg-text-tertiary ring-border-strong';
+ case 'critical': return 'bg-risk-critical';
+ case 'high': return 'bg-risk-high';
+ case 'moderate': return 'bg-risk-moderate';
+ case 'low': return 'bg-status-info';
+ case 'info': return 'bg-text-tertiary';
  }
 }
 
@@ -71,36 +71,36 @@ const EVENT_DESTINATIONS: Record<string, 'risk-events' | 'evidence' | 'assessmen
 };
 
 export function MaterialChangeEvent({ event }: MaterialChangeEventProps) {
- const dotColorClass = getSeverityStyles(event.severity);
+ const dotColorClass = getSeverityDot(event.severity);
  const handleCardClick = () => {
  const dest = EVENT_DESTINATIONS[event.eventType] || 'risk-events';
  navigateTo(dest, { vendorName: event.objectName });
  };
 
  return (
- <div className="relative flex items-start gap-4 pb-6 last:pb-0 group">
- <div className="relative z-10 flex items-center justify-center w-8 h-8 rounded-full bg-surface border-2 border-border-strong shadow-sm shrink-0 mt-0.5 text-text-primary group-hover:border-info transition-colors">
+ <div className="flex items-start gap-3 border-b border-border-subtle py-3 last:border-b-0 group">
+ <span className="relative shrink-0 mt-0.5 text-text-secondary" aria-hidden="true">
  {getEventIcon(event.eventType)}
- <span aria-hidden="true" className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ring-2 ring-surface ${dotColorClass}`} />
- </div>
+ <span className={`absolute -top-0.5 -right-1 w-1.5 h-1.5 rounded-full ${dotColorClass}`} />
+ </span>
 
  <button
  type="button"
  onClick={handleCardClick}
- className="flex-1 text-left bg-surface border border-border rounded-md p-4 shadow-sm hover:border-info/50 hover:shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-info cursor-pointer"
- aria-label={`${event.changeSummary} for ${event.objectName}. View details.`}
+ className="flex-1 text-left hover:bg-surface-hover transition-colors focus:outline-none focus:ring-2 focus:ring-info cursor-pointer rounded-md px-2 py-1 -my-1"
+ aria-label={`${event.changeSummary} for ${event.objectName}. View details. Severity: ${event.severity}.`}
  >
  <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
  <div className="flex items-center gap-2">
- <span className="text-xs font-semibold text-text-primary tracking-wide uppercase">
+ <span className="text-xs font-medium text-text-primary">
  {event.objectName}
  </span>
  <span className="text-text-tertiary text-xs" aria-hidden="true">•</span>
- <span className="text-xs font-semibold text-text-tertiary uppercase tracking-wider">
+ <span className="text-xs text-text-tertiary">
  {event.objectType}
  </span>
  </div>
- <span className="text-xs font-mono text-text-tertiary tabular-nums bg-base px-2 py-0.5 rounded border border-border">
+ <span className="text-xs font-mono text-text-tertiary tabular-nums">
  {event.timestamp}
  </span>
  </div>
@@ -109,7 +109,7 @@ export function MaterialChangeEvent({ event }: MaterialChangeEventProps) {
  {event.changeSummary}
  </p>
 
- <p className="text-xs text-text-secondary leading-relaxed bg-base p-3 rounded-lg border border-border-subtle mb-3">
+ <p className="text-xs text-text-secondary leading-relaxed mb-2">
  <strong className="text-text-primary font-semibold">Context: </strong>
  {event.contextReason}
  </p>
@@ -117,11 +117,11 @@ export function MaterialChangeEvent({ event }: MaterialChangeEventProps) {
  {event.actionLabel && (
  <div className="flex items-center justify-end pt-2 border-t border-border-subtle">
  <span
- className="inline-flex items-center gap-1.5 text-xs font-semibold text-info"
+ className="inline-flex items-center gap-1.5 text-xs font-medium text-accent"
  aria-hidden="true"
  >
  <span>{event.actionLabel}</span>
- <ArrowUpRight aria-hidden="true" size={13} strokeWidth={2.25} />
+ <ArrowUpRight aria-hidden="true" size={16} strokeWidth={1.5} />
  </span>
  </div>
  )}

@@ -1,6 +1,7 @@
 // src/features/fourth-parties/ClaimActions.tsx
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '../../shared/ui/core';
+import { StatusChip } from '../../shared/ui/ledger';
 import { Dialog } from '../../shared/ui/Dialog';
 import { showToast } from '../../shared/ui/toast';
 import type { TenantContext } from '../../shared/api/session';
@@ -22,7 +23,7 @@ import { LatestRequestScope } from '../access-grants/latestRequest';
  */
 
 const inputCls =
- 'flex w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-body shadow-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+ 'flex w-full rounded border border-border-strong bg-surface px-3 py-2 text-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
 const labelCls = 'block text-xs font-semibold text-text-secondary mb-1';
 
 export interface ClaimActionsProps {
@@ -159,9 +160,10 @@ export function ClaimActions({
  return (
  <div className="space-y-2">
  <div className="flex flex-wrap items-center gap-2">
- <span className="text-xs font-semibold text-text-secondary">
- {confirmationBasis(status, activeEvidence)}
- </span>
+ <StatusChip
+ tone={status === 'CONFIRMED' ? 'low' : status === 'UNVERIFIED' ? 'moderate' : status === 'REVOKED' ? 'critical' : 'neutral'}
+ label={confirmationBasis(status, activeEvidence)}
+ />
  {canConfirm(tenant, createdByUserId, status) && (
  <Button variant="primary" size="sm" onClick={() => { setNote(''); setDialog('confirm'); }}>
  Confirm
@@ -189,12 +191,12 @@ export function ClaimActions({
  )}
  </div>
  {error && (
- <div role="alert" className="rounded-lg border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">
+ <div role="alert" className="rounded-md border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">
  {error}
  </div>
  )}
  {evidenceOpen && (
- <div className="rounded-lg border border-border bg-surface p-3 space-y-2">
+ <div className="rounded-md border border-border bg-surface p-3 space-y-2">
  {evidence === null && <p className="text-xs text-text-tertiary m-0">Loading evidence…</p>}
  {evidence !== null && evidence.length === 0 && (
  <p className="text-xs text-text-tertiary m-0">
@@ -264,7 +266,7 @@ export function ClaimActions({
  />
  </div>
  {error && (
- <div role="alert" className="rounded-lg border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">
+ <div role="alert" className="rounded-md border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">
  {error}
  </div>
  )}

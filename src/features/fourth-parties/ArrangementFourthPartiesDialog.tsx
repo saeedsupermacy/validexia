@@ -1,6 +1,7 @@
 // src/features/fourth-parties/ArrangementFourthPartiesDialog.tsx
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '../../shared/ui/core';
+import { StatusChip } from '../../shared/ui/ledger';
 import { Dialog } from '../../shared/ui/Dialog';
 import { showToast } from '../../shared/ui/toast';
 import type { TenantContext } from '../../shared/api/session';
@@ -22,7 +23,7 @@ import { LatestRequestScope } from '../access-grants/latestRequest';
  */
 
 const inputCls =
- 'flex h-9 w-full rounded-md border border-border-strong bg-surface px-3 py-1 text-body shadow-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+ 'flex h-8 w-full rounded border border-border-strong bg-surface px-3 py-1 text-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
 const labelCls = 'block text-xs font-semibold text-text-secondary mb-1';
 
 async function loadAllCandidates(vendorId: string) {
@@ -132,12 +133,12 @@ export function ArrangementFourthPartiesDialog({
  <Dialog open onClose={onClose} title={`Fourth parties — ${arrangementServiceName}`} maxWidth="max-w-lg">
  <div className="p-6 space-y-4">
  <p className="text-xs text-text-secondary m-0">
- Recorded materiality: <strong>{arrangementMateriality}</strong> (the firm&apos;s own
+ Recorded materiality: <span className="font-semibold text-text-primary">{arrangementMateriality}</span> (the firm&apos;s own
  determination, shown as recorded). Each association is confirmed independently of the vendor
  relationship.
  </p>
  {error && (
- <div role="alert" className="rounded-lg border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">
+ <div role="alert" className="rounded-md border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">
  {error}
  </div>
  )}
@@ -150,11 +151,18 @@ export function ArrangementFourthPartiesDialog({
  </p>
  )}
  {associations?.map(association => (
- <div key={association.id} className="rounded-lg border border-border bg-surface p-3.5 space-y-2">
+ <div key={association.id} className="rounded-md border border-border bg-surface p-3.5 space-y-2">
  <div className="flex flex-wrap items-center justify-between gap-2">
  <span className="text-sm font-semibold text-text-primary">{association.fourthPartyName}</span>
- <span className="text-xs font-semibold text-text-secondary">
- {statusLabel(association.status)} · relationship {statusLabel(association.relationshipStatus)}
+ <span className="flex flex-wrap gap-1.5">
+ <StatusChip
+ tone={association.status === 'CONFIRMED' ? 'low' : association.status === 'UNVERIFIED' ? 'moderate' : association.status === 'REVOKED' ? 'critical' : 'neutral'}
+ label={statusLabel(association.status)}
+ />
+ <StatusChip
+ tone={association.relationshipStatus === 'CONFIRMED' ? 'low' : association.relationshipStatus === 'UNVERIFIED' ? 'moderate' : association.relationshipStatus === 'REVOKED' ? 'critical' : 'neutral'}
+ label={`relationship ${statusLabel(association.relationshipStatus)}`}
+ />
  </span>
  </div>
  <ClaimActions
@@ -197,7 +205,7 @@ export function ArrangementFourthPartiesDialog({
  </Button>
  </div>
  {candidatesError && (
- <div role="alert" className="rounded-lg border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">
+ <div role="alert" className="rounded-md border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">
  Candidate relationships could not be loaded ({candidatesError}). This does not mean the
  vendor has none.
  </div>

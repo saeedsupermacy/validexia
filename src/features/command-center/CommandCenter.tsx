@@ -3,7 +3,8 @@ import {
  AlertCircle, ShieldAlert, Clock, Activity, 
  FileX, Filter, FileText, Network, Scale
 } from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardContent, Button, SectionLabel, MetricValue} from '../../shared/ui/core';
+import { Button } from '../../shared/ui/core';
+import { PageHeader, SectionHeading, MetricStrip, StatusChip, DataTable } from '../../shared/ui/ledger';
 import { PortfolioRiskCard } from './PortfolioRiskCard';
 import { getVendors } from '../../data/vendors';
 import { getDecisions } from '../../data/decisions';
@@ -126,21 +127,21 @@ export function getTriageItems(): TriageItem[] {
 
 const getCategoryIcon = (category: TriageItem['category']) => {
  switch (category) {
- case 'remediation': return <ShieldAlert aria-hidden="true" size={16} className="text-risk-critical" strokeWidth={2} />;
- case 'evidence': return <FileX aria-hidden="true" size={16} className="text-risk-high" strokeWidth={2} />;
- case 'risk': return <Activity aria-hidden="true" size={16} className="text-status-warning" strokeWidth={2} />;
- case 'assessment': return <FileText aria-hidden="true" size={16} className="text-status-info" strokeWidth={2} />;
- case 'contract': return <Scale aria-hidden="true" size={16} className="text-text-secondary" strokeWidth={2} />;
- case 'fourth_party': return <Network aria-hidden="true" size={16} className="text-text-secondary" strokeWidth={2} />;
- default: return <AlertCircle aria-hidden="true" size={16} className="text-text-secondary" strokeWidth={2} />;
+ case 'remediation': return <ShieldAlert aria-hidden="true" size={16} className="text-risk-critical" strokeWidth={1.5} />;
+ case 'evidence': return <FileX aria-hidden="true" size={16} className="text-risk-high" strokeWidth={1.5} />;
+ case 'risk': return <Activity aria-hidden="true" size={16} className="text-status-warning" strokeWidth={1.5} />;
+ case 'assessment': return <FileText aria-hidden="true" size={16} className="text-status-info" strokeWidth={1.5} />;
+ case 'contract': return <Scale aria-hidden="true" size={16} className="text-text-secondary" strokeWidth={1.5} />;
+ case 'fourth_party': return <Network aria-hidden="true" size={16} className="text-text-secondary" strokeWidth={1.5} />;
+ default: return <AlertCircle aria-hidden="true" size={16} className="text-text-secondary" strokeWidth={1.5} />;
  }
 };
 
-const getStatusBadgeStyles = (status: TriageStatus) => {
+const getStatusTone = (status: TriageStatus) => {
  switch (status) {
- case 'overdue': return 'bg-risk-critical/10 text-risk-critical font-semibold';
- case 'warning': return 'bg-status-warning/10 text-status-warning font-semibold';
- case 'pending': return 'bg-black/[0.04] dark:bg-white/[0.06] text-text-secondary';
+ case 'overdue': return 'critical' as const;
+ case 'warning': return 'moderate' as const;
+ case 'pending': return 'neutral' as const;
  }
 };
 
@@ -168,21 +169,17 @@ export function CommandCenter() {
  </div>
 
  {/* 1. Page Header */}
- <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-border-subtle pb-6">
- <div>
- <SectionLabel>Overview</SectionLabel>
- <h1 className="text-page-title">Command Center</h1>
- <p className="text-body-secondary mt-1">
- <strong className="text-text-primary font-semibold"><MetricValue value={triageItems.length} /> open items</strong> require operational triage today.
- </p>
- </div>
- <div className="flex flex-wrap items-center gap-3">
- <div className="flex items-center text-xs text-text-tertiary font-mono" aria-label="Last updated time">
- <Clock aria-hidden="true" size={14} className="mr-1.5" strokeWidth={1.75} />
+ <PageHeader
+ reference="Overview"
+ title="Command center"
+ description={`${triageItems.length} open items require operational triage today.`}
+ actions={(
+ <span className="flex items-center text-xs text-text-tertiary font-mono" aria-label="Last updated time">
+ <Clock aria-hidden="true" size={16} strokeWidth={1.5} className="mr-1.5" />
  Last updated: {new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} at {new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
- </div>
- </div>
- </div>
+ </span>
+ )}
+ />
 
  {/* 1b. Portfolio Pulse — the hook: health, stakes, and what's new, all live */}
  <PortfolioPulse
@@ -190,80 +187,62 @@ export function CommandCenter() {
           breachedCount={DEV_ACTIVE_REMEDIATIONS.filter(i => { const s: Record<string, number> = { critical: 14, high: 30, moderate: 60, low: 90 }; return i.agingDays > (s[i.severity] ?? 90); }).length}
         />
 
- {/* 2. Needs Attention — structured operational queue, not a boxed card */}
- <section aria-labelledby="triage-heading">
- <div className="flex items-center justify-between mb-3 px-1">
- <div className="flex items-baseline gap-2.5">
- <h2 id="triage-heading" className="text-sm font-semibold text-text-primary m-0">Needs attention</h2>
- <span className="text-xs text-text-tertiary">{triageItems.length} items · triage queue</span>
- </div>
-
- </div>
-
- <div className="rounded-[10px] border border-border-subtle bg-surface overflow-hidden shadow-none">
- <div className="flex-1 flex flex-col divide-y divide-border-subtle">
- {triageItems.map((item) => (
- <div 
- key={item.id} 
- className="group relative flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-5 hover:bg-surface-hover transition-colors cursor-pointer focus:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-inset focus:ring-info"
- onClick={() => handleTriageNavigate(item)}
- onKeyDown={(e) => {
- if (e.key === 'Enter' || e.key === ' ') {
- e.preventDefault();
- handleTriageNavigate(item);
- }
- }}
- role="button"
- tabIndex={0}
- aria-label={`Review ${item.what} for ${item.vendor}. Status: ${item.status}. Assigned to ${item.who}.`}
- >
- <div className="flex items-start gap-3.5 min-w-0 flex-1">
- <div className="p-2 rounded-lg bg-black/[0.03] dark:bg-white/[0.04] shrink-0 mt-0.5">
- {getCategoryIcon(item.category)}
- </div>
-
- <div className="min-w-0 flex-1">
- <div className="flex flex-wrap items-center gap-2 mb-1">
- <span className="text-xs font-semibold text-text-primary tracking-wide uppercase">
- {item.vendor}
+ {/* 2. Needs Attention — attention register, not a boxed card list */}
+ <section aria-label="Needs attention">
+ <SectionHeading title="Needs attention" description={`${triageItems.length} items · triage queue`} />
+ <DataTable
+ caption="Needs attention triage queue"
+ rows={triageItems}
+ rowKey={(item) => item.id}
+ onRowClick={handleTriageNavigate}
+ rowLabel={(item) => `Review ${item.what} for ${item.vendor}. Status: ${item.status}. Assigned to ${item.who}.`}
+ columns={[
+ {
+ key: 'vendor',
+ header: 'Vendor',
+ render: (item) => (
+ <span className="inline-flex items-start gap-2">
+ <span className="mt-0.5 shrink-0">{getCategoryIcon(item.category)}</span>
+ <span>
+ <span className="block text-sm font-medium text-text-primary">{item.vendor}</span>
+ <span className="block text-xs text-text-tertiary">{item.category.replace('_', ' ')}</span>
  </span>
- <span className="text-text-tertiary text-xs" aria-hidden="true">•</span>
- <span className="text-xs font-semibold text-text-tertiary uppercase tracking-wider">
- {item.category.replace('_', ' ')}
  </span>
- </div>
- <h3 className="text-sm font-semibold text-text-primary mb-1 group-hover:text-info transition-colors m-0">
+ ),
+ },
+ {
+ key: 'item',
+ header: 'Item',
+ render: (item) => (
+ <span>
+ <button type="button" onClick={(e) => { e.stopPropagation(); handleTriageNavigate(item); }} className="text-sm font-medium text-text-primary hover:text-accent focus:outline-none focus:ring-2 focus:ring-info rounded text-left">
  {item.what}
- </h3>
- <p className="text-xs text-text-secondary leading-relaxed line-clamp-1 m-0">
- {item.why}
- </p>
- </div>
- </div>
-
- <div className="flex items-center justify-between lg:justify-end gap-4 shrink-0 pl-11 lg:pl-0">
- <div className="flex items-center gap-2">
- <div aria-hidden="true" className="w-6 h-6 rounded-full bg-black/[0.04] dark:bg-white/[0.06] flex items-center justify-center text-xs font-semibold text-text-secondary shrink-0">
- {item.who.charAt(0)}
- </div>
- <span className="text-xs font-medium text-text-secondary truncate max-w-[120px]">{item.who}</span>
- </div>
- 
- <span className="relative inline-flex items-center shrink-0">
- <span className={`text-xs uppercase tracking-wider px-2.5 py-1 rounded-md whitespace-nowrap transition-opacity group-hover:opacity-0 ${getStatusBadgeStyles(item.status)}`}>
- {item.whenLabel}
+ </button>
+ <span className="block text-xs text-text-secondary mt-0.5">{item.why}</span>
  </span>
- <span className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 group-focus:opacity-100 transition-opacity">
- <Button type="button" variant="secondary" size="sm" className="text-xs h-7 px-3 font-semibold whitespace-nowrap" onClick={(e) => { e.stopPropagation(); handleTriageNavigate(item); }}>
+ ),
+ },
+ {
+ key: 'owner',
+ header: 'Owner',
+ render: (item) => <span className="text-xs text-text-secondary">{item.who}</span>,
+ },
+ {
+ key: 'due',
+ header: 'Due',
+ render: (item) => <StatusChip label={item.whenLabel} tone={getStatusTone(item.status)} />,
+ },
+ {
+ key: 'action',
+ header: '',
+ render: (item) => (
+ <Button type="button" variant="secondary" size="sm" onClick={(e) => { e.stopPropagation(); handleTriageNavigate(item); }}>
  {item.nextAction}
  </Button>
- </span>
- </span>
- </div>
- </div>
- ))}
- </div>
- </div>
+ ),
+ },
+ ]}
+ />
  </section>
 
  {/* 3. Dashboard cards: two independent columns that grow with their own content.
@@ -272,11 +251,8 @@ export function CommandCenter() {
  <div className="flex flex-col gap-6 min-w-0">
  <PortfolioRiskCard />
 
-  <Card className="shadow-sm">
- <CardHeader className="border-b border-border px-6 py-4">
- <CardTitle>Program Coverage</CardTitle>
- </CardHeader>
- <CardContent className="p-6">
+  <section>
+ <SectionHeading title="Program coverage" />
  {(() => {
  const known = getVendors().length;
  const tiered = getVendors().filter(v => v.tieringComplete !== false).length;
@@ -284,52 +260,24 @@ export function CommandCenter() {
  const monitored = getVendors().filter(v => v.monitoringStatus === 'Active').length;
  const untiered = known - tiered;
  return (<>
- <div className="flex items-center w-full max-w-xl mx-auto" role="region" aria-label="Program Coverage Funnel Diagram">
- <div className="flex flex-col items-center gap-2">
- <button type="button" onClick={() => navigateTo('vendors')} className="flex flex-col items-center gap-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-info px-1" aria-label={`${known} known vendors. View vendors.`}>
- <div className="w-12 h-12 rounded-full bg-black/[0.04] dark:bg-white/[0.06] border-2 border-border-strong flex items-center justify-center text-sm font-semibold tabular-nums text-text-primary z-10 shadow-sm hover:border-info transition-colors">{known}</div>
- <span className="text-xs text-text-secondary font-semibold">Known</span>
- </button>
- </div>
- 
- <div aria-hidden="true" className="flex-1 h-0.5 bg-border-strong -mt-6 rounded-full"></div>
- 
- <div className="flex flex-col items-center gap-2">
- <button type="button" onClick={() => navigateTo('vendors')} className="flex flex-col items-center gap-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-info px-1" aria-label={`${tiered} tiered vendors. View vendors.`}>
- <div className="w-12 h-12 rounded-full bg-status-info/10 border-2 border-status-info/50 flex items-center justify-center text-sm font-semibold tabular-nums text-status-info z-10 shadow-sm hover:border-info transition-colors">{tiered}</div>
- <span className="text-xs text-status-info font-semibold">Tiered</span>
- </button>
- </div>
- 
- <div aria-hidden="true" className="flex-1 h-0.5 bg-status-info/40 -mt-6 rounded-full"></div>
- 
- <div className="flex flex-col items-center gap-2">
- <button type="button" onClick={() => navigateTo('vendors', { assessmentStatus: 'Completed' })} className="flex flex-col items-center gap-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-info px-1" aria-label={`${assessed} assessed vendors. View vendors with completed assessments.`}>
- <div className="w-12 h-12 rounded-full bg-status-info/10 border-2 border-status-info flex items-center justify-center text-sm font-semibold tabular-nums text-status-info z-10 shadow-sm hover:border-info transition-colors">{assessed}</div>
- <span className="text-xs text-status-info font-semibold">Assessed</span>
- </button>
- </div>
-
- <div aria-hidden="true" className="flex-1 h-0.5 bg-status-success/40 -mt-6 rounded-full"></div>
-
- <div className="flex flex-col items-center gap-2">
- <button type="button" onClick={() => navigateTo('vendors')} className="flex flex-col items-center gap-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-info px-1" aria-label={`${monitored} monitored vendors. View vendors.`}>
- <div className="w-12 h-12 rounded-full bg-status-success/10 border-2 border-status-success flex items-center justify-center text-sm font-semibold tabular-nums text-status-success z-10 shadow-sm hover:border-info transition-colors">{monitored}</div>
- <span className="text-xs text-status-success font-semibold">Monitored</span>
- </button>
- </div>
- </div>
- 
+ <MetricStrip
+ ariaLabel="Program coverage"
+ items={[
+ { label: 'Known', value: known, onClick: () => navigateTo('vendors'), ariaLabel: `${known} known vendors. View vendors.` },
+ { label: 'Tiered', detail: `of ${known}`, value: tiered, onClick: () => navigateTo('vendors'), ariaLabel: `${tiered} tiered vendors. View vendors.` },
+ { label: 'Assessed', detail: `of ${known}`, value: assessed, onClick: () => navigateTo('vendors', { assessmentStatus: 'Completed' }), ariaLabel: `${assessed} assessed vendors. View vendors with completed assessments.` },
+ { label: 'Monitored', detail: `of ${known}`, value: monitored, onClick: () => navigateTo('vendors'), ariaLabel: `${monitored} monitored vendors. View vendors.` },
+ ]}
+ />
  {untiered > 0 && (
- <div className="mt-8 flex items-start gap-3 text-sm text-text-secondary bg-surface-hover p-4 rounded-lg border border-border max-w-2xl mx-auto shadow-sm">
- <Filter aria-hidden="true" size={16} className="text-text-tertiary shrink-0 mt-0.5" strokeWidth={1.75} />
+ <div className="mt-3 flex items-start gap-2 text-sm text-text-secondary">
+ <Filter aria-hidden="true" size={16} strokeWidth={1.5} className="text-text-tertiary shrink-0 mt-0.5" />
  <p className="m-0"><strong className="text-text-primary font-semibold">{untiered} vendors</strong> have no tier. Assign one so they get the right review schedule.</p>
  </div>
  )}
  </>);
  })()}
- </CardContent>
- </Card>
+  </section>
  <EvidenceHealthCard />
  </div>
  <div className="flex flex-col gap-6 min-w-0">
@@ -342,43 +290,42 @@ export function CommandCenter() {
 
 
  {/* 6. Decisions */}
- <div>
- <h2 className="text-section-title mb-1 px-1">Decisions</h2>
- <p className="text-xs text-text-secondary mb-4 px-1">The official record of governance calls — who decided what, for which vendor, and when. Click a row to open it in the Decisions tab.</p>
- <Card className="overflow-hidden shadow-sm">
- <div className="overflow-x-auto">
- <table className="w-full text-left text-sm whitespace-nowrap">
- <caption className="sr-only">Governance Decisions Ledger</caption>
- <thead className="bg-surface-hover border-b border-border text-label">
- <tr>
- <th scope="col" className="py-3 px-6 font-semibold uppercase tracking-wider text-xs">Timestamp</th>
- <th scope="col" className="py-3 px-6 font-semibold uppercase tracking-wider text-xs">Action</th>
- <th scope="col" className="py-3 px-6 font-semibold uppercase tracking-wider text-xs">Entity</th>
- <th scope="col" className="py-3 px-6 font-semibold uppercase tracking-wider text-xs">Actor</th>
- </tr>
- </thead>
- <tbody className="divide-y divide-border-subtle bg-surface">
- {recentDecisions.map((decision) => (
- <tr
- key={decision.id}
- onClick={() => navigateTo('decisions', { search: decision.id })}
- onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') navigateTo('decisions', { search: decision.id }); }}
- tabIndex={0}
- role="button"
- aria-label={`Decision: ${decision.decisionTitle} for ${decision.vendorName}. View decision ${decision.id}.` }
- className="hover:bg-surface-hover transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-info focus:ring-inset"
- >
- <td className="py-3.5 px-6 text-text-tertiary tabular-nums font-mono text-xs">{decision.timestamp}</td>
- <td className="py-3.5 px-6 text-text-primary font-semibold">{decision.decisionTitle}</td>
- <td className="py-3.5 px-6 text-text-secondary font-medium">{decision.vendorName}</td>
- <td className="py-3.5 px-6 text-text-secondary">{decision.decisionMaker}</td>
- </tr>
- ))}
- </tbody>
- </table>
- </div>
- </Card>
- </div>
+ <section>
+ <SectionHeading title="Decisions" description="The official record of governance calls — who decided what, for which vendor, and when. Click a row to open it in the Decisions tab." />
+ <DataTable
+ caption="Governance decisions ledger"
+ rows={recentDecisions}
+ rowKey={(decision) => decision.id}
+ onRowClick={(decision) => navigateTo('decisions', { search: decision.id })}
+ rowLabel={(decision) => `Decision: ${decision.decisionTitle} for ${decision.vendorName}. View decision ${decision.id}.`}
+ columns={[
+ {
+ key: 'timestamp',
+ header: 'Timestamp',
+ render: (decision) => <span className="text-text-tertiary tabular-nums font-mono text-xs">{decision.timestamp}</span>,
+ },
+ {
+ key: 'action',
+ header: 'Action',
+ render: (decision) => (
+ <button type="button" onClick={(e) => { e.stopPropagation(); navigateTo('decisions', { search: decision.id }); }} className="font-medium text-text-primary hover:text-accent focus:outline-none focus:ring-2 focus:ring-info rounded text-left">
+ {decision.decisionTitle}
+ </button>
+ ),
+ },
+ {
+ key: 'entity',
+ header: 'Entity',
+ render: (decision) => <span className="text-text-secondary">{decision.vendorName}</span>,
+ },
+ {
+ key: 'actor',
+ header: 'Actor',
+ render: (decision) => <span className="text-text-secondary">{decision.decisionMaker}</span>,
+ },
+ ]}
+ />
+ </section>
 
  </div>
  );

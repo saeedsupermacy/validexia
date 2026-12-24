@@ -1,7 +1,8 @@
 // src/features/ai/AgentRunsPanel.tsx
 import { useState, useEffect, useRef } from 'react';
-import { AlertTriangle, CheckCircle2, ListChecks, Loader2, Play, RefreshCw, XCircle } from 'lucide-react';
-import { Card, Button } from '../../shared/ui/core';
+import { AlertTriangle, CheckCircle2, Loader2, Play, RefreshCw, XCircle } from 'lucide-react';
+import { Button } from '../../shared/ui/core';
+import { DataTable, DetailDrawer, MetadataList, ReferenceId, SectionHeading, StatusChip } from '../../shared/ui/ledger';
 import { agentsApi, type AgentApproval, type AgentRun, type AgentTask } from './agentsApi';
 import { apiErrorMessage } from '../vendors/service';
 import { LatestRequestScope } from '../access-grants/latestRequest';
@@ -36,11 +37,11 @@ function proposalTasks(approval: AgentApproval, runs: AgentRun[]): AgentTask[] {
  return run.tasks.filter(t => t.seq < parked.seq && t.state === 'SUCCEEDED' && t.output);
 }
 
-function stateBadgeClass(state: string): string {
- if (state === 'SUCCEEDED') return 'bg-status-success/10 text-status-success border-status-success/20';
- if (state === 'FAILED' || state === 'CANCELLED') return 'bg-risk-critical/10 text-risk-critical border-risk-critical/20';
- if (state === 'WAITING_APPROVAL' || state === 'PENDING') return 'bg-status-warning/10 text-status-warning border-status-warning/20';
- return 'bg-info/10 text-info border-info/20';
+function stateTone(state: string): 'low' | 'critical' | 'moderate' | 'info' {
+ if (state === 'SUCCEEDED') return 'low';
+ if (state === 'FAILED' || state === 'CANCELLED') return 'critical';
+ if (state === 'WAITING_APPROVAL' || state === 'PENDING') return 'moderate';
+ return 'info';
 }
 
 export function AgentRunsPanel() {
@@ -114,30 +115,27 @@ export function AgentRunsPanel() {
  }
  };
 
+ const expandedRun = runs?.find(run => run.id === expandedRunId) ?? null;
+
  return (
- <Card className="shadow-sm">
- <div className="p-5 space-y-5">
- <div className="flex items-start justify-between gap-3">
- <div>
- <h2 className="text-sm font-semibold text-text-primary m-0 flex items-center gap-2">
- <ListChecks aria-hidden="true" size={15} />
- Agent runs & approvals
- <span className="text-xs font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-status-success/10 text-status-success border border-status-success/20">
- Real · AgentEngine
- </span>
- </h2>
- <p className="text-xs text-text-secondary mt-1 m-0">
- Pending human decisions for parked runs, and this tenant's recent runs with their task states.
- </p>
- </div>
+ <section className="border border-border bg-surface rounded-md p-4">
+ <div className="space-y-5">
+ <SectionHeading
+ title="Agent runs & approvals"
+ description="Pending human decisions for parked runs, and this tenant's recent runs with their task states."
+ actions={(
+ <span className="flex items-center gap-2">
+ <StatusChip tone="low" label="Real · AgentEngine" />
  <Button variant="secondary" size="sm" onClick={load} className="h-[32px]">
- <RefreshCw aria-hidden="true" size={13} className="mr-1.5" />
+ <RefreshCw aria-hidden="true" size={16} strokeWidth={1.5} className="mr-1.5" />
  Refresh
  </Button>
- </div>
+ </span>
+ )}
+ />
 
  {loadError && approvals === null && runs === null ? (
- <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-status-warning/30 bg-status-warning/10 px-3.5 py-3">
+ <div role="alert" className="flex items-start gap-2.5 rounded-md border border-status-warning/30 bg-status-warning/10 px-3.5 py-3">
  <AlertTriangle aria-hidden="true" size={16} className="text-status-warning shrink-0 mt-0.5" />
  <p className="text-sm text-text-secondary m-0">
  The live API is not reachable ({loadError}). Runs and approvals cannot be shown without it — nothing here is simulated.
@@ -148,7 +146,7 @@ export function AgentRunsPanel() {
  ) : (
  <>
  {loadError && (
- <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-status-warning/30 bg-status-warning/10 px-3.5 py-3">
+ <div role="alert" className="flex items-start gap-2.5 rounded-md border border-status-warning/30 bg-status-warning/10 px-3.5 py-3">
  <AlertTriangle aria-hidden="true" size={16} className="text-status-warning shrink-0 mt-0.5" />
  <p className="text-sm text-text-secondary m-0">
  The latest refresh failed ({loadError}). Showing the last successfully loaded data — it may be stale.
@@ -157,14 +155,14 @@ export function AgentRunsPanel() {
  )}
 
  {actionError && (
- <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-risk-critical/30 bg-risk-critical/10 px-3.5 py-3">
+ <div role="alert" className="flex items-start gap-2.5 rounded-md border border-risk-critical/30 bg-risk-critical/10 px-3.5 py-3">
  <XCircle aria-hidden="true" size={16} className="text-risk-critical shrink-0 mt-0.5" />
  <p className="text-sm text-text-secondary m-0">{actionError}</p>
  </div>
  )}
 
  <div>
- <p className="text-xs font-semibold uppercase tracking-wider text-text-tertiary mb-2">Pending approvals</p>
+ <h3 className="text-sm font-semibold text-text-primary m-0 mb-2">Pending approvals</h3>
  {approvals.length === 0 ? (
  <p className="text-sm text-text-tertiary m-0">No runs are waiting for a decision.</p>
  ) : (
@@ -173,14 +171,14 @@ export function AgentRunsPanel() {
  <li key={approval.id} className="rounded-md border border-border bg-base p-3.5 space-y-2.5">
  <p className="text-sm text-text-primary m-0">{approval.reason}</p>
  <p className="text-xs text-text-tertiary m-0">
- Run <span className="font-mono">{approval.runId.slice(0, 8)}…</span>
+ Run <ReferenceId value={approval.runId} label={`${approval.runId.slice(0, 8)}…`} />
  </p>
  {proposalTasks(approval, runs).map(task => (
- <details key={task.id} className="rounded-lg border border-border bg-surface px-3 py-2">
+ <details key={task.id} className="rounded-md border border-border bg-surface px-3 py-2">
  <summary className="text-xs font-semibold text-text-secondary cursor-pointer">
  Proposal from {task.toolKey} — review before approving
  </summary>
- <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words text-xs leading-relaxed text-text-secondary m-0">{prettyOutput(task.output ?? '')}</pre>
+ <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-text-secondary m-0">{prettyOutput(task.output ?? '')}</pre>
  </details>
  ))}
  {rejectingId === approval.id ? (
@@ -191,7 +189,7 @@ export function AgentRunsPanel() {
  value={rejectReason}
  onChange={e => setRejectReason(e.target.value)}
  placeholder="Reason for rejection (optional)"
- className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-info"
+ className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-info"
  />
  <div className="flex gap-2">
  <Button variant="primary" size="sm" disabled={decidingId !== null} onClick={() => decide(approval, 'REJECTED')}>
@@ -205,11 +203,11 @@ export function AgentRunsPanel() {
  ) : (
  <div className="flex gap-2">
  <Button variant="primary" size="sm" disabled={decidingId !== null} onClick={() => decide(approval, 'APPROVED')}>
- <CheckCircle2 aria-hidden="true" size={13} className="mr-1.5" />
+ <CheckCircle2 aria-hidden="true" size={16} strokeWidth={1.5} className="mr-1.5" />
  {decidingId === approval.id ? 'Sending…' : 'Approve'}
  </Button>
  <Button variant="secondary" size="sm" disabled={decidingId !== null} onClick={() => setRejectingId(approval.id)}>
- <XCircle aria-hidden="true" size={13} className="mr-1.5" />
+ <XCircle aria-hidden="true" size={16} strokeWidth={1.5} className="mr-1.5" />
  Reject
  </Button>
  </div>
@@ -221,66 +219,108 @@ export function AgentRunsPanel() {
  </div>
 
  <div>
- <p className="text-xs font-semibold uppercase tracking-wider text-text-tertiary mb-2">Recent runs</p>
- {runs.length === 0 ? (
- <p className="text-sm text-text-tertiary m-0">No agent runs yet in this tenant.</p>
- ) : (
- <ul className="space-y-2 m-0 p-0 list-none">
- {runs.map(run => (
- <li key={run.id} className="rounded-md border border-border bg-base px-3.5 py-3">
+ <h3 className="text-sm font-semibold text-text-primary m-0 mb-2">Recent runs</h3>
+ <DataTable
+ caption="Recent runs"
+ rows={runs}
+ rowKey={run => run.id}
+ emptyMessage="No agent runs yet in this tenant."
+ onRowClick={run => setExpandedRunId(expandedRunId === run.id ? null : run.id)}
+ rowLabel={run => run.agentKey}
+ columns={[
+ {
+ key: 'agent',
+ header: 'Agent',
+ render: run => (
  <button
  type="button"
- className="w-full flex flex-wrap items-center gap-2 text-left"
- onClick={() => setExpandedRunId(expandedRunId === run.id ? null : run.id)}
+ className="text-left"
+ onClick={e => {
+ e.stopPropagation();
+ setExpandedRunId(expandedRunId === run.id ? null : run.id);
+ }}
  aria-expanded={expandedRunId === run.id}
  >
  <span className="font-mono text-xs text-text-primary">{run.agentKey}</span>
- <span className="text-xs text-text-secondary truncate max-w-[280px]">{run.objective}</span>
- <span className="text-xs text-text-tertiary uppercase tracking-wider">{run.mode}</span>
- <span className={`inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider text-xs px-2 py-0.5 rounded border ${stateBadgeClass(run.state)}`}>
- {(run.state === 'PENDING' || run.state === 'RUNNING') && <Loader2 aria-hidden="true" size={11} className="animate-spin" />}
- {run.state}
- </span>
- <span className="text-xs text-text-tertiary">{run.tasks.length} tasks</span>
+ <span className="block text-xs text-text-secondary">{run.objective}</span>
  </button>
- {expandedRunId === run.id && (
- <div className="mt-3 space-y-2">
- {run.tasks.length > 0 && (
+ ),
+ },
+ {
+ key: 'mode',
+ header: 'Mode',
+ render: run => <span className="font-mono text-xs text-text-tertiary">{run.mode}</span>,
+ },
+ {
+ key: 'state',
+ header: 'State',
+ render: run => (
+ <span className="inline-flex items-center gap-1.5">
+ {(run.state === 'PENDING' || run.state === 'RUNNING') && (
+ <Loader2 aria-hidden="true" size={14} strokeWidth={1.5} className="animate-spin motion-reduce:animate-none" />
+ )}
+ <StatusChip tone={stateTone(run.state)} label={run.state} />
+ </span>
+ ),
+ },
+ {
+ key: 'tasks',
+ header: 'Tasks',
+ numeric: true,
+ render: run => `${run.tasks.length} tasks`,
+ },
+ ]}
+ />
+ </div>
+ </>
+ )}
+ </div>
+
+ <DetailDrawer
+ open={expandedRun !== null}
+ title={expandedRun?.agentKey ?? 'Agent run'}
+ reference={expandedRun?.id}
+ onClose={() => setExpandedRunId(null)}
+ >
+ {expandedRun && (
+ <div className="space-y-4">
+ <MetadataList
+ items={[
+ { term: 'Objective', value: expandedRun.objective },
+ { term: 'Mode', value: <span className="font-mono text-xs">{expandedRun.mode}</span> },
+ { term: 'State', value: <StatusChip tone={stateTone(expandedRun.state)} label={expandedRun.state} /> },
+ { term: 'Tasks', value: `${expandedRun.tasks.length} tasks` },
+ ]}
+ />
+ {expandedRun.tasks.length > 0 && (
  <ol className="space-y-1.5 m-0 p-0 list-none">
- {run.tasks.map(task => (
+ {expandedRun.tasks.map(task => (
  <li key={task.id} className="flex flex-wrap items-center gap-2 text-xs">
  <span className="font-mono text-text-tertiary w-6">{task.seq}.</span>
  <span className="font-mono text-text-primary">{task.toolKey}</span>
  <span className="text-text-tertiary">({task.riskClass})</span>
- <span className={`font-semibold ${task.state === 'SUCCEEDED' ? 'text-status-success' : task.state === 'FAILED' ? 'text-risk-critical' : 'text-text-secondary'}`}>{task.state}</span>
+ <StatusChip tone={stateTone(task.state)} label={task.state} />
  {task.error && <span className="text-risk-critical">— {task.error}</span>}
  {task.output && (
- <details className="w-full rounded-lg border border-border bg-surface px-3 py-2">
+ <details className="w-full rounded-md border border-border bg-surface px-3 py-2">
  <summary className="text-xs font-semibold text-text-secondary cursor-pointer">Task output</summary>
- <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words text-xs leading-relaxed text-text-secondary m-0">{prettyOutput(task.output)}</pre>
+ <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-text-secondary m-0">{prettyOutput(task.output)}</pre>
  </details>
  )}
  </li>
  ))}
  </ol>
  )}
- {run.error && <p className="text-xs text-risk-critical m-0">{run.error}</p>}
- {(run.state === 'PENDING' || run.state === 'RUNNING') && (
- <Button variant="secondary" size="sm" disabled={resumingId !== null} onClick={() => resume(run)}>
- <Play aria-hidden="true" size={13} className="mr-1.5" />
- {resumingId === run.id ? 'Resuming…' : 'Resume run'}
+ {expandedRun.error && <p className="text-xs text-risk-critical m-0">{expandedRun.error}</p>}
+ {(expandedRun.state === 'PENDING' || expandedRun.state === 'RUNNING') && (
+ <Button variant="secondary" size="sm" disabled={resumingId !== null} onClick={() => resume(expandedRun)}>
+ <Play aria-hidden="true" size={16} strokeWidth={1.5} className="mr-1.5" />
+ {resumingId === expandedRun.id ? 'Resuming…' : 'Resume run'}
  </Button>
  )}
  </div>
  )}
- </li>
- ))}
- </ul>
- )}
- </div>
- </>
- )}
- </div>
- </Card>
+ </DetailDrawer>
+ </section>
  );
 }

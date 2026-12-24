@@ -1,12 +1,12 @@
 // src/features/audit/AuditLogWorkspace.tsx
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import {
- ArrowRight, Clock, History, ShieldAlert, ShieldCheck, ShieldQuestion, ShieldX, User, X,
+ ArrowRight, History, ShieldAlert, ShieldCheck, ShieldQuestion, ShieldX,
 } from 'lucide-react';
+import { Button, EmptyState, Skeleton } from '../../shared/ui/core';
 import {
- Button, Card, CardContent, EmptyState, SectionLabel, Skeleton, StatusBadge,
-} from '../../shared/ui/core';
+ DataTable, DetailDrawer, FilterBar, MetadataList, PageHeader, ReferenceId, SectionHeading, StatusChip,
+} from '../../shared/ui/ledger';
 import { Input } from '../../shared/ui/forms';
 import {
  AUDIT_NOTICE,
@@ -72,18 +72,18 @@ function actorLabel(actorType: string, actorId: string | null): string {
  return `${actorType} · ${actorId}`;
 }
 
-function verificationBadge(state: ApiAuditVerification['state']) {
- if (state === 'VERIFIED') return <StatusBadge status="success" label="VERIFIED" />;
- if (state === 'FAILED') return <StatusBadge status="critical" label="FAILED" />;
- if (state === 'INCOMPLETE') return <StatusBadge status="warning" label="INCOMPLETE" />;
- return <StatusBadge status="info" label="UNAVAILABLE" />;
+function verificationChip(state: ApiAuditVerification['state']) {
+ if (state === 'VERIFIED') return <StatusChip tone="low" label="VERIFIED" />;
+ if (state === 'FAILED') return <StatusChip tone="critical" label="FAILED" />;
+ if (state === 'INCOMPLETE') return <StatusChip tone="moderate" label="INCOMPLETE" />;
+ return <StatusChip tone="neutral" label="UNAVAILABLE" />;
 }
 
 function verificationIcon(state: ApiAuditVerification['state']) {
- if (state === 'VERIFIED') return <ShieldCheck aria-hidden="true" size={18} className="text-status-success" />;
- if (state === 'FAILED') return <ShieldX aria-hidden="true" size={18} className="text-risk-critical" />;
- if (state === 'INCOMPLETE') return <ShieldQuestion aria-hidden="true" size={18} className="text-risk-high" />;
- return <ShieldAlert aria-hidden="true" size={18} className="text-text-tertiary" />;
+ if (state === 'VERIFIED') return <ShieldCheck aria-hidden="true" size={16} strokeWidth={1.5} className="text-status-success" />;
+ if (state === 'FAILED') return <ShieldX aria-hidden="true" size={16} strokeWidth={1.5} className="text-risk-critical" />;
+ if (state === 'INCOMPLETE') return <ShieldQuestion aria-hidden="true" size={16} strokeWidth={1.5} className="text-risk-high" />;
+ return <ShieldAlert aria-hidden="true" size={16} strokeWidth={1.5} className="text-text-tertiary" />;
 }
 
 export function AuditLogWorkspace() {
@@ -162,22 +162,29 @@ export function AuditLogWorkspace() {
  }
  };
 
- useEffect(() => {
- if (!selected && !detailLoading && !detailError) return undefined;
- const handleEscape = (e: KeyboardEvent) => {
- if (e.key === 'Escape') {
- setSelected(null);
- setDetailError(null);
- }
- };
- document.addEventListener('keydown', handleEscape);
- return () => document.removeEventListener('keydown', handleEscape);
- }, [selected, detailLoading, detailError]);
-
  const total = page?.total ?? 0;
  const rangeStart = total === 0 ? 0 : offset + 1;
  const rangeEnd = Math.min(offset + PAGE_SIZE, total);
  const hasFilters = Object.values(applied).some((value) => value && value.trim());
+
+ const filterLabels: Record<keyof FilterDraft, string> = {
+ from: 'From (UTC, inclusive)',
+ to: 'To (UTC, exclusive)',
+ actorId: 'Actor ID',
+ action: 'Action',
+ entityType: 'Target category',
+ entityId: 'Target ID',
+ };
+ const appliedChips = (Object.entries(applied) as [keyof FilterDraft, string | undefined][])
+ .filter((entry): entry is [keyof FilterDraft, string] => Boolean(entry[1]?.trim()))
+ .map(([key, value]) => ({
+ label: `${filterLabels[key]}: ${value}`,
+ onRemove: () => {
+ setDraft((prev) => ({ ...prev, [key]: '' }));
+ setOffset(0);
+ setApplied((prev) => ({ ...prev, [key]: '' }));
+ },
+ }));
 
  const filterField = (
  key: keyof FilterDraft,
@@ -199,30 +206,34 @@ export function AuditLogWorkspace() {
 
  return (
  <div className="space-y-6 pb-28">
- <div className="ledger-rule pb-4">
- <SectionLabel>Governance</SectionLabel>
- <h1 className="text-page-title">Audit Log</h1>
- <p className="text-body-secondary mt-1">{page?.notice ?? AUDIT_NOTICE}</p>
- <p className="text-body-secondary mt-1">
+ <div>
+ <PageHeader
+ reference="Governance"
+ title="Audit Log"
+ description={page?.notice ?? AUDIT_NOTICE}
+ />
+ <p className="text-body-secondary">
  Read-only. Events cannot be edited or deleted here. A verified chain proves recorded
  events were not altered; it does not prove every change was captured.
  </p>
  </div>
 
- <Card className="shadow-sm">
- <CardContent className="p-4 space-y-3">
- <div className="flex flex-wrap items-center justify-between gap-3">
- <div className="flex items-center gap-2">
+ <section aria-label="Chain verification" className="border border-border bg-surface rounded-md p-4">
+ <SectionHeading
+ title="Chain verification"
+ actions={(
+ <span className="flex items-center gap-2">
  {verification ? verificationIcon(verification.state) : (
- <ShieldQuestion aria-hidden="true" size={18} className="text-text-tertiary" />
+ <ShieldQuestion aria-hidden="true" size={16} strokeWidth={1.5} className="text-text-tertiary" />
  )}
- <h2 className="text-sm font-semibold text-text-primary">Chain verification</h2>
- {verification && verificationBadge(verification.state)}
- </div>
+ {verification && verificationChip(verification.state)}
  <Button type="button" size="sm" onClick={() => void runVerification()} disabled={verifying}>
  {verifying ? 'Verifying…' : 'Verify chain'}
  </Button>
- </div>
+ </span>
+ )}
+ />
+ <div className="space-y-3">
  {verifyError && (
  <p role="alert" className="text-xs text-risk-critical">
  Verification request failed: {verifyError}. No integrity conclusion is available.
@@ -251,11 +262,12 @@ export function AuditLogWorkspace() {
  </p>
  )
  )}
- </CardContent>
- </Card>
+ </div>
+ </section>
 
- <Card className="shadow-sm">
- <CardContent className="p-4 space-y-4">
+ <section aria-label="Filters" className="border border-border bg-surface rounded-md p-4">
+ <SectionHeading title="Filters" />
+ <div className="space-y-4">
  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
  {filterField('from', 'From (UTC, inclusive)', '', 'datetime-local')}
  {filterField('to', 'To (UTC, exclusive)', '', 'datetime-local')}
@@ -264,7 +276,7 @@ export function AuditLogWorkspace() {
  {filterField('entityId', 'Target ID', 'Exact target identifier')}
  {filterField('actorId', 'Actor ID', 'Exact actor identifier')}
  </div>
- <div className="flex flex-wrap items-center gap-2">
+ <FilterBar chips={appliedChips} onClearAll={appliedChips.length > 0 ? resetFilters : undefined}>
  <Button type="button" size="sm" onClick={applyFilters}>Apply filters</Button>
  <Button type="button" size="sm" variant="secondary" onClick={resetFilters}>
  Reset filters
@@ -272,19 +284,17 @@ export function AuditLogWorkspace() {
  <span className="text-xs text-text-tertiary">
  Structured filters only; free-text search is not offered over the audit chain.
  </span>
+ </FilterBar>
  </div>
- </CardContent>
- </Card>
+ </section>
 
  {loading ? (
- <Card className="shadow-sm">
- <CardContent className="p-4 space-y-2" aria-busy="true">
+ <div className="border border-border bg-surface rounded-md p-4 space-y-2" aria-busy="true">
  <Skeleton className="h-5 w-1/3" />
  <Skeleton className="h-5 w-full" />
  <Skeleton className="h-5 w-full" />
  <Skeleton className="h-5 w-2/3" />
- </CardContent>
- </Card>
+ </div>
  ) : error ? (
  <EmptyState
  icon={ShieldAlert}
@@ -301,64 +311,42 @@ export function AuditLogWorkspace() {
  />
  ) : page && page.events.length > 0 ? (
  <>
- <Card className="overflow-hidden shadow-sm">
- <div className="overflow-x-auto">
- <table className="w-full text-left text-sm whitespace-nowrap">
- <caption className="sr-only">Persisted audit events, newest first</caption>
- <thead className="bg-surface-hover border-b border-border text-label">
- <tr>
- <th scope="col" className="py-3 px-5 font-semibold uppercase tracking-wider text-xs">Seq</th>
- <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Timestamp (UTC)</th>
- <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Actor</th>
- <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Action</th>
- <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Target</th>
- <th scope="col" className="py-3 px-5 text-right font-semibold uppercase tracking-wider text-xs">
- <span className="sr-only">Inspect</span>
- </th>
- </tr>
- </thead>
- <tbody className="divide-y divide-border-subtle bg-surface">
- {page.events.map((event) => (
- <tr key={event.id} className="hover:bg-surface-hover transition-colors">
- <td className="py-3.5 px-5 font-mono text-xs text-text-secondary">{event.seq}</td>
- <td className="py-3.5 px-4">
- <div className="font-mono text-xs text-text-primary flex items-center gap-1.5">
- <Clock aria-hidden="true" size={12} className="text-text-tertiary" />
- {formatTimestamp(event.createdAt)}
- </div>
- </td>
- <td className="py-3.5 px-4">
- <div className="text-xs text-text-primary flex items-center gap-1.5">
- <User aria-hidden="true" size={13} className="text-text-tertiary" />
- <span className="font-mono">{actorLabel(event.actorType, event.actorId)}</span>
- </div>
- </td>
- <td className="py-3.5 px-4">
- <span className="px-2 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-info/10 text-info border border-info/30">
- {event.action}
+ <DataTable
+ caption="Persisted audit events, newest first"
+ columns={[
+ { key: 'seq', header: 'Seq', numeric: true, render: (event) => <span className="font-mono text-xs text-text-secondary">{event.seq}</span> },
+ { key: 'timestamp', header: 'Timestamp (UTC)', render: (event) => <span className="font-mono text-xs text-text-primary">{formatTimestamp(event.createdAt)}</span> },
+ { key: 'actor', header: 'Actor', render: (event) => <span className="font-mono text-xs text-text-primary">{actorLabel(event.actorType, event.actorId)}</span> },
+ { key: 'action', header: 'Action', render: (event) => <StatusChip tone="info" label={event.action} /> },
+ {
+ key: 'target',
+ header: 'Target',
+ render: (event) => (
+ <span>
+ <span className="block text-xs font-medium text-text-secondary">{event.entityType}</span>
+ {event.entityId
+ ? <ReferenceId value={event.entityId} />
+ : <span className="block text-xs font-mono text-text-tertiary mt-0.5">Target unavailable</span>}
  </span>
- </td>
- <td className="py-3.5 px-4">
- <div className="text-xs font-semibold text-text-secondary">{event.entityType}</div>
- <div className="text-xs font-mono text-text-tertiary mt-0.5">
- {event.entityId ?? 'Target unavailable'}
- </div>
- </td>
- <td className="py-3.5 px-5 text-right">
+ ),
+ },
+ {
+ key: 'inspect',
+ header: 'Inspect',
+ render: (event) => (
  <button
  type="button"
  onClick={() => void openDetail(event.id)}
- className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-text-secondary bg-base hover:bg-surface-hover border border-border rounded-md transition-colors focus:ring-2 focus:ring-info outline-none"
+ className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-text-secondary bg-base hover:bg-surface-hover border border-border rounded-md transition-colors focus:ring-2 focus:ring-info outline-none"
  >
- Inspect <ArrowRight aria-hidden="true" size={12} />
+ Inspect <ArrowRight aria-hidden="true" size={16} strokeWidth={1.5} />
  </button>
- </td>
- </tr>
- ))}
- </tbody>
- </table>
- </div>
- </Card>
+ ),
+ },
+ ]}
+ rows={page.events}
+ rowKey={(event) => event.id}
+ />
  <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-text-secondary">
  <span aria-live="polite">
  Showing {rangeStart}–{rangeEnd} of {total} event{total === 1 ? '' : 's'}
@@ -405,37 +393,12 @@ export function AuditLogWorkspace() {
  />
  )}
 
- {(selected || detailLoading || detailError) && createPortal(
- <div
- role="dialog"
- aria-modal="true"
- aria-labelledby="audit-detail-title"
- className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4 animate-in fade-in duration-200"
- onClick={() => { setSelected(null); setDetailError(null); }}
+ <DetailDrawer
+ open={Boolean(selected || detailLoading || detailError)}
+ title="Audit event detail"
+ reference={selected?.id}
+ onClose={() => { setSelected(null); setDetailError(null); }}
  >
- <div
- className="bg-surface rounded-md max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-lg p-6 space-y-5"
- onClick={(e) => e.stopPropagation()}
- >
- <div className="flex items-start justify-between border-b border-border pb-4">
- <div>
- <h2 id="audit-detail-title" className="text-base font-semibold text-text-primary">
- Audit event detail
- </h2>
- {selected && (
- <p className="font-mono text-xs text-text-tertiary mt-1 break-all">{selected.id}</p>
- )}
- </div>
- <button
- type="button"
- onClick={() => { setSelected(null); setDetailError(null); }}
- className="p-1.5 rounded-lg hover:bg-surface-hover text-text-tertiary hover:text-text-primary transition-colors focus:ring-2 focus:ring-info outline-none"
- aria-label="Close audit event detail"
- >
- <X aria-hidden="true" size={18} />
- </button>
- </div>
-
  {detailLoading ? (
  <div className="space-y-2" aria-busy="true">
  <Skeleton className="h-5 w-1/3" />
@@ -448,51 +411,37 @@ export function AuditLogWorkspace() {
  </p>
  ) : selected ? (
  <div className="space-y-4 text-xs">
- <div className="grid grid-cols-2 md:grid-cols-3 gap-4 p-4 bg-base border border-border rounded-md">
- <div>
- <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block mb-1">Sequence</span>
- <span className="font-mono text-text-primary">{selected.seq}</span>
- </div>
- <div>
- <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block mb-1">Timestamp (UTC)</span>
- <span className="font-mono text-text-primary">{formatTimestamp(selected.createdAt)}</span>
- </div>
- <div>
- <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block mb-1">Action</span>
- <span className="font-mono text-text-primary">{selected.action}</span>
- </div>
- <div>
- <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block mb-1">Actor</span>
- <span className="font-mono text-text-primary break-all">
- {actorLabel(selected.actorType, selected.actorId)}
- </span>
- </div>
- <div>
- <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block mb-1">Target</span>
- <span className="font-mono text-text-primary break-all">
+ <MetadataList items={[
+ { term: 'Sequence', value: <span className="font-mono">{selected.seq}</span> },
+ { term: 'Timestamp (UTC)', value: <span className="font-mono">{formatTimestamp(selected.createdAt)}</span> },
+ { term: 'Action', value: <span className="font-mono">{selected.action}</span> },
+ { term: 'Actor', value: <span className="font-mono break-all">{actorLabel(selected.actorType, selected.actorId)}</span> },
+ {
+ term: 'Target',
+ value: (
+ <span className="font-mono break-all">
  {selected.entityType}: {selected.entityId ?? 'Target unavailable'}
  </span>
- </div>
- </div>
+ ),
+ },
+ ]} />
 
  <div>
- <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block mb-1">
- Recorded details
- </span>
- <pre className="p-3 text-xs font-mono whitespace-pre-wrap break-all bg-base border border-border rounded-lg text-text-primary">
+ <h3 className="text-xs font-medium text-text-secondary m-0 mb-1">Recorded details</h3>
+ <pre className="p-3 text-xs font-mono whitespace-pre-wrap break-all bg-base border border-border rounded-md text-text-primary m-0">
  {JSON.stringify(selected.details, null, 2)}
  </pre>
  </div>
 
  <div className="space-y-2">
- <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block">
- Chain context
- </span>
- <div className="p-3 bg-base border border-border rounded-lg font-mono text-xs space-y-1 break-all">
- <p><span className="text-text-tertiary">Previous hash:</span> {selected.prevHash}</p>
- <p><span className="text-text-tertiary">Event hash:</span> {selected.eventHash}</p>
+ <h3 className="text-xs font-medium text-text-secondary m-0">Chain context</h3>
+ <div className="p-3 bg-base border border-border rounded-md font-mono text-xs space-y-1 break-all">
+ <p className="m-0"><span className="text-text-tertiary">Previous hash:</span>{' '}
+ <ReferenceId value={selected.prevHash} label={selected.prevHash} /></p>
+ <p className="m-0"><span className="text-text-tertiary">Event hash:</span>{' '}
+ <ReferenceId value={selected.eventHash} label={selected.eventHash} /></p>
  </div>
- <p className="text-text-tertiary">
+ <p className="text-text-tertiary m-0">
  Hashes are shown as stored. Use Verify chain to recompute the whole tenant chain;
  a single event cannot prove its own integrity.
  </p>
@@ -500,7 +449,7 @@ export function AuditLogWorkspace() {
  </div>
  ) : null}
 
- <div className="flex items-center justify-end pt-4 border-t border-border">
+ <div className="flex items-center justify-end pt-4 mt-4 border-t border-border">
  <Button
  type="button"
  variant="secondary"
@@ -510,10 +459,7 @@ export function AuditLogWorkspace() {
  Back to audit log
  </Button>
  </div>
- </div>
- </div>,
- document.body,
- )}
+ </DetailDrawer>
  </div>
  );
 }

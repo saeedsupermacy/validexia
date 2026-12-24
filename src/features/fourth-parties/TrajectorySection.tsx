@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { History } from 'lucide-react';
-import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState } from '../../shared/ui/core';
+import { Button, EmptyState } from '../../shared/ui/core';
+import { DataTable, FilterBar, MetricStrip, SectionHeading, StatusChip } from '../../shared/ui/ledger';
 import { TableSkeleton } from '../../shared/ui/loading';
 import type {
  ApiTrajectoryEntityHistory,
@@ -30,7 +31,7 @@ import { LatestRequestScope } from '../access-grants/latestRequest';
  */
 
 const inputCls =
- 'flex h-9 rounded-md border border-border-strong bg-surface px-3 py-1 text-body shadow-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+ 'flex h-8 rounded border border-border-strong bg-surface px-3 py-1 text-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
 const PAGE_SIZE = 25;
 
 const METRICS: { value: TrajectoryMetric; label: string }[] = [
@@ -90,12 +91,12 @@ function SeriesChart({ series }: { series: ApiTrajectorySeries }) {
  role="img"
  aria-label={`Historical series, ${points.length} points, latest value ${points[points.length - 1].value}`}
  >
- <path d={path} fill="none" stroke="currentColor" strokeWidth="2" className="text-info" />
+ <path d={path} fill="none" stroke="currentColor" strokeWidth="1.5" className="text-accent" />
  {points.map((point, i) => (
- <circle key={i} cx={x(times[i])} cy={y(point.value)} r="3" className="fill-info" />
+ <circle key={i} cx={x(times[i])} cy={y(point.value)} r="2.5" className="fill-accent" />
  ))}
  </svg>
- <div className="flex justify-between text-xs text-text-tertiary">
+ <div className="flex justify-between text-xs text-text-tertiary tabular-nums">
  <span>{formatAt(points[0].at)} · {points[0].value}</span>
  <span>
  {formatAt(points[points.length - 1].at)} · {points[points.length - 1].value}
@@ -171,18 +172,12 @@ export function TrajectorySection({ refreshKey }: { refreshKey: number }) {
  const coverage = overview?.coverage;
 
  return (
- <Card>
- <CardHeader className="border-b border-border px-6 py-4">
- <CardTitle className="text-sm font-semibold uppercase tracking-wider flex items-center gap-2">
- <History className="h-4 w-4" /> Risk trajectory — recorded history
- </CardTitle>
- <p className="text-xs text-text-secondary m-0">
- Historical counts replayed from audit events. Current counts are labelled current; a trend
- appears only when history is complete. This is recorded history, not a forecast or risk
- score.
- </p>
- </CardHeader>
- <CardContent className="p-6 space-y-4">
+ <section>
+ <SectionHeading
+ title="Risk trajectory — recorded history"
+ description="Historical counts replayed from audit events. Current counts are labelled current; a trend appears only when history is complete. This is recorded history, not a forecast or risk score."
+ />
+ <div className="border border-border bg-surface rounded-md p-4 space-y-4">
  {loading && !overview && <TableSkeleton />}
  {error && (
  <div role="alert" className="space-y-2">
@@ -199,7 +194,7 @@ export function TrajectorySection({ refreshKey }: { refreshKey: number }) {
  {overview && coverage && (
  <>
  <div
- className={`rounded-lg border p-3.5 text-sm ${
+ className={`rounded-md border p-3.5 text-sm ${
  coverage.complete
  ? 'border-border bg-surface text-text-secondary'
  : 'border-risk-critical bg-surface text-text-secondary'
@@ -234,24 +229,15 @@ export function TrajectorySection({ refreshKey }: { refreshKey: number }) {
  )}
  </div>
 
- <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
- <div>
- <p className="text-xs text-text-tertiary m-0">Current confirmed relationships</p>
- <p className="font-semibold m-0">{overview.current.confirmedVendorRelationships}</p>
- </div>
- <div>
- <p className="text-xs text-text-tertiary m-0">Current confirmed associations</p>
- <p className="font-semibold m-0">{overview.current.confirmedArrangementAssociations}</p>
- </div>
- <div>
- <p className="text-xs text-text-tertiary m-0">Current confirmed fourth parties</p>
- <p className="font-semibold m-0">{overview.current.confirmedFourthParties}</p>
- </div>
- <div>
- <p className="text-xs text-text-tertiary m-0">Vendor-associated systems (current)</p>
- <p className="font-semibold m-0">{overview.current.vendorAssociatedSystems}</p>
- </div>
- </div>
+ <MetricStrip
+ ariaLabel="Current confirmed counts"
+ items={[
+ { label: 'Current confirmed relationships', value: overview.current.confirmedVendorRelationships },
+ { label: 'Current confirmed associations', value: overview.current.confirmedArrangementAssociations },
+ { label: 'Current confirmed fourth parties', value: overview.current.confirmedFourthParties },
+ { label: 'Vendor-associated systems (current)', value: overview.current.vendorAssociatedSystems },
+ ]}
+ />
  {overview.netChanges.length > 0 && (
  <p className="text-xs text-text-secondary m-0">
  Net change over reconstructable history:{' '}
@@ -261,7 +247,16 @@ export function TrajectorySection({ refreshKey }: { refreshKey: number }) {
  </p>
  )}
 
- <div className="flex flex-wrap gap-2 items-end">
+ <FilterBar
+ chips={[
+ ...(from ? [{ label: `From: ${from}`, onRemove: () => setFrom('') }] : []),
+ ...(to ? [{ label: `To: ${to}`, onRemove: () => setTo('') }] : []),
+ ...(category !== 'all'
+ ? [{ label: `Category: ${category.toLowerCase().split('_').join(' ')}`, onRemove: () => { setCategory('all'); setOffset(0); } }]
+ : []),
+ ]}
+ onClearAll={() => { setFrom(''); setTo(''); setCategory('all'); setOffset(0); }}
+ >
  <label className="text-xs text-text-secondary">
  Metric
  <select
@@ -302,7 +297,7 @@ export function TrajectorySection({ refreshKey }: { refreshKey: number }) {
  ))}
  </select>
  </label>
- </div>
+ </FilterBar>
 
  {series &&
  (coverage.complete ? (
@@ -321,7 +316,7 @@ export function TrajectorySection({ refreshKey }: { refreshKey: number }) {
  ))}
 
  <div>
- <h3 className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">
+ <h3 className="text-sm font-semibold text-text-primary m-0 mb-2">
  Event timeline ({events?.total ?? 0})
  </h3>
  {events && events.events.length === 0 && (
@@ -333,18 +328,47 @@ export function TrajectorySection({ refreshKey }: { refreshKey: number }) {
  whyItsEmpty="No relevant audit event is recorded for this tenant in the selected range."
  />
  )}
- {events?.events.map(event => (
- <p key={event.seq} className="text-sm text-text-secondary m-0 py-1">
- {formatAt(event.at)} — {actionLabel(event.action)}
+ {events && events.events.length > 0 && (
+ <DataTable
+ caption="Trajectory event timeline"
+ rows={events.events}
+ rowKey={event => String(event.seq)}
+ columns={[
+ {
+ key: 'at',
+ header: 'At',
+ render: event => <span className="font-mono text-xs text-text-secondary">{formatAt(event.at)}</span>,
+ },
+ {
+ key: 'event',
+ header: 'Event',
+ render: event => (
+ <span className="text-text-secondary">
+ {actionLabel(event.action)}
  {event.fields.newStatus ? ` → ${event.fields.newStatus.toLowerCase()}` : ''}
  {event.fields.materiality ? ` · materiality ${event.fields.materiality}` : ''}
- <span className="text-xs text-text-tertiary">
- {' '}
- · {event.category.toLowerCase().split('_').join(' ')} ·{' '}
- {event.classification.toLowerCase().split('_').join(' ')} · seq {event.seq}
  </span>
- </p>
- ))}
+ ),
+ },
+ {
+ key: 'category',
+ header: 'Category',
+ render: event => (
+ <span className="text-xs text-text-tertiary">
+ {event.category.toLowerCase().split('_').join(' ')} ·{' '}
+ {event.classification.toLowerCase().split('_').join(' ')}
+ </span>
+ ),
+ },
+ {
+ key: 'seq',
+ header: 'Seq',
+ numeric: true,
+ render: event => <span className="font-mono text-xs text-text-tertiary">{event.seq}</span>,
+ },
+ ]}
+ />
+ )}
  {events && events.total > PAGE_SIZE && (
  <div className="flex gap-2 pt-2">
  <Button
@@ -374,8 +398,8 @@ export function TrajectorySection({ refreshKey }: { refreshKey: number }) {
  </ul>
  </>
  )}
- </CardContent>
- </Card>
+ </div>
+ </section>
  );
 }
 
@@ -407,7 +431,7 @@ export function TrajectoryEntityHistory({ fourthPartyId }: { fourthPartyId: stri
 
  return (
  <div>
- <h3 className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">
+ <h3 className="text-sm font-semibold text-text-primary m-0 mb-2">
  Recorded history
  </h3>
  {error && <p className="text-sm text-risk-critical m-0">{error}</p>}
@@ -415,9 +439,15 @@ export function TrajectoryEntityHistory({ fourthPartyId }: { fourthPartyId: stri
  {history && (
  <>
  {history.statusIntervals.map((interval, i) => (
- <p key={i} className="text-sm text-text-secondary m-0 py-0.5">
- {interval.status.toLowerCase()} from {formatAt(interval.from)}
+ <p key={i} className="flex flex-wrap items-center gap-2 text-sm text-text-secondary m-0 py-0.5">
+ <StatusChip
+ tone={interval.status === 'CONFIRMED' ? 'low' : interval.status === 'UNVERIFIED' ? 'moderate' : interval.status === 'REVOKED' ? 'critical' : 'neutral'}
+ label={interval.status.charAt(0) + interval.status.slice(1).toLowerCase()}
+ />
+ <span>
+ from {formatAt(interval.from)}
  {interval.to ? ` to ${formatAt(interval.to)}` : ' (current)'}
+ </span>
  </p>
  ))}
  {history.distinctVendorSeries ? (

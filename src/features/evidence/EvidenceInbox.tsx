@@ -1,10 +1,10 @@
 // src/features/evidence/EvidenceInbox.tsx
 import { useState, useEffect } from 'react';
 import {
- FileText, CheckCircle2, AlertTriangle, Clock, 
- XCircle, Loader2, ArrowRight, Search, UserCheck, Upload 
+ FileText, ArrowRight, Search, UserCheck, Upload
 } from 'lucide-react';
-import { Card, CardContent, Button, SectionLabel} from '../../shared/ui/core';
+import { Button } from '../../shared/ui/core';
+import { DataTable, FilterBar, PageHeader, StatusChip } from '../../shared/ui/ledger';
 import { EvidenceInspectorWorkspace } from './EvidenceInspectorWorkspace';
 import { navigateTo, getNavParams, clearNavParams } from '../../shared/navigation';
 
@@ -129,37 +129,17 @@ export function EvidenceInbox() {
  const getStatusBadge = (status: EvidenceInboxStatus) => {
  switch (status) {
  case 'Uploaded':
- return <span className="px-2.5 py-1 rounded text-xs font-semibold uppercase tracking-wider bg-surface text-text-tertiary border border-border-strong">Uploaded</span>;
+ return <StatusChip tone="neutral" label="Uploaded" />;
  case 'Processing':
- return (
- <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold uppercase tracking-wider bg-info/10 text-info">
- <Loader2 aria-hidden="true" size={12} className="animate-spin" /> Processing
- </span>
- );
+ return <StatusChip tone="info" label="Processing" />;
  case 'Needs review':
- return (
- <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold uppercase tracking-wider bg-status-warning/10 text-status-warning ">
- <AlertTriangle aria-hidden="true" size={12} /> Needs Review
- </span>
- );
+ return <StatusChip tone="moderate" label="Needs review" />;
  case 'Verified':
- return (
- <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold uppercase tracking-wider bg-status-success/10 text-status-success ">
- <CheckCircle2 aria-hidden="true" size={12} /> Verified
- </span>
- );
+ return <StatusChip tone="low" label="Verified" />;
  case 'Rejected':
- return (
- <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold uppercase tracking-wider bg-risk-critical/10 text-risk-critical ">
- <XCircle aria-hidden="true" size={12} /> Rejected
- </span>
- );
+ return <StatusChip tone="critical" label="Rejected" />;
  case 'Expired':
- return (
- <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold uppercase tracking-wider bg-risk-high/10 text-risk-high ">
- <Clock aria-hidden="true" size={12} /> Expired
- </span>
- );
+ return <StatusChip tone="high" label="Expired" />;
  }
  };
 
@@ -181,24 +161,22 @@ export function EvidenceInbox() {
  Evidence intake inbox loaded. {filteredItems.length} documents match your filter criteria.
  </div>
 
- <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 ledger-rule pb-4">
- <div>
- <SectionLabel>Program</SectionLabel>
- <h1 className="text-page-title">Evidence Intake & Processing Inbox</h1>
- <p className="text-body-secondary mt-1">
- Review, triage, and process incoming compliance artifacts through the extraction and verification pipeline.
- </p>
- </div>
- <div className="flex items-center gap-3">
+ <PageHeader
+ reference="Program"
+ title="Evidence Intake & Processing Inbox"
+ description="Review, triage, and process incoming compliance artifacts through the extraction and verification pipeline."
+ actions={(
  <Button type="button" variant="primary" size="sm" onClick={() => navigateTo('evidence', { openUpload: 'true' })}>
  <Upload aria-hidden="true" size={14} className="mr-1.5" />
  Upload New Artifact
  </Button>
- </div>
- </div>
+ )}
+ />
 
- <Card className="shadow-sm">
- <CardContent className="p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+ <FilterBar
+ chips={statusFilter !== 'All' ? [{ label: `Status: ${statusFilter}`, onRemove: () => setStatusFilter('All') }] : []}
+ onClearAll={() => { setStatusFilter('All'); setSearchQuery(''); }}
+ >
  <div className="relative w-full sm:w-80">
  <label htmlFor="evidenceInboxSearch" className="sr-only">Search documents or vendors</label>
  <Search aria-hidden="true" size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-tertiary" />
@@ -208,7 +186,7 @@ export function EvidenceInbox() {
  value={searchQuery}
  onChange={(e) => setSearchQuery(e.target.value)}
  placeholder="Search documents or vendors..."
- className="w-full bg-surface border border-border rounded-lg pl-10 pr-4 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info shadow-sm"
+ className="w-full bg-surface border border-border rounded-md pl-10 pr-4 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
  />
  </div>
 
@@ -218,9 +196,9 @@ export function EvidenceInbox() {
  key={status}
  type="button"
  onClick={() => setStatusFilter(status)}
- className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors focus:outline-none focus:ring-2 focus:ring-info ${
- statusFilter === status 
- ? 'bg-surface-hover text-text-primary font-semibold shadow-sm border border-border-strong' 
+ className={`px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap transition-colors focus:outline-none focus:ring-2 focus:ring-info ${
+ statusFilter === status
+ ? 'bg-surface-hover text-text-primary font-semibold border border-border-strong'
  : 'bg-base border border-border text-text-secondary hover:text-text-primary hover:bg-surface-hover'
  }`}
  >
@@ -228,41 +206,20 @@ export function EvidenceInbox() {
  </button>
  ))}
  </div>
- </CardContent>
- </Card>
+ </FilterBar>
 
- <Card className="overflow-hidden shadow-sm">
- <div className="overflow-x-auto">
- <table className="w-full text-left text-sm whitespace-nowrap">
- <caption className="sr-only">Evidence Intake Pipeline and Document Inbox Records</caption>
- <thead className="bg-surface-hover border-b border-border text-label">
- <tr>
- <th scope="col" className="py-3 px-5 font-semibold uppercase tracking-wider text-xs">Document & Vendor</th>
- <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Type / Received</th>
- <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Pipeline Status</th>
- <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Reviewer</th>
- <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Required Next Action</th>
- <th scope="col" className="py-3 px-5 text-right font-semibold uppercase tracking-wider text-xs">Actions</th>
- </tr>
- </thead>
- <tbody className="divide-y divide-border-subtle bg-surface">
- {filteredItems.length > 0 ? (
- filteredItems.map((item) => (
- <tr 
- key={item.id} 
- onClick={() => setSelectedItemForReview(item)}
- onKeyDown={(e) => {
- if (e.key === 'Enter' || e.key === ' ') {
- e.preventDefault();
- setSelectedItemForReview(item);
- }
- }}
- tabIndex={0}
- role="button"
- aria-label={`Review artifact ${item.documentName} for ${item.vendorName}`}
- className="hover:bg-surface-hover transition-colors cursor-pointer group focus:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-inset focus:ring-info"
- >
- <td className="py-3.5 px-5">
+ <DataTable
+ caption="Evidence Intake Pipeline and Document Inbox Records"
+ rows={filteredItems}
+ rowKey={item => item.id}
+ onRowClick={item => setSelectedItemForReview(item)}
+ emptyMessage="No incoming artifacts match the selected intake filter."
+ columns={[
+ {
+ key: 'document',
+ header: 'Document & vendor',
+ render: item => (
+ <>
  <div className="font-semibold text-text-primary flex items-center gap-2">
  <FileText aria-hidden="true" size={16} className="text-text-tertiary shrink-0" />
  <span>{item.documentName}</span>
@@ -270,55 +227,63 @@ export function EvidenceInbox() {
  <div className="text-xs text-text-tertiary mt-0.5 ml-6">
  {item.vendorName}
  </div>
- </td>
-
- <td className="py-3.5 px-4">
+ </>
+ ),
+ },
+ {
+ key: 'type',
+ header: 'Type / received',
+ render: item => (
+ <>
  <span className="text-xs font-semibold text-text-secondary block">{item.evidenceType}</span>
  <span className="text-xs text-text-tertiary font-mono">{item.receivedTimestamp}</span>
- </td>
-
- <td className="py-3.5 px-4">
- {getStatusBadge(item.status)}
- </td>
-
- <td className="py-3.5 px-4">
+ </>
+ ),
+ },
+ {
+ key: 'status',
+ header: 'Pipeline status',
+ render: item => getStatusBadge(item.status),
+ },
+ {
+ key: 'reviewer',
+ header: 'Reviewer',
+ render: item => (
  <div className="flex items-center gap-1.5 text-xs text-text-secondary font-medium">
  <UserCheck aria-hidden="true" size={14} className="text-text-tertiary" />
  <span>{item.assignedReviewer}</span>
  </div>
- </td>
-
- <td className="py-3.5 px-4 max-w-xs truncate">
- <span className="text-xs text-text-secondary font-medium block truncate" title={item.nextAction}>
+ ),
+ },
+ {
+ key: 'nextAction',
+ header: 'Required next action',
+ render: item => (
+ <span className="text-xs text-text-secondary font-medium block truncate max-w-xs" title={item.nextAction}>
  {item.nextAction}
  </span>
- </td>
-
- <td className="py-3.5 px-5 text-right">
- <Button 
+ ),
+ },
+ {
+ key: 'actions',
+ header: 'Actions',
+ numeric: true,
+ render: item => (
+ <Button
  type="button"
- variant="secondary" 
- size="sm" 
+ variant="secondary"
+ size="sm"
  onClick={(e) => { e.stopPropagation(); setSelectedItemForReview(item); }}
  className="text-xs font-semibold h-8 px-3 gap-1"
+ aria-label={`Review artifact ${item.documentName} for ${item.vendorName}`}
  >
  <span>Review</span>
  <ArrowRight aria-hidden="true" size={12} />
  </Button>
- </td>
- </tr>
- ))
- ) : (
- <tr>
- <td colSpan={6} className="py-12 text-center text-sm text-text-tertiary">
- No incoming artifacts match the selected intake filter.
- </td>
- </tr>
- )}
- </tbody>
- </table>
- </div>
- </Card>
+ ),
+ },
+ ]}
+ />
 
  </div>
  );

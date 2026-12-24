@@ -1,9 +1,9 @@
 // src/features/documents/DocumentsWorkspace.tsx
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Download, FileText, Link2, Search, Unlink, Upload } from 'lucide-react';
-import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, SectionLabel, StatusBadge } from '../../shared/ui/core';
+import { Button, EmptyState } from '../../shared/ui/core';
+import { DataTable, DetailDrawer, FilterBar, MetadataList, PageHeader, ReferenceId, SectionHeading, StatusChip } from '../../shared/ui/ledger';
 import { Input } from '../../shared/ui/forms';
-import { Dialog } from '../../shared/ui/Dialog';
 import { showToast } from '../../shared/ui/toast';
 import { ensureTenantContext, type TenantContext } from '../../shared/api/session';
 import { LatestRequestScope } from '../access-grants/latestRequest';
@@ -45,12 +45,12 @@ const PAGE_SIZE = 25;
 const TARGET_TYPES: DocumentTargetType[] = ['VENDOR', 'ARRANGEMENT', 'ASSESSMENT', 'FOURTH_PARTY'];
 const MEDIA_TYPES = ['', 'application/pdf', 'text/plain', 'text/markdown', 'text/csv'];
 
-const selectCls = 'flex h-9 rounded-md border border-border-strong bg-surface px-3 py-1 text-body shadow-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+const selectCls = 'flex h-9 rounded-md border border-border-strong bg-surface px-3 py-1 text-body transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
 
-function statusTone(status: string): 'success' | 'warning' | 'critical' | 'info' {
- if (status === 'Ready') return 'success';
+function statusTone(status: string): 'low' | 'moderate' | 'critical' | 'info' {
+ if (status === 'Ready') return 'low';
  if (status === 'Failed') return 'critical';
- if (status === 'Processing') return 'warning';
+ if (status === 'Processing') return 'moderate';
  return 'info';
 }
 
@@ -131,18 +131,16 @@ export function DocumentsWorkspace() {
 
  return (
  <div>
- <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
- <div>
- <SectionLabel>Evidence</SectionLabel>
- <h1 className="text-xl font-semibold text-text-primary tracking-tight m-0">Documents</h1>
- <p className="text-sm text-text-secondary mt-1 m-0 max-w-xl">
- Your tenant&apos;s document register: upload evidence files, download them, and link them
- to vendors, arrangements, assessments, and fourth parties. Linking records evidence only —
- it never confirms or approves the linked record.
- {tenant && <> Showing live data for <span className="font-medium text-text-primary">{tenant.tenantName}</span>.</>}
+ <PageHeader
+ reference="Evidence"
+ title="Documents"
+ description="Your tenant's document register: upload evidence files, download them, and link them to vendors, arrangements, assessments, and fourth parties. Linking records evidence only — it never confirms or approves the linked record."
+ />
+ {tenant && (
+ <p className="text-sm text-text-secondary -mt-2 mb-4">
+ Showing live data for <span className="font-medium text-text-primary">{tenant.tenantName}</span>.
  </p>
- </div>
- </div>
+ )}
 
  {storage && (
  <div className="flex gap-3 rounded-md border border-border bg-surface-hover/50 px-4 py-3 mb-6" role="note">
@@ -170,14 +168,17 @@ export function DocumentsWorkspace() {
  onUploaded={() => reload(0)}
  />
 
- <Card className="shadow-sm mt-6">
- <CardHeader className="border-b border-border px-6 py-4">
- <CardTitle className="text-sm font-semibold uppercase tracking-wider">
- Documents{total > 0 ? ` (${total})` : ''}
- </CardTitle>
- </CardHeader>
- <CardContent className="p-6">
- <div className="flex flex-wrap items-end gap-3 mb-4">
+ <section className="mt-6">
+ <SectionHeading title={`Documents${total > 0 ? ` (${total})` : ''}`} />
+ <div className="border border-border bg-surface rounded-md p-4">
+ <FilterBar
+ chips={[
+ ...(fileType ? [{ label: `Type: ${fileType}`, onRemove: () => setFileType('') }] : []),
+ ...(createdFrom ? [{ label: `Uploaded from ${createdFrom}`, onRemove: () => setCreatedFrom('') }] : []),
+ ...(createdTo ? [{ label: `Uploaded to ${createdTo}`, onRemove: () => setCreatedTo('') }] : []),
+ ]}
+ onClearAll={() => { setSearch(''); setFileType(''); setCreatedFrom(''); setCreatedTo(''); }}
+ >
  <label className="flex flex-col gap-1 text-xs font-medium text-text-secondary">
  Search file name
  <span className="relative">
@@ -207,7 +208,7 @@ export function DocumentsWorkspace() {
  Uploaded to
  <Input type="date" value={createdTo} onChange={event => setCreatedTo(event.target.value)} aria-label="Uploaded to" />
  </label>
- </div>
+ </FilterBar>
 
  {loadError && (
  <div className="rounded-md border border-border px-4 py-3 mb-4" role="alert">
@@ -236,44 +237,46 @@ export function DocumentsWorkspace() {
  )}
  {documents !== null && documents.length > 0 && (
  <>
- <div className="overflow-x-auto">
- <table className="w-full text-sm">
- <thead>
- <tr className="text-left text-xs uppercase tracking-wider text-text-tertiary border-b border-border">
- <th className="py-2 pr-4 font-semibold">File</th>
- <th className="py-2 pr-4 font-semibold">Type</th>
- <th className="py-2 pr-4 font-semibold">Size</th>
- <th className="py-2 pr-4 font-semibold">Status</th>
- <th className="py-2 pr-4 font-semibold">Uploaded</th>
- <th className="py-2 font-semibold"><span className="sr-only">Actions</span></th>
- </tr>
- </thead>
- <tbody>
- {documents.map(document => (
- <tr key={document.id} className="border-b border-border/60">
- <td className="py-2.5 pr-4">
+ <DataTable
+ caption="Documents"
+ rows={documents}
+ rowKey={document => document.id}
+ columns={[
+ {
+ key: 'file',
+ header: 'File',
+ render: document => (
+ <>
  <span className="font-medium text-text-primary">{document.fileName}</span>
  {document.pageCount > 0 && (
  <span className="text-text-tertiary"> · {document.pageCount} pages</span>
  )}
- </td>
- <td className="py-2.5 pr-4 text-text-secondary">{document.fileType}</td>
- <td className="py-2.5 pr-4 text-text-secondary">{formatBytes(document.fileSize)}</td>
- <td className="py-2.5 pr-4">
- <StatusBadge status={statusTone(document.processingStatus)} label={document.processingStatus} />
- </td>
- <td className="py-2.5 pr-4 text-text-secondary">{formatInstant(document.createdAt)}</td>
- <td className="py-2.5 text-right whitespace-nowrap">
+ </>
+ ),
+ },
+ { key: 'type', header: 'Type', render: document => <span className="text-text-secondary">{document.fileType}</span> },
+ { key: 'size', header: 'Size', numeric: true, render: document => <span className="text-text-secondary">{formatBytes(document.fileSize)}</span> },
+ {
+ key: 'status',
+ header: 'Status',
+ render: document => <StatusChip tone={statusTone(document.processingStatus)} label={document.processingStatus} />,
+ },
+ { key: 'uploaded', header: 'Uploaded', render: document => <span className="text-text-secondary">{formatInstant(document.createdAt)}</span> },
+ {
+ key: 'actions',
+ header: 'Actions',
+ numeric: true,
+ render: document => (
+ <span className="whitespace-nowrap">
  <Button type="button" variant="secondary" size="sm" onClick={() => void openDetail(document)}>
  Detail
  </Button>{' '}
  <DownloadButton document={document} disabled={storage !== null && !storage.configured} />
- </td>
- </tr>
- ))}
- </tbody>
- </table>
- </div>
+ </span>
+ ),
+ },
+ ]}
+ />
  <div className="flex items-center justify-between mt-4">
  <p className="text-xs text-text-tertiary m-0">Page {pageNumber} of {pageCount} · {total} documents</p>
  <div className="flex gap-2">
@@ -295,8 +298,8 @@ export function DocumentsWorkspace() {
  </div>
  </>
  )}
- </CardContent>
- </Card>
+ </div>
+ </section>
 
  {detail && (
  <DocumentDetailDialog
@@ -392,11 +395,9 @@ function UploadPanel({
  };
 
  return (
- <Card className="shadow-sm">
- <CardHeader className="border-b border-border px-6 py-4">
- <CardTitle className="text-sm font-semibold uppercase tracking-wider">Upload document</CardTitle>
- </CardHeader>
- <CardContent className="p-6">
+ <section>
+ <SectionHeading title="Upload document" />
+ <div className="border border-border bg-surface rounded-md p-4">
  <div className="flex flex-wrap items-end gap-3">
  <label className="flex flex-col gap-1 text-xs font-medium text-text-secondary">
  File (PDF, .txt, .md, .csv)
@@ -452,8 +453,8 @@ function UploadPanel({
  Uploads are disabled: local development storage is not configured on this server.
  </p>
  )}
- </CardContent>
- </Card>
+ </div>
+ </section>
  );
 }
 
@@ -522,46 +523,32 @@ function DocumentDetailDialog({
  };
 
  return (
- <Dialog open onClose={onClose} title={detail.fileName} maxWidth="max-w-2xl">
- <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm m-0">
- <div>
- <dt className="text-xs uppercase tracking-wider text-text-tertiary">Type</dt>
- <dd className="m-0 text-text-primary">{detail.fileType}</dd>
- </div>
- <div>
- <dt className="text-xs uppercase tracking-wider text-text-tertiary">Size</dt>
- <dd className="m-0 text-text-primary">{formatBytes(detail.fileSize)}</dd>
- </div>
- <div>
- <dt className="text-xs uppercase tracking-wider text-text-tertiary">Status</dt>
- <dd className="m-0"><StatusBadge status={statusTone(detail.processingStatus)} label={detail.processingStatus} /></dd>
- </div>
- <div>
- <dt className="text-xs uppercase tracking-wider text-text-tertiary">Pages</dt>
- <dd className="m-0 text-text-primary">{detail.pageCount > 0 ? detail.pageCount : '— (text document)'}</dd>
- </div>
- <div className="col-span-2">
- <dt className="text-xs uppercase tracking-wider text-text-tertiary">SHA-256 (server-computed)</dt>
- <dd className="m-0 font-mono text-xs break-all text-text-primary">{detail.sha256}</dd>
- </div>
- <div>
- <dt className="text-xs uppercase tracking-wider text-text-tertiary">Storage</dt>
- <dd className="m-0 text-text-primary">Local development storage</dd>
- </div>
- <div>
- <dt className="text-xs uppercase tracking-wider text-text-tertiary">Uploaded</dt>
- <dd className="m-0 text-text-primary">{formatInstant(detail.createdAt)}</dd>
- </div>
- </dl>
+ <DetailDrawer
+ open
+ title={detail.fileName}
+ reference={`SHA-256 ${detail.sha256.slice(0, 16)}…`}
+ onClose={onClose}
+ >
+ <MetadataList
+ items={[
+ { term: 'Type', value: detail.fileType },
+ { term: 'Size', value: formatBytes(detail.fileSize) },
+ { term: 'Status', value: <StatusChip tone={statusTone(detail.processingStatus)} label={detail.processingStatus} /> },
+ { term: 'Pages', value: detail.pageCount > 0 ? detail.pageCount : '— (text document)' },
+ { term: 'SHA-256 (server-computed)', value: <span className="break-all"><ReferenceId value={detail.sha256} /></span> },
+ { term: 'Storage', value: 'Local development storage' },
+ { term: 'Uploaded', value: formatInstant(detail.createdAt) },
+ ]}
+ />
  {storage && <p className="text-xs text-text-tertiary mt-3 mb-0">{storage.warning}</p>}
 
  <div className="mt-5">
  <DownloadButton document={detail} disabled={storage !== null && !storage.configured} />
  </div>
 
- <h2 className="text-sm font-semibold uppercase tracking-wider text-text-primary mt-6 mb-2">
- Evidence links ({detail.links.length})
- </h2>
+ <div className="mt-6">
+ <SectionHeading title={`Evidence links (${detail.links.length})`} />
+ </div>
  {detail.links.length === 0 && (
  <p className="text-sm text-text-secondary m-0">
  Not linked to any record yet. Linking records evidence only — it never confirms or
@@ -570,7 +557,7 @@ function DocumentDetailDialog({
  )}
  <ul className="m-0 p-0 list-none space-y-2">
  {detail.links.map(link => (
- <li key={link.id} className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">
+ <li key={link.id} className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2">
  <span className="text-sm text-text-primary">
  {TARGET_TYPE_LABELS[link.targetType]} · {linkLabels[link.targetId] ?? (
  <span className="font-mono text-xs">{link.targetId.slice(0, 8)}…</span>
@@ -650,6 +637,6 @@ function DocumentDetailDialog({
  </div>
  {optionsError && <p className="text-sm text-risk-critical m-0 mt-3" role="alert">{optionsError}</p>}
  {error && <p className="text-sm text-risk-critical m-0 mt-3" role="alert">{error}</p>}
- </Dialog>
+ </DetailDrawer>
  );
 }

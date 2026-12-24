@@ -1,7 +1,8 @@
 // src/features/simulator/ScenarioComparison.tsx
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Eye, FlaskConical, Plus, Trash2 } from 'lucide-react';
-import { Button, Card, EmptyState, StatusBadge } from '../../shared/ui/core';
+import { Button, EmptyState } from '../../shared/ui/core';
+import { DataTable, MetricStrip, ReferenceId, SectionHeading, StatusChip } from '../../shared/ui/ledger';
 import { navigateTo, type NavParams, type ViewKey } from '../../shared/navigation';
 import type {
  ApiComparisonImpact,
@@ -25,7 +26,7 @@ import { PrepareDecisionPackage } from '../scenario-decisions/PrepareDecisionPac
 export const COMPARISON_NOTICE =
  'Scenario comparisons are deterministic simulations based on currently stored Validexia records and explicit user-selected assumptions. They do not predict likelihood, establish financial loss or represent external monitoring.';
 
-const selectCls = 'flex h-9 w-full rounded-md border border-border-strong bg-surface px-3 py-1 text-body shadow-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info disabled:opacity-50';
+const selectCls = 'flex h-9 w-full rounded-md border border-border-strong bg-surface px-3 py-1 text-body transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info disabled:opacity-50';
 
 const MIN_SCENARIOS = 2;
 const MAX_SCENARIOS = 4;
@@ -82,6 +83,12 @@ function membershipText(state: string): string {
  return 'Not affected';
 }
 
+function membershipTone(state: string): 'low' | 'moderate' | 'neutral' {
+ if (state === 'PRESENT') return 'low';
+ if (state === 'NOT_EVALUATED') return 'moderate';
+ return 'neutral';
+}
+
 function ImpactLabel({ impact }: { impact: ApiComparisonImpact }) {
  const destination = impactDestination(impact);
  return (
@@ -98,7 +105,7 @@ function ImpactLabel({ impact }: { impact: ApiComparisonImpact }) {
  <span className="font-medium text-text-primary">{impact.label}</span>
  )}
  <span className="block text-xs text-text-secondary">
- {typeLabel(impact.category)} · {impact.recordId}
+ {typeLabel(impact.category)} · <ReferenceId value={impact.recordId} />
  </span>
  </span>
  );
@@ -118,51 +125,42 @@ function ImpactSection({
  emptyText: string;
 }) {
  return (
- <div className="mt-6">
- <h3 className="text-sm font-semibold text-text-primary m-0">
- {title} ({impacts.length})
- </h3>
- <p className="text-sm text-text-secondary mt-1 mb-3">{description}</p>
- {impacts.length === 0 ? (
- <Card className="p-6">
- <p className="text-sm text-text-secondary m-0">{emptyText}</p>
- </Card>
- ) : (
- <Card>
- <div className="overflow-x-auto">
- <table className="w-full text-sm">
- <thead>
- <tr className="border-b border-border-subtle text-left">
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">Record</th>
- {scenarioNames.map(name => (
- <th key={name} scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">{name}</th>
- ))}
- </tr>
- </thead>
- <tbody>
- {impacts.map(impact => (
- <tr key={`${impact.category}-${impact.recordId}`} className="border-b border-border-subtle last:border-0 align-top">
- <td className="px-5 py-3.5"><ImpactLabel impact={impact} /></td>
- {impact.membership.map(entry => (
- <td key={entry.scenarioId} className="px-5 py-3.5 text-text-secondary">
- <span className="font-medium text-text-primary">{membershipText(entry.state)}</span>
+ <section className="mt-6">
+ <SectionHeading title={`${title} (${impacts.length})`} description={description} />
+ <DataTable
+ caption={title}
+ rows={impacts}
+ rowKey={impact => `${impact.category}-${impact.recordId}`}
+ emptyMessage={emptyText}
+ columns={[
+ {
+ key: 'record',
+ header: 'Record',
+ render: impact => <ImpactLabel impact={impact} />,
+ },
+ ...scenarioNames.map((name, scenarioIndex) => ({
+ key: `scenario-${scenarioIndex}`,
+ header: name,
+ render: (impact: ApiComparisonImpact) => {
+ const entry = impact.membership[scenarioIndex];
+ if (!entry) return null;
+ return (
+ <>
+ <StatusChip tone={membershipTone(entry.state)} label={membershipText(entry.state)} />
  {entry.effects.map((effect, index) => (
- <span key={index} className="block text-xs mt-1">
+ <span key={index} className="block text-xs text-text-secondary mt-1">
  {effect.direct ? 'Direct' : 'Downstream'}: {effect.before || '—'} → {effect.after || '—'}
  <span className="block">{effect.explanation}</span>
- <span className="block">Source: {effect.path || '—'}</span>
+ <span className="block font-mono">Source: {effect.path || '—'}</span>
  </span>
  ))}
- </td>
- ))}
- </tr>
- ))}
- </tbody>
- </table>
- </div>
- </Card>
- )}
- </div>
+ </>
+ );
+ },
+ })),
+ ]}
+ />
+ </section>
  );
 }
 
@@ -331,21 +329,18 @@ export function ScenarioComparison({
 
  return (
  <div>
- <Card className="p-4 mb-4 border-status-warning" role="note">
+ <div className="border border-status-warning bg-surface rounded-md p-4 mb-4" role="note">
  <p className="text-sm text-text-primary m-0 flex items-start gap-2">
  <FlaskConical aria-hidden="true" size={16} strokeWidth={1.5} className="mt-0.5 shrink-0" />
  <span>{COMPARISON_NOTICE}</span>
  </p>
- </Card>
+ </div>
 
- <Card className="p-6">
- <h2 className="text-sm font-semibold text-text-primary m-0">
- Compare {MIN_SCENARIOS}–{MAX_SCENARIOS} scenarios
- </h2>
- <p className="text-sm text-text-secondary mt-1">
- Each scenario is an independent single-change hypothetical over the same stored records.
- Scenarios are not combined or applied to one another, and nothing is changed or saved.
- </p>
+ <section className="border border-border bg-surface rounded-md p-4">
+ <SectionHeading
+ title={`Compare ${MIN_SCENARIOS}–${MAX_SCENARIOS} scenarios`}
+ description="Each scenario is an independent single-change hypothetical over the same stored records. Scenarios are not combined or applied to one another, and nothing is changed or saved."
+ />
  <div className="grid gap-5 mt-5">
  {slots.map((slot, index) => {
  const scenario = scenarioFor(slot.scenarioType);
@@ -453,7 +448,7 @@ export function ScenarioComparison({
  className="mt-4"
  onClick={() => removeSlot(slot.key)}
  >
- <Trash2 aria-hidden="true" size={14} strokeWidth={1.5} className="mr-2" />
+ <Trash2 aria-hidden="true" size={16} strokeWidth={1.5} className="mr-2" />
  Remove scenario {index + 1}
  </Button>
  )}
@@ -480,12 +475,12 @@ export function ScenarioComparison({
  isLoading={loading}
  onClick={() => void run()}
  >
- <Eye aria-hidden="true" size={14} strokeWidth={1.5} className="mr-2" />
+ <Eye aria-hidden="true" size={16} strokeWidth={1.5} className="mr-2" />
  Run comparison
  </Button>
  {slots.length < MAX_SCENARIOS && (
  <Button type="button" variant="outline" size="md" onClick={addSlot}>
- <Plus aria-hidden="true" size={14} strokeWidth={1.5} className="mr-2" />
+ <Plus aria-hidden="true" size={16} strokeWidth={1.5} className="mr-2" />
  Add scenario
  </Button>
  )}
@@ -493,18 +488,18 @@ export function ScenarioComparison({
  Changing any input clears the previous comparison.
  </p>
  </div>
- </Card>
+ </section>
 
  {loading && (
- <Card className="p-6 mt-4" role="status">
+ <div className="border border-border bg-surface rounded-md p-4 mt-4" role="status">
  <p className="text-sm text-text-secondary m-0">
  Computing each scenario over the same stored records…
  </p>
- </Card>
+ </div>
  )}
 
  {error && !loading && (
- <Card className="p-6 mt-4 border-status-warning" role="alert">
+ <section className="border border-status-warning bg-surface rounded-md p-4 mt-4" role="alert">
  <h2 className="text-sm font-semibold text-text-primary m-0">
  {error.code === 'VALIDATION_FAILED'
  ? 'The comparison request was not valid'
@@ -517,29 +512,29 @@ export function ScenarioComparison({
  <Button type="button" variant="outline" size="sm" className="mt-4" onClick={() => void run()}>
  Run comparison again
  </Button>
- </Card>
+ </section>
  )}
 
  {comparison && !loading && (
  <div className="mt-6">
- <Card className="p-4 mb-4 border-status-warning" role="note">
+ <div className="border border-status-warning bg-surface rounded-md p-4 mb-4" role="note">
  <p className="text-sm text-text-primary m-0">{COMPARISON_NOTICE}</p>
- </Card>
+ </div>
 
  <div className="flex flex-wrap items-center gap-3 mb-3">
  <h2 className="text-base font-semibold text-text-primary m-0">Comparison overview</h2>
  {comparison.completeness.complete ? (
- <StatusBadge status="success" label="Complete comparison" />
+ <StatusChip tone="low" label="Complete comparison" />
  ) : (
- <StatusBadge status="warning" label="Incomplete comparison" />
+ <StatusChip tone="moderate" label="Incomplete comparison" />
  )}
- <span className="text-sm text-text-secondary">
+ <span className="font-mono text-xs text-text-secondary">
  Generated {formatGeneratedAt(comparison.generatedAt)} · Simulated, not actual
  </span>
  </div>
 
  {!comparison.completeness.complete && (
- <Card className="p-4 mb-4 border-status-warning" role="alert">
+ <div className="border border-status-warning bg-surface rounded-md p-4 mb-4" role="alert">
  <p className="text-sm text-text-primary m-0">
  <span className="font-semibold">This comparison is incomplete.</span>{' '}
  Refused scenarios were not evaluated (shown as not evaluated, never as zero), and
@@ -550,29 +545,29 @@ export function ScenarioComparison({
  <li key={limitation}>{limitation}</li>
  ))}
  </ul>
- </Card>
+ </div>
  )}
 
  <div className="grid gap-4 md:grid-cols-2">
  {comparison.scenarioResults.map(result => (
- <Card key={result.scenarioId} className="p-5">
+ <section key={result.scenarioId} className="border border-border bg-surface rounded-md p-4">
  <div className="flex flex-wrap items-center gap-2">
  <h3 className="text-sm font-semibold text-text-primary m-0">{result.name}</h3>
  {result.status === 'REFUSED' ? (
- <StatusBadge status="warning" label="Refused" />
+ <StatusChip tone="moderate" label="Refused" />
  ) : result.completeness?.complete ? (
- <StatusBadge status="success" label="Completed" />
+ <StatusChip tone="low" label="Completed" />
  ) : (
- <StatusBadge status="warning" label="Completed, incomplete" />
+ <StatusChip tone="moderate" label="Completed, incomplete" />
  )}
  </div>
  <p className="text-xs text-text-secondary mt-1 mb-0">
- {typeLabel(result.scenarioType)} · target {result.targetId}
+ {typeLabel(result.scenarioType)} · target <ReferenceId value={result.targetId} />
  {result.newMateriality && <> · hypothetical materiality: {result.newMateriality}</>}
  </p>
  {result.status === 'REFUSED' && result.refusal ? (
  <p className="text-sm text-text-secondary mt-3 mb-0" role="alert">
- Refused ({result.refusal.code}): {result.refusal.message} This scenario was not
+ Refused (<span className="font-mono text-xs">{result.refusal.code}</span>): {result.refusal.message} This scenario was not
  evaluated; its absence below is not a zero and not &quot;unaffected&quot;.
  </p>
  ) : (
@@ -596,20 +591,31 @@ export function ScenarioComparison({
  {result.limitations.map(limitation => <li key={limitation}>{limitation}</li>)}
  </ul>
  )}
- </Card>
+ </section>
  ))}
  </div>
 
- <Card className="p-5 mt-4">
- <h3 className="text-sm font-semibold text-text-primary m-0">
- Shared and scenario-specific impacts
- </h3>
- <p className="text-sm text-text-secondary mt-1 mb-0">
- {comparison.shared.length} shared impact(s) — the same record, by stable id and
- category, in every scenario — and {comparison.scenarioSpecific.length}{' '}
- scenario-specific impact(s). Matching is by stable id only, never by name.
- </p>
- </Card>
+ <section className="mt-6">
+ <SectionHeading
+ title="Shared and scenario-specific impacts"
+ description={`${comparison.shared.length} shared impact(s) — the same record, by stable id and category, in every scenario — and ${comparison.scenarioSpecific.length} scenario-specific impact(s). Matching is by stable id only, never by name.`}
+ />
+ <MetricStrip
+ ariaLabel="Shared and scenario-specific impacts"
+ items={[
+ {
+ label: 'Shared impacts',
+ value: comparison.shared.length,
+ detail: 'same stable id and category, in every scenario',
+ },
+ {
+ label: 'Scenario-specific impacts',
+ value: comparison.scenarioSpecific.length,
+ detail: 'listed by some but not all completed scenarios',
+ },
+ ]}
+ />
+ </section>
 
  <ImpactSection
  title="Shared impacts"
@@ -628,15 +634,11 @@ export function ScenarioComparison({
  emptyText="Every affected record appears in every scenario (0 scenario-specific impacts)."
  />
 
- <div className="mt-6">
- <h3 className="text-sm font-semibold text-text-primary m-0">
- Side-by-side impacts ({allImpacts.length})
- </h3>
- <p className="text-sm text-text-secondary mt-1 mb-3">
- Rows are affected records grouped by category; columns are scenarios. &quot;Not
- affected&quot; means that completed scenario did not list the record — not proof that
- no dependency exists. &quot;Not evaluated&quot; means the scenario was refused.
- </p>
+ <section className="mt-6">
+ <SectionHeading
+ title={`Side-by-side impacts (${allImpacts.length})`}
+ description={'Rows are affected records grouped by category; columns are scenarios. "Not affected" means that completed scenario did not list the record — not proof that no dependency exists. "Not evaluated" means the scenario was refused.'}
+ />
  {allImpacts.length === 0 ? (
  <EmptyState
  icon={FlaskConical}
@@ -646,83 +648,79 @@ export function ScenarioComparison({
  whyItsEmpty="No scenario produced an effect. That is a statement about recorded, confirmed relationships — not proof that nothing depends on these records."
  />
  ) : (
- <Card>
- <div className="overflow-x-auto">
- <table className="w-full text-sm">
- <thead>
- <tr className="border-b border-border-subtle text-left">
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">Category / record</th>
- {scenarioNames.map(name => (
- <th key={name} scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">{name}</th>
- ))}
- </tr>
- </thead>
- <tbody>
- {allImpacts.map(impact => (
- <tr key={`${impact.category}-${impact.recordId}`} className="border-b border-border-subtle last:border-0 align-top">
- <td className="px-5 py-3.5"><ImpactLabel impact={impact} /></td>
- {impact.membership.map(entry => (
- <td key={entry.scenarioId} className="px-5 py-3.5 text-text-secondary">
- {entry.state === 'PRESENT' ? (
- entry.effects.map((effect, index) => (
+ <DataTable
+ caption="Side-by-side impacts"
+ rows={allImpacts}
+ rowKey={impact => `${impact.category}-${impact.recordId}`}
+ columns={[
+ {
+ key: 'record',
+ header: 'Category / record',
+ render: impact => <ImpactLabel impact={impact} />,
+ },
+ ...scenarioNames.map((name, scenarioIndex) => ({
+ key: `scenario-${scenarioIndex}`,
+ header: name,
+ render: (impact: ApiComparisonImpact) => {
+ const entry = impact.membership[scenarioIndex];
+ if (!entry) return null;
+ return entry.state === 'PRESENT' ? (
+ <>
+ {entry.effects.map((effect, index) => (
  <span key={index} className="block">
  <span className="font-medium text-text-primary">
  {effect.before || '—'} → {effect.after || '—'}
  </span>
- <span className="block text-xs">Source: {effect.path || '—'}</span>
+ <span className="block text-xs font-mono text-text-secondary">Source: {effect.path || '—'}</span>
  </span>
- ))
+ ))}
+ </>
  ) : (
- <span>{membershipText(entry.state)}</span>
+ <StatusChip tone={membershipTone(entry.state)} label={membershipText(entry.state)} />
+ );
+ },
+ })),
+ ]}
+ />
  )}
- </td>
- ))}
- </tr>
- ))}
- </tbody>
- </table>
- </div>
- </Card>
- )}
- </div>
+ </section>
 
- <div className="mt-6">
- <h3 className="text-sm font-semibold text-text-primary m-0">Quantitative differences</h3>
- <p className="text-sm text-text-secondary mt-1 mb-3">
- Values are compared only where every completed scenario produced the metric under the
- same definition over the same starting records. Where a scenario does not produce a
- metric, its individual value is shown as not evaluated — never as zero. There is no
- overall score or ranking.
- </p>
- <Card>
- <div className="overflow-x-auto">
- <table className="w-full text-sm">
- <thead>
- <tr className="border-b border-border-subtle text-left">
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">Metric</th>
- {scenarioNames.map(name => (
- <th key={name} scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">{name}</th>
- ))}
- </tr>
- </thead>
- <tbody>
- {comparison.quantitativeDifferences.map(difference => (
- <tr key={difference.metric} className="border-b border-border-subtle last:border-0 align-top">
- <td className="px-5 py-3.5">
+ <section className="mt-6">
+ <SectionHeading
+ title="Quantitative differences"
+ description="Values are compared only where every completed scenario produced the metric under the same definition over the same starting records. Where a scenario does not produce a metric, its individual value is shown as not evaluated — never as zero. There is no overall score or ranking."
+ />
+ <DataTable
+ caption="Quantitative differences"
+ rows={comparison.quantitativeDifferences}
+ rowKey={difference => difference.metric}
+ columns={[
+ {
+ key: 'metric',
+ header: 'Metric',
+ render: difference => (
+ <>
  <span className="font-medium text-text-primary">{difference.metric}</span>
  <span className="block text-xs text-text-secondary mt-1">
  {difference.definition} Unit: {difference.unit}.{' '}
  {difference.comparable ? 'Comparable across scenarios.' : 'Not comparable — individual values only.'}
  </span>
  <span className="block text-xs text-text-secondary mt-1">{difference.note}</span>
- </td>
- {difference.values.map(value => (
- <td key={value.scenarioId} className="px-5 py-3.5 text-text-secondary">
- {value.state === 'VALUE' ? (
+ </>
+ ),
+ },
+ ...scenarioNames.map((name, scenarioIndex) => ({
+ key: `scenario-${scenarioIndex}`,
+ header: name,
+ numeric: true,
+ render: (difference: (typeof comparison.quantitativeDifferences)[number]) => {
+ const value = difference.values[scenarioIndex];
+ if (!value) return null;
+ return value.state === 'VALUE' ? (
  <span>
- <span className="font-medium text-text-primary">{value.value}</span>
+ <span className="font-medium text-text-primary tabular-nums">{value.value}</span>
  {value.changeFromStarting !== null && (
- <span className="block text-xs">
+ <span className="block text-xs text-text-secondary tabular-nums">
  {value.changeFromStarting > 0
  ? `+${value.changeFromStarting}`
  : value.changeFromStarting}{' '}
@@ -731,19 +729,15 @@ export function ScenarioComparison({
  )}
  </span>
  ) : (
- <span>Not evaluated</span>
- )}
- </td>
- ))}
- </tr>
- ))}
- </tbody>
- </table>
- </div>
- </Card>
- </div>
+ <StatusChip tone="moderate" label="Not evaluated" />
+ );
+ },
+ })),
+ ]}
+ />
+ </section>
 
- <Card className="p-5 mt-6">
+ <section className="border border-border bg-surface rounded-md p-4 mt-6">
  <h3 className="text-sm font-semibold text-text-primary m-0">Source consistency</h3>
  <p className="text-sm text-text-secondary mt-1 mb-0">
  {comparison.sourceConsistency.description}
@@ -752,7 +746,7 @@ export function ScenarioComparison({
  <ul className="text-sm text-text-secondary mt-2 mb-0 pl-5">
  {comparison.limitations.map(limitation => <li key={limitation}>{limitation}</li>)}
  </ul>
- </Card>
+ </section>
 
  <PrepareDecisionPackage scenarios={requests} onPackageCreated={onPackageCreated} />
  </div>

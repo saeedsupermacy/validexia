@@ -1,8 +1,10 @@
 // src/features/scenario-decisions/ScenarioDecisionPackages.tsx
 import { useCallback, useEffect, useState } from 'react';
 import { FileCheck2, FlaskConical, Scale } from 'lucide-react';
-import { Button, Card, EmptyState, StatusBadge } from '../../shared/ui/core';
-import { DecisionStamp } from '../../shared/ui/ledger';
+import { Button, EmptyState } from '../../shared/ui/core';
+import {
+ DataTable, DecisionStamp, FilterBar, MetadataList, ReferenceId, SectionHeading, StatusChip,
+} from '../../shared/ui/ledger';
 import { Checkbox, Input, Textarea } from '../../shared/ui/forms';
 import { showToast } from '../../shared/ui/toast';
 import { navigateTo, type NavParams, type ViewKey } from '../../shared/navigation';
@@ -47,17 +49,24 @@ import { OutcomesReviewPanel } from '../outcomes-review/OutcomesReviewPanel';
  * server confirms them.
  */
 
-const selectCls = 'flex h-9 w-full rounded-md border border-border-strong bg-surface px-3 py-1 text-body shadow-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info disabled:opacity-50';
+const selectCls = 'flex h-8 w-full rounded-md border border-border-strong bg-surface px-3 py-1 text-body transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info disabled:opacity-50';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function statusBadge(status: PackageStatus) {
+function statusMark(status: PackageStatus) {
  switch (status) {
  case 'APPROVED': return <DecisionStamp tone="approved" label={PACKAGE_STATUS_LABELS[status]} />;
  case 'REJECTED': return <DecisionStamp tone="rejected" label={PACKAGE_STATUS_LABELS[status]} />;
- case 'SUBMITTED': return <StatusBadge status="info" label={PACKAGE_STATUS_LABELS[status]} />;
- case 'CHANGES_REQUESTED': return <StatusBadge status="warning" label={PACKAGE_STATUS_LABELS[status]} />;
- default: return <StatusBadge status="info" label={PACKAGE_STATUS_LABELS[status]} />;
+ case 'SUBMITTED': return <StatusChip tone="info" label={PACKAGE_STATUS_LABELS[status]} />;
+ case 'CHANGES_REQUESTED': return <StatusChip tone="moderate" label={PACKAGE_STATUS_LABELS[status]} />;
+ default: return <StatusChip tone="neutral" label={PACKAGE_STATUS_LABELS[status]} />;
  }
+}
+
+function decisionMark(decisionType: PackageDecisionType) {
+ const tone = decisionType === 'APPROVE_PREPARATION'
+ ? 'approved' as const
+ : decisionType === 'REJECT_PREPARATION' ? 'rejected' as const : 'pending' as const;
+ return <DecisionStamp tone={tone} label={PACKAGE_DECISION_LABELS[decisionType]} />;
 }
 
 function typeLabel(rawType: string): string {
@@ -129,7 +138,7 @@ function ImpactList({
  <span className="font-medium text-text-primary">{impact.label}</span>
  )}
  <span className="block text-xs">
- {typeLabel(impact.category)} · {impact.recordId} · present in{' '}
+ {typeLabel(impact.category)} · <ReferenceId value={impact.recordId} /> · present in{' '}
  {impact.presentInScenarioIds
  .map(id => scenarioNames[Number(id.replace('scenario-', '')) - 1] ?? id)
  .join(', ') || 'no completed scenario'}
@@ -377,7 +386,7 @@ export function ScenarioDecisionPackages({
 
  return (
  <div>
- <Card className="p-4 mb-4 border-status-warning" role="note">
+ <div className="border border-status-warning bg-surface rounded-md p-4 mb-4" role="note">
  <p className="text-sm text-text-primary m-0 flex items-start gap-2">
  <FlaskConical aria-hidden="true" size={16} strokeWidth={1.5} className="mt-0.5 shrink-0" />
  <span>
@@ -387,13 +396,21 @@ export function ScenarioDecisionPackages({
  approving a package authorizes no change to any record.
  </span>
  </p>
- </Card>
+ </div>
 
- <Card className="p-6">
- <h2 className="text-sm font-semibold text-text-primary m-0">
- Decision packages ({total})
- </h2>
- <div className="flex flex-wrap gap-3 mt-4">
+ <section aria-label="Decision packages">
+ <SectionHeading title={`Decision packages (${total})`} />
+ <FilterBar
+ chips={[
+ ...(statusFilter ? [{ label: `Status: ${PACKAGE_STATUS_LABELS[statusFilter as PackageStatus] ?? statusFilter}`, onRemove: () => setStatusFilter('') }] : []),
+ ...(ownerFilter ? [{ label: `Owner user ID: ${ownerFilter}`, onRemove: () => setOwnerFilter('') }] : []),
+ ...(createdFrom ? [{ label: `Created from: ${createdFrom}`, onRemove: () => setCreatedFrom('') }] : []),
+ ...(createdTo ? [{ label: `Created to: ${createdTo}`, onRemove: () => setCreatedTo('') }] : []),
+ ]}
+ onClearAll={statusFilter || ownerFilter || createdFrom || createdTo
+ ? () => { setStatusFilter(''); setOwnerFilter(''); setCreatedFrom(''); setCreatedTo(''); }
+ : undefined}
+ >
  <label className="text-xs text-text-secondary">Status
  <select aria-label="Package status filter" className={`${selectCls} mt-1`} value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
  <option value="">All statuses</option>
@@ -407,7 +424,7 @@ export function ScenarioDecisionPackages({
  <Input aria-label="Created from filter" className="mt-1" type="date" value={createdFrom} onChange={e => setCreatedFrom(e.target.value)} /></label>
  <label className="text-xs text-text-secondary">Created to
  <Input aria-label="Created to filter" className="mt-1" type="date" value={createdTo} onChange={e => setCreatedTo(e.target.value)} /></label>
- </div>
+ </FilterBar>
 
  {error && <p className="text-sm text-risk-critical mt-4" role="alert">{error}</p>}
  {packages === null && <p className="text-sm text-text-secondary mt-4">Loading decision packages…</p>}
@@ -420,70 +437,83 @@ export function ScenarioDecisionPackages({
  </div>
  )}
  {packages !== null && packages.length > 0 && (
- <div className="overflow-x-auto mt-4">
- <table className="w-full text-sm">
- <thead><tr className="text-left text-xs text-text-secondary border-b border-border">
- <th className="py-2 pr-3">Package</th><th className="py-2 pr-3">Status</th>
- <th className="py-2 pr-3">Proposed disposition</th><th className="py-2 pr-3">Owner</th>
- <th className="py-2 pr-3">Snapshot</th><th className="py-2 pr-3">Evidence</th>
- <th className="py-2">Created</th>
- </tr></thead>
- <tbody>
- {packages.map(summary => (
- <tr key={summary.id} className="border-b border-border/60">
- <td className="py-3 pr-3">
+ <DataTable
+ caption="Decision packages"
+ columns={[
+ {
+ key: 'package',
+ header: 'Package',
+ render: (summary) => (
+ <span>
  <button type="button" className="font-medium text-text-primary underline-offset-2 hover:underline text-left" onClick={() => void openPackage(summary.id)}>
  {summary.title}
  </button>
- <p className="text-xs text-text-secondary mt-1">
+ <span className="block text-xs text-text-secondary mt-1">
  {summary.scenarioCount} scenarios · submission #{summary.submissionVersion}
- </p>
- </td>
- <td className="py-3 pr-3">{statusBadge(summary.status)}</td>
- <td className="py-3 pr-3">
- {summary.proposedDisposition ? DISPOSITION_LABELS[summary.proposedDisposition] : 'Not proposed yet'}
- </td>
- <td className="py-3 pr-3">{userLabel(summary.ownerUserId, tenant)}</td>
- <td className="py-3 pr-3">
+ </span>
+ </span>
+ ),
+ },
+ { key: 'status', header: 'Status', render: (summary) => statusMark(summary.status) },
+ {
+ key: 'disposition',
+ header: 'Proposed disposition',
+ render: (summary) => (summary.proposedDisposition
+ ? DISPOSITION_LABELS[summary.proposedDisposition] : 'Not proposed yet'),
+ },
+ { key: 'owner', header: 'Owner', render: (summary) => userLabel(summary.ownerUserId, tenant) },
+ {
+ key: 'snapshot',
+ header: 'Snapshot',
+ render: (summary) => (
+ <span>
  Historical, {formatInstant(summary.comparisonGeneratedAt)}
  {summary.comparisonComplete ? '' : ' · incomplete comparison'}
- </td>
- <td className="py-3 pr-3">{summary.evidenceCount}</td>
- <td className="py-3">{formatInstant(summary.createdAt)}</td>
- </tr>
- ))}
- </tbody>
- </table>
- </div>
+ </span>
+ ),
+ },
+ { key: 'evidence', header: 'Evidence', numeric: true, render: (summary) => <span className="font-mono">{summary.evidenceCount}</span> },
+ { key: 'created', header: 'Created', render: (summary) => <span className="font-mono text-xs">{formatInstant(summary.createdAt)}</span> },
+ ]}
+ rows={packages}
+ rowKey={(summary) => summary.id}
+ />
  )}
- </Card>
+ </section>
 
  {detailError && (
- <Card className="p-6 mt-4 border-status-warning" role="alert">
+ <div className="border border-status-warning bg-surface rounded-md p-4 mt-4" role="alert">
  <p className="text-sm text-text-secondary m-0">Package could not be loaded: {detailError}</p>
- </Card>
+ </div>
  )}
 
  {pkg && detail && snapshot && form && (
- <Card className="p-6 mt-4">
+ <section aria-label={pkg.title} className="border border-border bg-surface rounded-md p-4 mt-4">
  <div className="flex flex-wrap items-center gap-3">
  <h2 className="text-base font-semibold text-text-primary m-0">{pkg.title}</h2>
- {statusBadge(pkg.status)}
+ {statusMark(pkg.status)}
  {pkg.proposedDisposition && (
- <StatusBadge status="info" label={DISPOSITION_LABELS[pkg.proposedDisposition]} />
+ <StatusChip tone="info" label={DISPOSITION_LABELS[pkg.proposedDisposition]} />
  )}
  </div>
- <p className="text-sm text-text-secondary mt-2">
- Owner {userLabel(pkg.ownerUserId, tenant)} · Created by {userLabel(pkg.createdByUserId, tenant)}
- {' '}· Reviewer {pkg.reviewerUserId ? userLabel(pkg.reviewerUserId, tenant) : 'any independent manager'}
- {pkg.submittedByUserId && (
- <> · Submitted by {userLabel(pkg.submittedByUserId, tenant)} at {formatInstant(pkg.submittedAt)}
- {' '}(submission #{pkg.submissionVersion})</>
- )}
- {pkg.withdrawnByUserId && (
- <> · Withdrawn by {userLabel(pkg.withdrawnByUserId, tenant)} at {formatInstant(pkg.withdrawnAt)}</>
- )}
- </p>
+ <div className="mt-3">
+ <MetadataList items={[
+ { term: 'Owner', value: userLabel(pkg.ownerUserId, tenant) },
+ { term: 'Created by', value: userLabel(pkg.createdByUserId, tenant) },
+ {
+ term: 'Reviewer',
+ value: pkg.reviewerUserId ? userLabel(pkg.reviewerUserId, tenant) : 'any independent manager',
+ },
+ ...(pkg.submittedByUserId ? [{
+ term: 'Submitted by',
+ value: `${userLabel(pkg.submittedByUserId, tenant)} at ${formatInstant(pkg.submittedAt)} (submission #${pkg.submissionVersion})`,
+ }] : []),
+ ...(pkg.withdrawnByUserId ? [{
+ term: 'Withdrawn by',
+ value: `${userLabel(pkg.withdrawnByUserId, tenant)} at ${formatInstant(pkg.withdrawnAt)}`,
+ }] : []),
+ ]} />
+ </div>
  {pkg.status === 'APPROVED' && (
  <p className="text-sm text-text-secondary mt-2" role="note">
  Preparation approved. This is not execution authorization: no remediation, risk
@@ -509,12 +539,12 @@ export function ScenarioDecisionPackages({
  )}
  <div className="grid gap-4 md:grid-cols-2 mt-4">
  {snapshot.scenarios.map(scenario => (
- <Card key={scenario.scenarioId} className="p-5">
+ <div key={scenario.scenarioId} className="border border-border bg-surface rounded-md p-4">
  <div className="flex flex-wrap items-center gap-2">
  <h4 className="text-sm font-semibold text-text-primary m-0">{scenario.name}</h4>
  {scenario.status === 'REFUSED'
- ? <StatusBadge status="warning" label="Refused" />
- : <StatusBadge status="success" label="Completed" />}
+ ? <StatusChip tone="moderate" label="Refused" />
+ : <StatusChip tone="low" label="Completed" />}
  </div>
  <p className="text-xs text-text-secondary mt-1 mb-0">
  {typeLabel(scenario.scenarioType)} · target {scenario.targetName ?? scenario.targetId}
@@ -549,7 +579,7 @@ export function ScenarioDecisionPackages({
  {scenario.limitations.map(limitation => <li key={limitation}>{limitation}</li>)}
  </ul>
  )}
- </Card>
+ </div>
  ))}
  </div>
  <ImpactList
@@ -574,7 +604,7 @@ export function ScenarioDecisionPackages({
  <>
  <h4 className="text-sm font-semibold text-text-primary mt-4 mb-0">Source references</h4>
  <ul className="text-xs text-text-secondary mt-2 mb-0 pl-5">
- {snapshot.sourceRefs.slice(0, 25).map(ref => <li key={ref}>{ref}</li>)}
+ {snapshot.sourceRefs.slice(0, 25).map(ref => <li key={ref} className="font-mono">{ref}</li>)}
  </ul>
  {snapshot.sourceRefs.length > 25 && (
  <p className="text-xs text-text-secondary mt-1">
@@ -663,7 +693,7 @@ export function ScenarioDecisionPackages({
 
  <div className="mt-8">
  <h3 className="text-sm font-semibold text-text-primary m-0 flex items-center gap-2">
- <FileCheck2 aria-hidden="true" size={15} strokeWidth={1.5} />
+ <FileCheck2 aria-hidden="true" size={16} strokeWidth={1.5} />
  Evidence ({activeEvidence.length} linked)
  </h3>
  <p className="text-sm text-text-secondary mt-1">
@@ -813,9 +843,7 @@ export function ScenarioDecisionPackages({
  {detail.decisions.map(decision => (
  <div key={decision.id} className="mt-3">
  <p className="text-sm text-text-secondary m-0">
- <span className="font-medium text-text-primary">
- {PACKAGE_DECISION_LABELS[decision.decisionType]}
- </span>
+ {decisionMark(decision.decisionType)}
  {' '}by {userLabel(decision.decidedByUserId, tenant)} at {formatInstant(decision.decidedAt)}
  {' '}on submission #{decision.submissionVersion}: {decision.reason}
  </p>
@@ -826,7 +854,7 @@ export function ScenarioDecisionPackages({
  <ExecutionPanel packageId={pkg.id} packageStatus={pkg.status} tenant={tenant} />
 
  <OutcomesReviewPanel packageId={pkg.id} tenant={tenant} />
- </Card>
+ </section>
  )}
  </div>
  );

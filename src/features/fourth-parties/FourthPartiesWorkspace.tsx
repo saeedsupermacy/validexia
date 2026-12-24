@@ -1,7 +1,8 @@
 // src/features/fourth-parties/FourthPartiesWorkspace.tsx
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Network, Plus } from 'lucide-react';
-import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, SectionLabel } from '../../shared/ui/core';
+import { Button, EmptyState } from '../../shared/ui/core';
+import { DataTable, DetailDrawer, FilterBar, MetadataList, MetricStrip, PageHeader, SectionHeading, StatusChip } from '../../shared/ui/ledger';
 import { Dialog } from '../../shared/ui/Dialog';
 import { TableSkeleton } from '../../shared/ui/loading';
 import { showToast } from '../../shared/ui/toast';
@@ -45,7 +46,7 @@ import { clearNavParams, getNavParams } from '../../shared/navigation';
  */
 
 const inputCls =
- 'flex h-9 w-full rounded-md border border-border-strong bg-surface px-3 py-1 text-body shadow-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+ 'flex h-8 w-full rounded border border-border-strong bg-surface px-3 py-1 text-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
 const labelCls = 'block text-xs font-semibold text-text-secondary mb-1';
 
 const PARTY_TYPES = Object.keys(PARTY_TYPE_LABELS) as ApiPartyType[];
@@ -53,6 +54,15 @@ const RELATIONSHIP_TYPES = Object.keys(RELATIONSHIP_TYPE_LABELS) as ApiRelations
 
 function dash(value: string | null): string {
  return value && value.trim() ? value : '—';
+}
+
+function claimChip(status: string) {
+ return (
+ <StatusChip
+ tone={status === 'CONFIRMED' ? 'low' : status === 'UNVERIFIED' ? 'moderate' : status === 'REVOKED' ? 'critical' : 'neutral'}
+ label={statusLabel(status as Parameters<typeof statusLabel>[0])}
+ />
+ );
 }
 
 export function FourthPartiesWorkspace() {
@@ -208,88 +218,79 @@ export function FourthPartiesWorkspace() {
  if (loadError && !hasLoaded) {
  return (
  <div className="p-6">
- <Card className="p-6" role="alert">
+ <div className="border border-border bg-surface rounded-md p-4" role="alert">
  <h2 className="text-base font-semibold text-text-primary m-0">Fourth parties could not be loaded</h2>
  <p className="text-sm text-text-secondary mt-2">{loadError}</p>
  <Button variant="primary" size="sm" onClick={() => void load()}>
  Retry
  </Button>
- </Card>
+ </div>
  </div>
  );
  }
 
  return (
  <div className="p-6 space-y-6">
- <div className="flex flex-wrap items-start justify-between gap-3">
- <div>
- <SectionLabel>Vendor Portfolio</SectionLabel>
- <h1 className="text-xl font-semibold text-text-primary m-0 mt-1">Fourth Parties</h1>
- <p className="text-sm text-text-secondary mt-1 max-w-2xl">
- Subcontractors and sub-processors behind your vendors, recorded as explicit claims. Every
- relationship starts unverified and is confirmed only by an owner/admin other than the person
- who proposed it.
- </p>
- </div>
- <div className="flex gap-2">
+ <PageHeader
+ reference="Vendor Portfolio"
+ title="Fourth Parties"
+ description="Subcontractors and sub-processors behind your vendors, recorded as explicit claims. Every relationship starts unverified and is confirmed only by an owner/admin other than the person who proposed it."
+ actions={
+ <>
  <Button variant="secondary" size="sm" onClick={() => setEntityForm({ mode: 'create' })}>
- <Plus size={14} /> Fourth party
+ <Plus aria-hidden="true" size={16} strokeWidth={1.5} /> Fourth party
  </Button>
  <Button variant="primary" size="sm" onClick={() => setRelationshipFormOpen(true)}>
- <Plus size={14} /> Vendor relationship
+ <Plus aria-hidden="true" size={16} strokeWidth={1.5} /> Vendor relationship
  </Button>
- </div>
- </div>
+ </>
+ }
+ />
 
  {staleError && (
- <Card className="p-4 border-status-warning" role="alert">
+ <div className="border border-status-warning bg-surface rounded-md p-4" role="alert">
  <p className="text-sm text-text-secondary m-0">
  Refresh failed ({staleError}); showing the last loaded records.
  </p>
- </Card>
- )}
-
- {overview && (
- <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
- {(
- [
- ['Fourth parties', overview.fourthParties],
- ['Relationships unverified', overview.relationshipsUnverified],
- ['Relationships confirmed', overview.relationshipsConfirmed],
- ['Associations confirmed', overview.associationsConfirmed],
- ['Evidence links', overview.evidenceLinks],
- ['Promotions', overview.promotions],
- ['Revoked / ended', overview.relationshipsRevoked + overview.relationshipsEnded],
- ['Unverified dependent-system names', overview.dependentSystemNames],
- ] as [string, number][]
- ).map(([label, value]) => (
- <Card key={label} className="p-4">
- <p className="text-xs font-semibold uppercase tracking-wider text-text-tertiary m-0">{label}</p>
- <p className="text-2xl font-semibold text-text-primary m-0 mt-1">{value}</p>
- </Card>
- ))}
  </div>
  )}
 
+ {overview && (
+ <MetricStrip
+ ariaLabel="Fourth-party counts"
+ items={[
+ { label: 'Fourth parties', value: overview.fourthParties },
+ { label: 'Relationships unverified', value: overview.relationshipsUnverified },
+ { label: 'Relationships confirmed', value: overview.relationshipsConfirmed },
+ { label: 'Associations confirmed', value: overview.associationsConfirmed },
+ { label: 'Evidence links', value: overview.evidenceLinks },
+ { label: 'Promotions', value: overview.promotions },
+ {
+ label: 'Revoked / ended',
+ value: overview.relationshipsRevoked + overview.relationshipsEnded,
+ detail: `${overview.relationshipsRevoked} revoked · ${overview.relationshipsEnded} ended`,
+ },
+ { label: 'Unverified dependent-system names', value: overview.dependentSystemNames },
+ ]}
+ />
+ )}
+
  {overview && overview.dependentSystemNames > 0 && (
- <Card className="p-4 border-status-warning">
+ <div className="border border-status-warning bg-surface rounded-md p-4">
  <p className="text-sm text-text-secondary m-0">
  {overview.dependentSystemNames} dependent-system name(s) are recorded on vendors. A name is
  an unverified dependent-system name — not a confirmed fourth-party record. Promote a name
  from the vendor record to create an unverified fourth-party claim for human confirmation.
  </p>
- </Card>
+ </div>
  )}
 
  <ConcentrationSection refreshKey={concentrationRefresh} />
 
  <TrajectorySection refreshKey={concentrationRefresh} />
 
- <Card>
- <CardHeader className="border-b border-border px-6 py-4">
- <CardTitle className="text-sm font-semibold uppercase tracking-wider">Fourth-party organizations</CardTitle>
- </CardHeader>
- <CardContent className="p-6 space-y-3">
+ <section>
+ <SectionHeading title="Fourth-party organizations" />
  {entities.length === 0 && (
  <EmptyState
  icon={Network}
@@ -299,17 +300,36 @@ export function FourthPartiesWorkspace() {
  whyItsEmpty="No fourth-party organization has been recorded for this tenant yet."
  />
  )}
- {entities.map(entity => (
- <div key={entity.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface p-3.5">
- <div>
- <p className="text-sm font-semibold text-text-primary m-0">{entity.name}</p>
- <p className="text-xs text-text-secondary m-0">
+ {entities.length > 0 && (
+ <DataTable
+ caption="Fourth-party organizations"
+ rows={entities}
+ rowKey={entity => entity.id}
+ columns={[
+ {
+ key: 'organization',
+ header: 'Organization',
+ render: entity => (
+ <>
+ <span className="font-medium text-text-primary">{entity.name}</span>
+ <p className="text-xs text-text-secondary m-0 mt-0.5">
  {PARTY_TYPE_LABELS[entity.partyType] ?? entity.partyType}
- {' · '}{statusLabel(entity.status)}
  {entity.description ? ` · ${entity.description}` : ''}
  </p>
- </div>
- <div className="flex gap-2">
+ </>
+ ),
+ },
+ {
+ key: 'status',
+ header: 'Status',
+ render: entity => claimChip(entity.status),
+ },
+ {
+ key: 'actions',
+ header: 'Actions',
+ render: entity => (
+ <div className="space-y-2">
+ <div className="flex flex-wrap gap-2">
  <Button variant="secondary" size="sm" onClick={() => void openDetail(entity.id)}>
  Detail
  </Button>
@@ -319,7 +339,6 @@ export function FourthPartiesWorkspace() {
  </Button>
  )}
  </div>
- <div className="w-full">
  <ClaimActions
  kind="entity"
  id={entity.id}
@@ -330,13 +349,16 @@ export function FourthPartiesWorkspace() {
  onChanged={() => void refresh()}
  />
  </div>
- </div>
- ))}
+ ),
+ },
+ ]}
+ />
+ )}
  <div className="flex items-center justify-between pt-2">
  <Button variant="secondary" size="sm" disabled={entityOffset === 0} onClick={() => setEntityOffset(Math.max(0, entityOffset - PAGE_SIZE))}>
  Previous
  </Button>
- <span className="text-xs text-text-tertiary">
+ <span className="text-xs text-text-tertiary tabular-nums">
  {entities.length === 0 ? 0 : entityOffset + 1}–{entityOffset + entities.length}
  {overview ? ` of ${overview.fourthParties}` : ''}
  </span>
@@ -349,24 +371,31 @@ export function FourthPartiesWorkspace() {
  Next
  </Button>
  </div>
- </CardContent>
- </Card>
+ </section>
 
- <Card>
- <CardHeader className="border-b border-border px-6 py-4 flex items-center justify-between">
- <CardTitle className="text-sm font-semibold uppercase tracking-wider">Vendor relationships</CardTitle>
- {vendorNameFilter && (
- <span className="text-xs text-text-secondary">
- Vendor = {vendorNameFilter}{' '}
- <button
- type="button"
- className="underline cursor-pointer bg-transparent border-0 p-0 text-xs text-text-secondary"
- onClick={() => { setVendorFilter({ id: null, name: null }); setRelationshipOffset(0); }}
+ <section>
+ <SectionHeading title="Vendor relationships" />
+ <FilterBar
+ chips={[
+ ...(vendorNameFilter
+ ? [{
+ label: `Vendor = ${vendorNameFilter}`,
+ onRemove: () => { setVendorFilter({ id: null, name: null }); setRelationshipOffset(0); },
+ }]
+ : []),
+ ...(statusFilter !== 'all'
+ ? [{
+ label: `Status: ${statusLabel(statusFilter as Parameters<typeof statusLabel>[0])}`,
+ onRemove: () => { setStatusFilter('all'); setRelationshipOffset(0); },
+ }]
+ : []),
+ ]}
+ onClearAll={() => {
+ setVendorFilter({ id: null, name: null });
+ setStatusFilter('all');
+ setRelationshipOffset(0);
+ }}
  >
- clear
- </button>
- </span>
- )}
  <select
  aria-label="Filter by status"
  className={inputCls + ' w-44'}
@@ -379,37 +408,47 @@ export function FourthPartiesWorkspace() {
  <option value="REVOKED">Revoked</option>
  <option value="ENDED">Ended</option>
  </select>
- </CardHeader>
- <CardContent className="p-6 space-y-3">
- {visibleRelationships.length === 0 && (
- <p className="text-xs text-text-tertiary text-center py-4 m-0">
- No vendor relationships{statusFilter === 'all' ? ' recorded yet' : ' with this status'}.
- </p>
- )}
- {visibleRelationships.map(relationship => (
- <div key={relationship.id} className="rounded-lg border border-border bg-surface p-3.5 space-y-2">
- <div className="flex flex-wrap items-center justify-between gap-2">
- <p className="text-sm font-semibold text-text-primary m-0">
+ </FilterBar>
+ <DataTable
+ caption="Vendor fourth-party relationships"
+ rows={visibleRelationships}
+ rowKey={relationship => relationship.id}
+ emptyMessage={`No vendor relationships${statusFilter === 'all' ? ' recorded yet' : ' with this status'}.`}
+ columns={[
+ {
+ key: 'relationship',
+ header: 'Relationship',
+ render: relationship => (
+ <>
+ <span className="font-medium text-text-primary">
  {relationship.vendorName} → {relationship.fourthPartyName}
- </p>
- <span className="text-xs font-semibold text-text-secondary">
- {statusLabel(relationship.status)}
  </span>
- </div>
- <p className="text-xs text-text-secondary m-0">
+ <p className="text-xs text-text-secondary m-0 mt-0.5">
  {RELATIONSHIP_TYPE_LABELS[relationship.relationshipType] ?? relationship.relationshipType}
  {' · '}Data: {dash(relationship.dataHandled)}
  {' · '}Residency: {dash(relationship.residency)}
  {' · '}Source: {SOURCE_KIND_LABELS[relationship.sourceKind] ?? relationship.sourceKind}
  </p>
  {relationship.verificationNote && (
- <p className="text-xs text-text-secondary m-0">
+ <p className="text-xs text-text-secondary m-0 mt-0.5">
  Verification basis: {relationship.verificationNote}
  </p>
  )}
  {relationship.endReason && (
- <p className="text-xs text-text-secondary m-0">End reason: {relationship.endReason}</p>
+ <p className="text-xs text-text-secondary m-0 mt-0.5">End reason: {relationship.endReason}</p>
  )}
+ </>
+ ),
+ },
+ {
+ key: 'status',
+ header: 'Status',
+ render: relationship => claimChip(relationship.status),
+ },
+ {
+ key: 'actions',
+ header: 'Actions',
+ render: relationship => (
  <div className="flex flex-wrap items-center gap-2">
  {relationship.status !== 'REVOKED' && relationship.status !== 'ENDED' && (
  <Button variant="secondary" size="sm" onClick={() => setEditingRelationship(relationship)}>
@@ -426,13 +465,15 @@ export function FourthPartiesWorkspace() {
  onChanged={() => void refresh()}
  />
  </div>
- </div>
- ))}
+ ),
+ },
+ ]}
+ />
  <div className="flex items-center justify-between pt-2">
  <Button variant="secondary" size="sm" disabled={relationshipOffset === 0} onClick={() => setRelationshipOffset(Math.max(0, relationshipOffset - PAGE_SIZE))}>
  Previous
  </Button>
- <span className="text-xs text-text-tertiary">
+ <span className="text-xs text-text-tertiary tabular-nums">
  {relationships.length === 0 ? 0 : relationshipOffset + 1}–{relationshipOffset + relationships.length}
  </span>
  <Button
@@ -444,52 +485,49 @@ export function FourthPartiesWorkspace() {
  Next
  </Button>
  </div>
- </CardContent>
- </Card>
+ </section>
 
  {detailError && (
- <Card className="p-4" role="alert">
+ <div className="border border-border bg-surface rounded-md p-4" role="alert">
  <p className="text-sm text-risk-critical m-0">{detailError}</p>
- </Card>
+ </div>
  )}
 
  {detail && (
- <Card>
- <CardHeader className="border-b border-border px-6 py-4 flex items-center justify-between">
- <CardTitle className="text-sm font-semibold uppercase tracking-wider">
- {detail.entity.name} — detail
- </CardTitle>
- <Button
- variant="secondary"
- size="sm"
- onClick={() => {
+ <DetailDrawer
+ open
+ title={`${detail.entity.name} — detail`}
+ onClose={() => {
  detailIdRef.current = null;
  setDetail(null);
  }}
  >
- Close
- </Button>
- </CardHeader>
- <CardContent className="p-6 space-y-4">
- <p className="text-xs text-text-secondary m-0">
- {PARTY_TYPE_LABELS[detail.entity.partyType] ?? detail.entity.partyType}
- {detail.entity.description ? ` · ${detail.entity.description}` : ''}
- </p>
+ <div className="space-y-4">
+ <MetadataList
+ items={[
+ { term: 'Type', value: PARTY_TYPE_LABELS[detail.entity.partyType] ?? detail.entity.partyType },
+ { term: 'Status', value: claimChip(detail.entity.status) },
+ ...(detail.entity.description ? [{ term: 'Description', value: detail.entity.description }] : []),
+ ]}
+ />
  <div>
- <h3 className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">Vendor relationships</h3>
+ <h3 className="text-sm font-semibold text-text-primary m-0 mb-2">Vendor relationships</h3>
  {detail.relationships.length === 0 && (
  <p className="text-xs text-text-tertiary">No vendor relationship recorded for this fourth party.</p>
  )}
  {detail.relationships.map(relationship => (
- <p key={relationship.id} className="text-sm text-text-secondary m-0 py-1">
- {relationship.vendorName} — {statusLabel(relationship.status)} · Data:{' '}
- {dash(relationship.dataHandled)} · Residency: {dash(relationship.residency)} · Source:{' '}
+ <p key={relationship.id} className="flex flex-wrap items-center gap-2 text-sm text-text-secondary m-0 py-1">
+ <span>{relationship.vendorName}</span>
+ {claimChip(relationship.status)}
+ <span>
+ Data: {dash(relationship.dataHandled)} · Residency: {dash(relationship.residency)} · Source:{' '}
  {SOURCE_KIND_LABELS[relationship.sourceKind] ?? relationship.sourceKind}
+ </span>
  </p>
  ))}
  </div>
  <div>
- <h3 className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">
+ <h3 className="text-sm font-semibold text-text-primary m-0 mb-2">
  Arrangement associations
  </h3>
  {detail.associations.length === 0 && (
@@ -498,10 +536,12 @@ export function FourthPartiesWorkspace() {
  </p>
  )}
  {detail.associations.map(association => (
- <div key={association.id} className="rounded-lg border border-border bg-surface p-3.5 space-y-2 mb-2">
- <p className="text-sm text-text-secondary m-0">
- {association.arrangementServiceName} ({association.arrangementMateriality}) —{' '}
- {statusLabel(association.status)}
+ <div key={association.id} className="rounded-md border border-border bg-surface p-3.5 space-y-2 mb-2">
+ <p className="flex flex-wrap items-center gap-2 text-sm text-text-secondary m-0">
+ <span>
+ {association.arrangementServiceName} ({association.arrangementMateriality})
+ </span>
+ {claimChip(association.status)}
  </p>
  <ClaimActions
  kind="association"
@@ -519,8 +559,8 @@ export function FourthPartiesWorkspace() {
  <div className="mt-4">
  <DocumentEvidenceSection targetType="FOURTH_PARTY" targetId={detail.entity.id} />
  </div>
- </CardContent>
- </Card>
+ </div>
+ </DetailDrawer>
  )}
 
  {entityForm && (
@@ -619,7 +659,7 @@ function EntityFormDialog({
  <textarea id="fp-description" className={inputCls} rows={3} value={description} onChange={event => setDescription(event.target.value)} />
  </div>
  {error && (
- <div role="alert" className="rounded-lg border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">
+ <div role="alert" className="rounded-md border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">
  {error}
  </div>
  )}
@@ -762,7 +802,7 @@ export function RelationshipFormDialog({
  </div>
  )}
  {error && (
- <div role="alert" className="rounded-lg border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">
+ <div role="alert" className="rounded-md border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">
  {error}
  </div>
  )}

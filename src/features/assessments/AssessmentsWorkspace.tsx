@@ -1,7 +1,8 @@
 // src/features/assessments/AssessmentsWorkspace.tsx
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ClipboardList, Search, ArrowRight } from 'lucide-react';
-import { Card, CardContent, Button, EmptyState, SectionLabel, MetricValue } from '../../shared/ui/core';
+import { Button, EmptyState } from '../../shared/ui/core';
+import { PageHeader, MetricStrip, DecisionStamp, DataTable, FilterBar, ReferenceId } from '../../shared/ui/ledger';
 import { getNavParams, clearNavParams, navigateTo } from '../../shared/navigation';
 import { showToast } from '../../shared/ui/toast';
 import { DeepLinkBanner } from '../../shared/ui/DeepLinkBanner';
@@ -38,19 +39,16 @@ import {
  * newer one (LatestRequestScope owns every list load).
  */
 
-const STATUS_BADGE: Record<ApiAssessmentStatus, string> = {
- Draft: 'bg-black/[0.04] dark:bg-white/[0.06] text-text-secondary',
- 'In Review': 'bg-status-info/10 text-status-info',
- Approved: 'bg-status-success/10 text-status-success',
- Rejected: 'bg-risk-critical/10 text-risk-critical',
+const STATUS_STAMP_TONE: Record<ApiAssessmentStatus, 'approved' | 'rejected' | 'pending' | 'neutral'> = {
+ Draft: 'neutral',
+ 'In Review': 'pending',
+ Approved: 'approved',
+ Rejected: 'rejected',
 };
 
+/** Lifecycle status as a decision stamp: Approved is brass, never generic success. */
 export function StatusBadge({ status }: { status: ApiAssessmentStatus }) {
- return (
- <span className={`px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider w-fit ${STATUS_BADGE[status]}`}>
- {status}
- </span>
- );
+ return <DecisionStamp label={status} tone={STATUS_STAMP_TONE[status]} />;
 }
 
 export function AssessmentsWorkspace() {
@@ -189,10 +187,21 @@ export function AssessmentsWorkspace() {
  {filtered.length} assessment records matched your filter criteria.
  </div>
 
- <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 ledger-rule pb-4">
- <div>
- <SectionLabel>Program</SectionLabel>
- <h1 className="text-page-title">Assessment Portfolio</h1>
+ <PageHeader
+ reference="Program"
+ title="Assessment portfolio"
+ description="The tenant's real assessment records from the backend — lifecycle status, claims, and findings. Launching creates a Draft assessment for a real vendor."
+ actions={(
+ <>
+ <Button type="button" variant="secondary" size="sm" onClick={() => setReviewOpen(true)}>
+ Analyst Review
+ </Button>
+ <Button type="button" variant="primary" size="sm" onClick={() => { setCreateError(null); setIsLaunchOpen(true); }}>
+ Launch Assessment
+ </Button>
+ </>
+ )}
+ />
  {deepLink && (
  <div className="mt-3">
  <DeepLinkBanner
@@ -208,78 +217,60 @@ export function AssessmentsWorkspace() {
  />
  </div>
  )}
- <p className="text-body-secondary mt-1 max-w-2xl">
- The tenant's real assessment records from the backend — lifecycle status, claims, and findings. Launching creates a Draft assessment for a real vendor.
- </p>
- </div>
- <div className="flex flex-wrap items-center gap-2">
- <Button type="button" variant="secondary" size="sm" onClick={() => setReviewOpen(true)}>
- Analyst Review
- </Button>
- <Button type="button" variant="primary" size="sm" onClick={() => { setCreateError(null); setIsLaunchOpen(true); }}>
- Launch Assessment
- </Button>
- </div>
- </div>
 
  {assessments === null && loadError && (
- <Card className="shadow-sm">
- <CardContent className="p-6 text-center space-y-3">
- <p className="text-sm font-semibold text-text-primary">Assessments could not be loaded</p>
- <p className="text-sm text-text-secondary">{loadError}</p>
+ <div className="border border-border bg-surface rounded-md p-4 space-y-3">
+ <p className="text-sm font-semibold text-text-primary m-0">Assessments could not be loaded</p>
+ <p className="text-sm text-text-secondary m-0">{loadError}</p>
  <Button variant="primary" size="sm" onClick={() => load()}>Retry</Button>
- </CardContent>
- </Card>
+ </div>
  )}
 
  {assessments !== null && loadError && (
- <div role="alert" className="rounded-lg border border-status-warning/40 bg-status-warning/10 px-4 py-3 text-sm text-text-primary flex flex-wrap items-center justify-between gap-3">
+ <div role="alert" className="rounded-md border border-status-warning/40 bg-status-warning/10 px-4 py-3 text-sm text-text-primary flex flex-wrap items-center justify-between gap-3">
  <span>The latest refresh failed ({loadError}). Showing the last successfully loaded data — it may be stale.</span>
  <Button variant="secondary" size="sm" onClick={() => load()}>Retry</Button>
  </div>
  )}
 
  {assessments === null && !loadError && (
- <Card className="shadow-sm">
- <CardContent className="p-6 text-center">
- <p className="text-sm text-text-secondary">Loading assessments…</p>
- </CardContent>
- </Card>
+ <div className="border border-border bg-surface rounded-md p-4">
+ <p role="status" className="text-sm text-text-secondary m-0">Loading assessments…</p>
+ </div>
  )}
 
  {counts && (
- <div className="grid grid-cols-2 md:grid-cols-5 gap-3" role="region" aria-label="Assessment counts by status">
- {[
- { label: 'Total', value: assessments?.length ?? 0 },
- { label: 'Draft', value: counts.Draft },
- { label: 'In Review', value: counts['In Review'] },
- { label: 'Approved', value: counts.Approved },
- { label: 'Rejected', value: counts.Rejected },
- ].map(card => (
- <Card key={card.label} className="shadow-sm border-border-subtle bg-surface">
- <CardContent className="!p-3 flex flex-col items-center justify-center text-center h-20">
- <span className="text-xl font-semibold text-text-primary leading-tight"><MetricValue value={card.value} /></span>
- <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary mt-1">{card.label}</span>
- </CardContent>
- </Card>
- ))}
- </div>
+ <MetricStrip
+ ariaLabel="Assessment counts by status"
+ items={[
+ { label: 'Total assessments', value: assessments?.length ?? 0 },
+ { label: 'Draft', detail: `of ${assessments?.length ?? 0}`, value: counts.Draft },
+ { label: 'In Review', detail: `of ${assessments?.length ?? 0}`, value: counts['In Review'] },
+ { label: 'Approved', detail: `of ${assessments?.length ?? 0}`, value: counts.Approved },
+ { label: 'Rejected', detail: `of ${assessments?.length ?? 0}`, value: counts.Rejected, tone: counts.Rejected > 0 ? 'critical' : 'default' },
+ ]}
+ />
  )}
 
  {assessments !== null && (
  <>
- <Card className="shadow-sm">
- <CardContent className="p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
- <div className="relative flex-1">
+ <FilterBar
+ chips={[
+ ...(searchQuery ? [{ label: `Search: ${searchQuery}`, onRemove: () => { setDeepLink(null); setDeepLinkVendor(null); setSearchQuery(''); } }] : []),
+ ...(statusFilter !== 'All' ? [{ label: `Status: ${statusFilter}`, onRemove: () => setStatusFilter('All') }] : []),
+ ]}
+ onClearAll={searchQuery || statusFilter !== 'All' ? () => { setDeepLink(null); setDeepLinkVendor(null); setSearchQuery(''); setStatusFilter('All'); } : undefined}
+ >
+ <div className="relative flex-1 min-w-[220px]">
  <label htmlFor="assessmentSearch" className="sr-only">Search assessments and vendors</label>
- <Search aria-hidden="true" size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-tertiary" />
+ <Search aria-hidden="true" size={16} strokeWidth={1.5} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-tertiary" />
  <input
  id="assessmentSearch"
  type="search"
  value={searchQuery}
  onChange={(e) => setSearchQuery(e.target.value)}
  placeholder="Search by vendor, assessment ID, or status…"
- className="w-full bg-black/[0.03] dark:bg-white/[0.04] border border-transparent rounded-lg pl-10 pr-4 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:bg-surface focus:border-accent/40 focus:ring-4 focus:ring-accent/10 transition-all"
+ className="w-full bg-surface border border-border rounded-md pl-9 pr-3 py-1.5 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
  />
  </div>
  <div className="flex items-center gap-2">
@@ -288,7 +279,7 @@ export function AssessmentsWorkspace() {
  id="statusFilterSelect"
  value={statusFilter}
  onChange={(e) => setStatusFilter(e.target.value as ApiAssessmentStatus | 'All')}
- className="bg-black/[0.03] dark:bg-white/[0.04] border border-transparent rounded-lg px-3 py-2 text-xs text-text-secondary font-medium focus:outline-none focus:bg-surface focus:border-accent/40 focus:ring-4 focus:ring-accent/10 transition-all cursor-pointer"
+ className="bg-surface border border-border rounded-md px-2.5 py-1.5 text-sm text-text-primary focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 cursor-pointer"
  >
  <option value="All">All Statuses</option>
  <option value="Draft">Draft</option>
@@ -297,70 +288,62 @@ export function AssessmentsWorkspace() {
  <option value="Rejected">Rejected</option>
  </select>
  </div>
- </CardContent>
- </Card>
+ </FilterBar>
 
  {filtered.length > 0 ? (
- <Card className="overflow-hidden shadow-sm">
- <div className="overflow-x-auto">
- <table className="w-full text-left text-sm whitespace-nowrap">
- <caption className="sr-only">Assessment records</caption>
- <thead className="text-label">
- <tr>
- <th scope="col" className="py-3 px-5 font-semibold uppercase tracking-wider text-xs">Vendor</th>
- <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Assessment</th>
- <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Status</th>
- <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Created</th>
- <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Updated</th>
- <th scope="col" className="py-3 px-5 text-right font-semibold uppercase tracking-wider text-xs"><span className="sr-only">Actions</span></th>
- </tr>
- </thead>
- <tbody className="bg-surface">
- {filtered.map((assessment) => (
- <tr
- key={assessment.id}
- onClick={() => setSelectedId(assessment.id)}
- onKeyDown={(e) => {
- if (e.key === 'Enter' || e.key === ' ') {
- e.preventDefault();
- setSelectedId(assessment.id);
- }
- }}
- tabIndex={0}
- role="button"
- aria-label={`Open assessment for ${vendorDisplayName(assessment.vendorId, names)}`}
- className="hover:bg-surface-hover transition-colors cursor-pointer group focus:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-inset focus:ring-info"
- >
- <td className="py-4 px-5">
- <div className="font-semibold text-text-primary flex items-center gap-2">
- <ClipboardList aria-hidden="true" size={16} className="text-text-tertiary shrink-0" />
+ <DataTable
+ caption="Assessment records"
+ rows={filtered}
+ rowKey={(assessment) => assessment.id}
+ onRowClick={(assessment) => setSelectedId(assessment.id)}
+ rowLabel={(assessment) => `Open assessment for ${vendorDisplayName(assessment.vendorId, names)}`}
+ columns={[
+ {
+ key: 'vendor',
+ header: 'Vendor',
+ render: (assessment) => (
+ <button type="button" onClick={(e) => { e.stopPropagation(); setSelectedId(assessment.id); }} className="font-medium text-text-primary hover:text-accent focus:outline-none focus:ring-2 focus:ring-info rounded inline-flex items-center gap-2 text-left">
+ <ClipboardList aria-hidden="true" size={16} strokeWidth={1.5} className="text-text-tertiary shrink-0" />
  <span>{vendorDisplayName(assessment.vendorId, names)}</span>
- </div>
- </td>
- <td className="py-4 px-4">
- <div className="text-xs text-text-secondary font-mono">{shortId(assessment.id)}</div>
+ </button>
+ ),
+ },
+ {
+ key: 'assessment',
+ header: 'Assessment',
+ render: (assessment) => (
+ <>
+ <ReferenceId value={assessment.id} label={shortId(assessment.id)} />
  <div className="text-xs text-text-tertiary mt-0.5">Created by {userLabel(assessment.createdByUserId)}</div>
- </td>
- <td className="py-4 px-4">
- <StatusBadge status={assessment.status} />
- </td>
- <td className="py-4 px-4 text-xs text-text-secondary">{formatInstant(assessment.createdAt)}</td>
- <td className="py-4 px-4 text-xs text-text-secondary">{formatInstant(assessment.updatedAt)}</td>
- <td className="py-4 px-5 text-right">
- <div aria-hidden="true" className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-text-tertiary group-hover:bg-info group-hover:text-white transition-all shadow-sm border border-transparent group-hover:border-info/20">
- <ArrowRight size={16} />
- </div>
- </td>
- </tr>
- ))}
- </tbody>
- </table>
- </div>
- </Card>
+ </>
+ ),
+ },
+ {
+ key: 'status',
+ header: 'Status',
+ render: (assessment) => <StatusBadge status={assessment.status} />,
+ },
+ {
+ key: 'created',
+ header: 'Created',
+ render: (assessment) => <span className="text-xs text-text-secondary tabular-nums">{formatInstant(assessment.createdAt)}</span>,
+ },
+ {
+ key: 'updated',
+ header: 'Updated',
+ render: (assessment) => <span className="text-xs text-text-secondary tabular-nums">{formatInstant(assessment.updatedAt)}</span>,
+ },
+ {
+ key: 'actions',
+ header: '',
+ render: () => <ArrowRight aria-hidden="true" size={16} strokeWidth={1.5} className="text-text-tertiary" />,
+ },
+ ]}
+ />
  ) : assessments.length === 0 ? (
  <EmptyState
  icon={ClipboardList}
- title="No Assessments Yet"
+ title="No assessments yet"
  description="This tenant has no assessment records. Launch the first assessment for one of your vendors."
  whatItIs="An assessment is the backend record that carries a vendor review's claims, findings, and lifecycle status."
  whyItsEmpty="No assessment has been created for this tenant yet."
@@ -384,17 +367,17 @@ export function AssessmentsWorkspace() {
  <Dialog open={isLaunchOpen} onClose={() => setIsLaunchOpen(false)} title="Launch Assessment" maxWidth="max-w-md">
  <div className="p-6 space-y-5">
  <div>
- <h2 id="launch-title" className="text-base font-semibold text-text-primary m-0">Launch Assessment</h2>
+ <h2 id="launch-title" className="text-base font-semibold text-text-primary m-0">Launch assessment</h2>
  <p className="text-sm text-text-secondary mt-1">Creates a new assessment in Draft status for one of this tenant's vendors. Claims and findings are recorded on the assessment afterwards; nothing is sent anywhere by this action.</p>
  </div>
  <div className="space-y-4">
  <div>
- <label htmlFor="assess-vendor" className="block text-xs font-semibold text-text-secondary mb-1.5">Vendor</label>
+ <label htmlFor="assess-vendor" className="block text-xs font-medium text-text-secondary mb-1.5">Vendor</label>
  <select
  id="assess-vendor"
  value={launchVendorId}
  onChange={(e) => setLaunchVendorId(e.target.value)}
- className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-info"
+ className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-info"
  >
  <option value="">Select a vendor…</option>
  {launchableVendors.map(v => (

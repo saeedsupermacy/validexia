@@ -1,8 +1,6 @@
 // src/features/vendors/WhyThisExposure.tsx
-import { 
- ShieldAlert, Info 
-} from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardContent } from '../../shared/ui/core';
+import { Info } from 'lucide-react';
+import { SectionHeading, StatusChip, DataTable } from '../../shared/ui/ledger';
 import { navigateTo } from '../../shared/navigation';
 
 export interface ExposureDimension {
@@ -96,82 +94,70 @@ const DEFAULT_FALLBACK_MODEL: ExposureExplanationModel = {
 };
 
 export function WhyThisExposure({ model = DEFAULT_FALLBACK_MODEL, vendorName }: WhyThisExposureProps) {
- const getStatusBadge = (status: ExposureDimension['status']) => {
+ const getStatusChip = (status: ExposureDimension['status']) => {
  switch (status) {
- case 'Critical':
- return <span className="px-2 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-risk-critical/10 text-risk-critical ">Critical</span>;
- case 'Warning':
- return <span className="px-2 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-status-warning/10 text-status-warning ">Warning</span>;
- case 'Healthy':
- return <span className="px-2 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-status-success/10 text-status-success ">Healthy</span>;
- default:
- return <span className="px-2 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-surface text-text-tertiary border border-border">Pending Sync</span>;
+ case 'Critical': return <StatusChip label="Critical" tone="critical" />;
+ case 'Warning': return <StatusChip label="Warning" tone="moderate" />;
+ case 'Healthy': return <StatusChip label="Healthy" tone="low" />;
+ default: return <StatusChip label="Pending Sync" tone="neutral" />;
  }
  };
 
  return (
- <Card className="shadow-sm overflow-hidden border-border-strong">
- <CardHeader className="bg-surface border-b border-border px-6 py-4 flex flex-row items-center justify-between">
- <div className="flex items-center gap-2.5">
- <div aria-hidden="true" className="w-8 h-8 rounded-lg bg-risk-critical/10 border border-risk-critical/20 flex items-center justify-center text-risk-critical">
- <ShieldAlert size={18} />
- </div>
- <div>
- <CardTitle className="text-base font-semibold text-text-primary">Why This Exposure?</CardTitle>
- <p className="text-xs text-text-secondary mt-0.5">Deterministic risk driver decomposition engine</p>
- </div>
- </div>
- <div className="flex items-center gap-2">
- <span className="text-xs font-mono font-semibold px-2.5 py-1 rounded-md bg-base border border-border text-text-secondary">
- Engine State: <strong className="text-text-primary">{model.engineState}</strong>
+ <section>
+ <SectionHeading
+ title="Why this exposure?"
+ description="Deterministic risk driver decomposition engine"
+ actions={(
+ <span className="text-xs font-mono text-text-secondary">
+ Engine State: <strong className="text-text-primary font-medium">{model.engineState}</strong>
  </span>
- </div>
- </CardHeader>
-
- <CardContent className="p-6 space-y-6 bg-surface">
- 
- {/* Executive Summary Rationale */}
- <div className="bg-surface-hover/60 border border-border p-4 rounded-md space-y-1.5">
- <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">Synthesized Risk Driver Rationale</span>
- <p className="text-sm font-semibold text-text-primary leading-relaxed m-0">
+ )}
+ />
+ <div className="border border-border bg-surface rounded-md p-4 space-y-4">
+ <div className="border-l-2 border-border-strong pl-3 space-y-1">
+ <span className="text-xs font-medium text-text-tertiary">Synthesized risk driver rationale</span>
+ <p className="text-sm font-medium text-text-primary leading-relaxed m-0">
  "{model.summaryStatement}"
  </p>
  </div>
 
- {/* 7-Dimension Breakdown Grid */}
- <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
- {model.dimensions.map((dim) => {
- const dest = DIMENSION_DESTINATIONS[dim.id];
- return (
- <button
- type="button"
- key={dim.id}
- onClick={() => dest && vendorName && navigateTo(dest, { vendorName })}
- className="p-3.5 rounded-md border border-border bg-base flex flex-col justify-between space-y-2 hover:border-info hover:shadow-sm transition-all text-left focus:outline-none focus:ring-2 focus:ring-info cursor-pointer"
- aria-label={`${dim.label}: ${dim.narrative} View details.`}
- >
- <div className="flex items-start justify-between gap-2">
- <span className="text-xs font-semibold text-text-primary">{dim.label}</span>
- <div className="flex items-center gap-2 shrink-0">
- <span className="text-xs font-mono font-semibold text-text-tertiary tabular-nums">{dim.scoreImpact}</span>
- {getStatusBadge(dim.status)}
- </div>
- </div>
- <p className="text-xs text-text-secondary leading-normal m-0">
- {dim.narrative}
- </p>
- </button>
- );
- })}
- </div>
+ <DataTable
+ caption="Risk driver dimensions"
+ rows={model.dimensions}
+ rowKey={(dim) => dim.id}
+ onRowClick={(dim) => { const dest = DIMENSION_DESTINATIONS[dim.id]; if (dest && vendorName) navigateTo(dest, { vendorName }); }}
+ rowLabel={(dim) => `${dim.label}: ${dim.narrative} View details.`}
+ columns={[
+ {
+ key: 'dimension',
+ header: 'Dimension',
+ render: (dim) => (
+ <span>
+ <span className="block text-sm font-medium text-text-primary">{dim.label}</span>
+ <span className="block text-xs text-text-secondary mt-0.5">{dim.narrative}</span>
+ </span>
+ ),
+ },
+ {
+ key: 'impact',
+ header: 'Score impact',
+ numeric: true,
+ render: (dim) => <span className="text-xs font-mono text-text-tertiary tabular-nums">{dim.scoreImpact}</span>,
+ },
+ {
+ key: 'status',
+ header: 'Status',
+ render: (dim) => getStatusChip(dim.status),
+ },
+ ]}
+ />
 
- {/* Footer Note on Future Decision Engine Support */}
- <div className="flex items-center gap-2 pt-2 border-t border-border-subtle text-xs text-text-tertiary">
- <Info aria-hidden="true" size={14} className="shrink-0 text-info" />
+ <div className="flex items-center gap-2 pt-3 border-t border-border-subtle text-xs text-text-tertiary">
+ <Info aria-hidden="true" size={16} strokeWidth={1.5} className="shrink-0 text-info" />
  <span className="m-0">This telemetry structure is fully modeled for automated ingestion via future governance decision engine webhooks.</span>
  </div>
-
- </CardContent>
- </Card>
+ </div>
+ </section>
  );
 }

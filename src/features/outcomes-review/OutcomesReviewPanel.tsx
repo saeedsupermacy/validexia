@@ -1,6 +1,9 @@
 // src/features/outcomes-review/OutcomesReviewPanel.tsx
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Card, StatusBadge } from '../../shared/ui/core';
+import { Button } from '../../shared/ui/core';
+import {
+ DataTable, DecisionStamp, MetricStrip, ReferenceId, StatusChip,
+} from '../../shared/ui/ledger';
 import type { TenantContext } from '../../shared/api/session';
 import { navigateTo } from '../../shared/navigation';
 import {
@@ -50,20 +53,26 @@ import {
  * and unknown items are visible text, never tooltips. No mock data.
  */
 
-function classificationBadge(instruction: ApiInstructionReview) {
+function classificationChip(instruction: ApiInstructionReview) {
  switch (instruction.classification) {
  case 'SUCCEEDED':
- return <StatusBadge status="success" label={CLASSIFICATION_LABELS[instruction.classification]} />;
+ return <StatusChip tone="low" label={CLASSIFICATION_LABELS[instruction.classification]} />;
  case 'FAILED':
- return <StatusBadge status="critical" label={CLASSIFICATION_LABELS[instruction.classification]} />;
+ return <StatusChip tone="critical" label={CLASSIFICATION_LABELS[instruction.classification]} />;
  case 'BLOCKED':
  case 'AUTHORIZED_NOT_EXECUTED':
- return <StatusBadge status="warning" label={CLASSIFICATION_LABELS[instruction.classification]} />;
+ return <StatusChip tone="moderate" label={CLASSIFICATION_LABELS[instruction.classification]} />;
  case 'CANCELLED':
- return <StatusBadge status="critical" label={CLASSIFICATION_LABELS[instruction.classification]} />;
+ return <StatusChip tone="neutral" label={CLASSIFICATION_LABELS[instruction.classification]} />;
  default:
- return <StatusBadge status="info" label={CLASSIFICATION_LABELS[instruction.classification]} />;
+ return <StatusChip tone="info" label={CLASSIFICATION_LABELS[instruction.classification]} />;
  }
+}
+
+function assessmentMark(status: string, label: string) {
+ if (status === 'APPROVED') return <DecisionStamp tone="approved" label={label} />;
+ if (status === 'REJECTED') return <DecisionStamp tone="rejected" label={label} />;
+ return <StatusChip tone="moderate" label={label} />;
 }
 
 function parameterText(instruction: ApiInstructionReview, tenant: TenantContext | null): string {
@@ -159,25 +168,35 @@ export function OutcomesReviewPanel({
 
  {review && context && summary && effectiveness && (
  <div className="space-y-6 mt-4">
- <Card>
- <div className="p-4">
+ <section aria-label="Overview" className="border border-border bg-surface rounded-md p-4">
  <h4 className="text-sm font-semibold text-text-primary m-0">Overview</h4>
  <p className="text-sm text-text-secondary mt-2 mb-0">
- Package status <strong>{context.packageStatus}</strong>
+ Package status <span className="font-semibold text-text-primary">{context.packageStatus}</span>
  {context.approvedSubmissionVersion !== null ? (
  <>
- {' '}· approved submission <strong>#{context.approvedSubmissionVersion}</strong>
+ {' '}· approved submission <span className="font-semibold text-text-primary">#{context.approvedSubmissionVersion}</span>
  {' '}by {userLabel(context.approvedByUserId, tenant)} at {formatInstant(context.approvedAt)}
  {context.approvalReason ? <> — “{context.approvalReason}”</> : null}
  </>
  ) : (
  <> · no approval decision, so no execution plan can exist</>
  )}
- {' '}· {summary.planCount} execution plan(s), {summary.instructionTotal} instruction(s):
- {' '}{summary.succeeded} succeeded, {summary.failed} failed, {summary.blocked} blocked,
- {' '}{summary.cancelled} cancelled, {summary.authorizedNotExecuted} authorized not executed,
- {' '}{summary.executing} executing, {summary.unknown} unknown.
+ {' '}· {summary.planCount} execution plan(s), {summary.instructionTotal} instruction(s).
  </p>
+ <div className="mt-3">
+ <MetricStrip
+ ariaLabel="Instruction outcome counts"
+ items={[
+ { label: 'Succeeded', value: summary.succeeded, detail: `of ${summary.instructionTotal} instructions` },
+ { label: 'Failed', value: summary.failed, detail: `of ${summary.instructionTotal} instructions`, tone: summary.failed > 0 ? 'critical' as const : 'default' as const },
+ { label: 'Blocked', value: summary.blocked, detail: `of ${summary.instructionTotal} instructions`, tone: summary.blocked > 0 ? 'warning' as const : 'default' as const },
+ { label: 'Cancelled', value: summary.cancelled, detail: `of ${summary.instructionTotal} instructions` },
+ { label: 'Authorized not executed', value: summary.authorizedNotExecuted, detail: `of ${summary.instructionTotal} instructions` },
+ { label: 'Executing', value: summary.executing, detail: `of ${summary.instructionTotal} instructions` },
+ { label: 'Unknown', value: summary.unknown, detail: `of ${summary.instructionTotal} instructions` },
+ ]}
+ />
+ </div>
  {context.versions.length > 1 && (
  <p className="text-xs text-text-secondary mt-2 mb-0">
  Submission versions: {context.versions.map(version =>
@@ -187,7 +206,7 @@ export function OutcomesReviewPanel({
  )}
  {summary.plans.map(plan => (
  <p key={plan.id} className="text-xs text-text-secondary mt-2 mb-0">
- Plan {plan.id.slice(0, 8)}… is <strong>{plan.status}</strong>, bound to approved
+ Plan <ReferenceId value={plan.id} label={`${plan.id.slice(0, 8)}…`} /> is <span className="font-semibold text-text-primary">{plan.status}</span>, bound to approved
  submission #{plan.approvedSubmissionVersion} · {plan.instructionSucceeded}/
  {plan.instructionTotal} instructions succeeded.
  </p>
@@ -198,21 +217,22 @@ export function OutcomesReviewPanel({
  Review generated {formatInstant(review.generatedAt)} from current records; nothing was
  changed by generating it.
  </p>
- </div>
- </Card>
+ </section>
 
- <Card>
- <div className="p-4">
+ <section aria-label="What changed, what is unknown, and causality" className="border border-border bg-surface rounded-md p-4">
  <h4 className="text-sm font-semibold text-text-primary m-0">
  What changed, what is unknown, and causality
  </h4>
- <p className="text-sm text-text-secondary mt-2 mb-0">
- Effectiveness:{' '}
- <StatusBadge
- status={effectiveness.classification === 'DOCUMENTED_POSITIVE_CHANGE' ? 'success' : 'warning'}
+ <p className="text-sm text-text-secondary mt-2 mb-0 flex flex-wrap items-center gap-2">
+ <span>Effectiveness:</span>
+ <StatusChip
+ tone={effectiveness.classification === 'DOCUMENTED_POSITIVE_CHANGE' ? 'low'
+ : effectiveness.classification === 'NEGATIVE_CHANGE' ? 'critical'
+ : effectiveness.classification === 'NO_CHANGE' ? 'moderate' : 'neutral'}
  label={EFFECTIVENESS_LABELS[effectiveness.classification]}
  />
- {' '}Causal attribution: <strong>{effectiveness.causalAttribution.split('_').join(' ')}</strong>
+ <span>Causal attribution:</span>
+ <DecisionStamp tone="neutral" label={effectiveness.causalAttribution.split('_').join(' ')} />
  </p>
  <p className="text-sm text-text-secondary mt-2 mb-0">{effectiveness.basis}</p>
  <p className="text-sm text-text-secondary mt-2 mb-0">{effectiveness.causalBasis}</p>
@@ -228,8 +248,7 @@ export function OutcomesReviewPanel({
  <ul className="text-sm text-text-secondary mt-0 mb-0 pl-5">
  {effectiveness.unknown.map((item, index) => <li key={index}>{item}</li>)}
  </ul>
- </div>
- </Card>
+ </section>
 
  <div>
  <h4 className="text-sm font-semibold text-text-primary m-0">Instruction reconciliation</h4>
@@ -239,74 +258,91 @@ export function OutcomesReviewPanel({
  </p>
  )}
  {review.instructions.length > 0 && (
- <div className="overflow-x-auto mt-2">
- <table className="w-full text-sm">
- <thead>
- <tr className="text-left text-xs text-text-secondary border-b border-border">
- <th className="py-2 pr-3">Instruction</th>
- <th className="py-2 pr-3">Outcome</th>
- <th className="py-2 pr-3">Authorization / execution</th>
- <th className="py-2">Result</th>
- </tr>
- </thead>
- <tbody>
- {review.instructions.map(instruction => (
- <tr key={instruction.id} className="border-b border-border/60 align-top">
- <td className="py-3 pr-3">
- <p className="font-medium text-text-primary m-0">
+ <div className="mt-2">
+ <DataTable
+ caption="Instruction reconciliation"
+ columns={[
+ {
+ key: 'instruction',
+ header: 'Instruction',
+ render: (instruction) => (
+ <span>
+ <span className="block font-medium text-text-primary">
  {ACTION_LABELS[instruction.actionType] ?? instruction.actionType}
- </p>
- <p className="text-xs text-text-secondary m-0">
- Target {instruction.targetType} {instruction.targetId.slice(0, 8)}… ·{' '}
- {parameterText(instruction, tenant)}
- </p>
- <p className="text-xs text-text-secondary m-0">{instruction.classificationNote}</p>
- </td>
- <td className="py-3 pr-3">
- {classificationBadge(instruction)}
- <p className="text-xs text-text-secondary mt-1 mb-0">
+ </span>
+ <span className="block text-xs text-text-secondary">
+ Target {instruction.targetType}{' '}
+ <ReferenceId value={instruction.targetId} label={`${instruction.targetId.slice(0, 8)}…`} />
+ {' '}· {parameterText(instruction, tenant)}
+ </span>
+ <span className="block text-xs text-text-secondary">{instruction.classificationNote}</span>
+ </span>
+ ),
+ },
+ {
+ key: 'outcome',
+ header: 'Outcome',
+ render: (instruction) => (
+ <span>
+ {classificationChip(instruction)}
+ <span className="block text-xs text-text-secondary mt-1">
  Actual state {instruction.actualStatus} · attempts {instruction.attemptCount}
  {instruction.failureCode ? ` · ${instruction.failureCode}` : ''}
- </p>
+ </span>
  {instruction.failureDescription && (
- <p className="text-xs text-text-secondary m-0">{instruction.failureDescription}</p>
+ <span className="block text-xs text-text-secondary">{instruction.failureDescription}</span>
  )}
- </td>
- <td className="py-3 pr-3 text-xs text-text-secondary">
- <p className="m-0">
+ </span>
+ ),
+ },
+ {
+ key: 'authorization',
+ header: 'Authorization / execution',
+ render: (instruction) => (
+ <span className="text-xs text-text-secondary">
+ <span className="block">
  Proposed by {userLabel(instruction.createdByUserId, tenant)} at{' '}
  {formatInstant(instruction.createdAt)}
- </p>
- <p className="m-0">
+ </span>
+ <span className="block">
  {instruction.authorizedByUserId
  ? `Authorized by ${userLabel(instruction.authorizedByUserId, tenant)} at ${formatInstant(instruction.authorizedAt)}`
  : 'Not authorized'}
- </p>
- <p className="m-0">
+ </span>
+ <span className="block">
  {instruction.executedByUserId
  ? `Executed by ${userLabel(instruction.executedByUserId, tenant)} at ${formatInstant(instruction.executedAt)}`
  : 'Not executed'}
- </p>
+ </span>
  {instruction.history.length > 0 && (
- <p className="m-0">
+ <span className="block">
  History: {instruction.history.map(event =>
  HISTORY_EVENT_LABELS[event.eventType] ?? event.eventType).join(' → ')}
- </p>
+ </span>
  )}
- </td>
- <td className="py-3 text-xs text-text-secondary">
+ </span>
+ ),
+ },
+ {
+ key: 'result',
+ header: 'Result',
+ render: (instruction) => (
+ <span className="text-xs text-text-secondary">
  {instruction.resultId ? (
  <>
- {instruction.resultType} {instruction.resultId.slice(0, 8)}…{' '}
+ {instruction.resultType}{' '}
+ <ReferenceId value={instruction.resultId} label={`${instruction.resultId.slice(0, 8)}…`} />{' '}
  {instruction.resultVerifiable ? '(verified)' : '(unverifiable in this tenant)'}
  </>
  ) : 'No result recorded'}
- {instruction.cancelReason && <p className="m-0">Cancelled: {instruction.cancelReason}</p>}
- </td>
- </tr>
- ))}
- </tbody>
- </table>
+ {instruction.cancelReason && <span className="block">Cancelled: {instruction.cancelReason}</span>}
+ </span>
+ ),
+ },
+ ]}
+ rows={review.instructions}
+ rowKey={(instruction) => instruction.id}
+ />
  </div>
  )}
  </div>
@@ -324,15 +360,14 @@ export function OutcomesReviewPanel({
  </p>
  )}
  {review.remediation.map(plan => (
- <Card key={plan.planId}>
- <div className="p-4">
+ <div key={plan.planId} className="border border-border bg-surface rounded-md p-4 mt-3">
  <p className="text-sm m-0">
- <strong>{plan.title}</strong>{' '}
- <StatusBadge
- status={plan.closedByDecision ? 'success' : plan.riskAcceptedByDecision ? 'warning' : 'info'}
+ <span className="font-semibold text-text-primary">{plan.title}</span>{' '}
+ <StatusChip
+ tone={plan.closedByDecision ? 'low' : plan.riskAcceptedByDecision ? 'moderate' : 'info'}
  label={PLAN_STATUS_LABELS[plan.status] ?? plan.status}
  />
- {plan.overdue && <> <StatusBadge status="critical" label="Overdue" /></>}
+ {plan.overdue && <> <StatusChip tone="critical" label="Overdue" /></>}
  </p>
  <p className="text-xs text-text-secondary mt-1 mb-0">
  Finding “{plan.findingTitle}” ({plan.severity}, finding status {plan.findingStatus}) ·
@@ -363,7 +398,6 @@ export function OutcomesReviewPanel({
  </p>
  ))}
  </div>
- </Card>
  ))}
  </div>
 
@@ -389,15 +423,14 @@ export function OutcomesReviewPanel({
  </p>
  )}
  {review.monitoring.map(record => (
- <Card key={record.recordId}>
- <div className="p-4">
+ <div key={record.recordId} className="border border-border bg-surface rounded-md p-4 mt-3">
  <p className="text-sm m-0">
- <strong>{record.targetLabel ?? record.targetType}</strong>{' '}
- <StatusBadge
- status={record.status === 'ACTIVE' ? 'info' : 'warning'}
+ <span className="font-semibold text-text-primary">{record.targetLabel ?? record.targetType}</span>{' '}
+ <StatusChip
+ tone={record.status === 'ACTIVE' ? 'info' : 'moderate'}
  label={RECORD_STATUS_LABELS[record.status] ?? record.status}
  />
- {record.overdue && <> <StatusBadge status="critical" label="Review overdue" /></>}
+ {record.overdue && <> <StatusChip tone="critical" label="Review overdue" /></>}
  </p>
  <p className="text-xs text-text-secondary mt-1 mb-0">
  {record.monitoringKind.split('_').join(' ')} · cadence{' '}
@@ -429,7 +462,6 @@ export function OutcomesReviewPanel({
  </p>
  ))}
  </div>
- </Card>
  ))}
  </div>
 
@@ -453,9 +485,12 @@ export function OutcomesReviewPanel({
  <p key={`${item.targetType}-${item.targetId}-${item.documentId}-${index}`}
  className="text-xs text-text-secondary mt-1 mb-0">
  {item.fileName} ({item.fileType}, {item.fileSize} bytes) → {item.targetType}{' '}
- {item.targetId.slice(0, 8)}… · {item.active ? 'active link' : 'unlinked (history retained)'} ·{' '}
+ <ReferenceId value={item.targetId} label={`${item.targetId.slice(0, 8)}…`} />
+ {' '}· {item.active ? 'active link' : 'unlinked (history retained)'} ·{' '}
  {item.available ? 'available' : `not available (${item.processingStatus})`}
- {item.sha256 ? ` · SHA-256 ${item.sha256.slice(0, 16)}…` : ' · SHA-256 unavailable'}
+ {item.sha256
+ ? <> · SHA-256 <span className="font-mono">{item.sha256.slice(0, 16)}…</span></>
+ : ' · SHA-256 unavailable'}
  </p>
  ))}
  </div>
@@ -492,16 +527,12 @@ export function OutcomesReviewPanel({
  </p>
  )}
  {review.assessments.map(item => (
- <Card key={item.id}>
- <div className="p-4">
+ <div key={item.id} className="border border-border bg-surface rounded-md p-4 mt-3">
  <p className="text-sm m-0">
- <StatusBadge
- status={item.status === 'APPROVED' ? 'success' : item.status === 'REJECTED' ? 'critical' : 'warning'}
- label={ASSESSMENT_STATUS_LABELS[item.status] ?? item.status}
- />{' '}
+ {assessmentMark(item.status, ASSESSMENT_STATUS_LABELS[item.status] ?? item.status)}{' '}
  {item.approvedConclusion
- ? <>Approved conclusion <strong>{ASSESSMENT_CONCLUSION_LABELS[item.approvedConclusion] ?? item.approvedConclusion}</strong> by {userLabel(item.reviewerUserId, tenant)} at {formatInstant(item.reviewedAt)}</>
- : <>Proposed conclusion <strong>{item.proposedConclusion ? ASSESSMENT_CONCLUSION_LABELS[item.proposedConclusion] ?? item.proposedConclusion : 'not recorded'}</strong> (not approved)</>}
+ ? <>Approved conclusion <span className="font-semibold text-text-primary">{ASSESSMENT_CONCLUSION_LABELS[item.approvedConclusion] ?? item.approvedConclusion}</span> by {userLabel(item.reviewerUserId, tenant)} at {formatInstant(item.reviewedAt)}</>
+ : <>Proposed conclusion <span className="font-semibold text-text-primary">{item.proposedConclusion ? ASSESSMENT_CONCLUSION_LABELS[item.proposedConclusion] ?? item.proposedConclusion : 'not recorded'}</span> (not approved)</>}
  </p>
  <p className="text-xs text-text-secondary mt-1 mb-0">
  Scope {item.scopeType} · approved submission #{item.approvedSubmissionVersion}
@@ -512,7 +543,7 @@ export function OutcomesReviewPanel({
  </p>
  {item.parentAssessmentId && (
  <p className="text-xs text-text-secondary mt-1 mb-0">
- Follow-up of assessment {item.parentAssessmentId.slice(0, 8)}… submission
+ Follow-up of assessment <ReferenceId value={item.parentAssessmentId} label={`${item.parentAssessmentId.slice(0, 8)}…`} /> submission
  #{item.parentSubmissionVersion} · trigger{' '}
  {item.followUpTrigger
  ? ASSESSMENT_TRIGGER_LABELS[item.followUpTrigger] ?? item.followUpTrigger
@@ -537,7 +568,6 @@ export function OutcomesReviewPanel({
  </p>
  )}
  </div>
- </Card>
  ))}
  </div>
 
@@ -549,8 +579,9 @@ export function OutcomesReviewPanel({
  <ul className="text-sm text-text-secondary mt-2 mb-0 pl-5">
  {review.outstanding.map((item, index) => (
  <li key={index}>
- <strong>{OUTSTANDING_LABELS[item.type] ?? item.type}:</strong> {item.description}
- {' '}(source {item.sourceType} {item.sourceId.slice(0, 8)}…)
+ <span className="font-semibold text-text-primary">{OUTSTANDING_LABELS[item.type] ?? item.type}:</span> {item.description}
+ {' '}(source {item.sourceType}{' '}
+ <ReferenceId value={item.sourceId} label={`${item.sourceId.slice(0, 8)}…`} />)
  </li>
  ))}
  </ul>
@@ -558,14 +589,29 @@ export function OutcomesReviewPanel({
 
  <div>
  <h4 className="text-sm font-semibold text-text-primary m-0">Coverage &amp; limitations</h4>
+ <div className="mt-2">
+ <DataTable
+ caption="Review coverage by section"
+ columns={[
+ { key: 'section', header: 'Section', render: (section) => section.section },
+ { key: 'returned', header: 'Returned', numeric: true, render: (section) => <span className="font-mono">{section.returned}</span> },
+ { key: 'total', header: 'Total', numeric: true, render: (section) => <span className="font-mono">{section.total ?? '—'}</span> },
+ {
+ key: 'note',
+ header: 'Note',
+ render: (section) => (
+ <span>
+ {section.incomplete ? '(incomplete — bounded read) ' : ''}{section.note}
+ </span>
+ ),
+ },
+ ]}
+ rows={review.coverage.sections}
+ rowKey={(section) => section.section}
+ emptyMessage="No coverage sections recorded."
+ />
+ </div>
  <ul className="text-sm text-text-secondary mt-2 mb-0 pl-5">
- {review.coverage.sections.map(section => (
- <li key={section.section}>
- {section.section}: {section.returned}
- {section.total !== null ? ` of ${section.total}` : ''}
- {section.incomplete ? ' (incomplete — bounded read)' : ''}. {section.note}
- </li>
- ))}
  {review.coverage.unavailable.map((item, index) => (
  <li key={`unavailable-${index}`}>Unavailable: {item}</li>
  ))}
@@ -576,14 +622,17 @@ export function OutcomesReviewPanel({
  {capabilities.length > 0 && (
  <>
  <p className="text-xs font-semibold text-text-primary mt-3 mb-1">Capability matrix</p>
- <ul className="text-sm text-text-secondary mt-0 mb-0 pl-5">
- {capabilities.map(capability => (
- <li key={capability.area}>
- <strong>{capability.area}</strong> [{capability.status}] — {capability.establishable}{' '}
- Limitations: {capability.limitations}
- </li>
- ))}
- </ul>
+ <DataTable
+ caption="Outcome review capability matrix"
+ columns={[
+ { key: 'area', header: 'Area', render: (capability) => <span className="font-medium text-text-primary">{capability.area}</span> },
+ { key: 'status', header: 'Status', render: (capability) => <StatusChip tone="neutral" label={capability.status} /> },
+ { key: 'establishable', header: 'Establishable', render: (capability) => capability.establishable },
+ { key: 'limitations', header: 'Limitations', render: (capability) => capability.limitations },
+ ]}
+ rows={capabilities}
+ rowKey={(capability) => capability.area}
+ />
  </>
  )}
  </div>

@@ -1,7 +1,8 @@
 // src/features/vendors/LiveVendorDetail.tsx
 import { useState, useEffect } from 'react';
-import { Building2, Server, Lock, Bot, Pencil, UserX, Plus, Trash2, KeyRound } from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardContent, Button } from '../../shared/ui/core';
+import { Lock, Bot, Pencil, UserX, Plus, Trash2, KeyRound } from 'lucide-react';
+import { Button } from '../../shared/ui/core';
+import { PageHeader, SectionHeading, StatusChip, ReferenceId, DataTable, MetadataList } from '../../shared/ui/ledger';
 import { Dialog } from '../../shared/ui/Dialog';
 import { navigateTo } from '../../shared/navigation';
 import type { ApiVendor, ApiDependentSystem, ApiCriticality } from './api';
@@ -168,12 +169,12 @@ export function LiveVendorDetail({ initialVendor, onBack }: { initialVendor: Api
  }
  };
 
- const inputCls = 'w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info';
- const labelCls = 'block text-xs font-semibold text-text-secondary mb-1.5';
+ const inputCls = 'w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info';
+ const labelCls = 'block text-xs font-medium text-text-secondary mb-1.5';
 
  return (
- <div className="space-y-8 pb-28 animate-in fade-in duration-200">
- <div className="flex items-center justify-between border-b border-border pb-4">
+ <div className="space-y-6 pb-28">
+ <div className="flex items-center justify-between">
  <button
  type="button"
  onClick={onBack}
@@ -181,10 +182,7 @@ export function LiveVendorDetail({ initialVendor, onBack }: { initialVendor: Api
  >
  <span>← Back to Vendor Portfolio</span>
  </button>
- <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-status-success">
- <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-status-success"></span>
- Live record
- </span>
+ <StatusChip label="Live record" tone="low" />
  </div>
 
  {pageError && (
@@ -193,121 +191,113 @@ export function LiveVendorDetail({ initialVendor, onBack }: { initialVendor: Api
  </div>
  )}
 
- <Card className="shadow-sm overflow-visible">
- <div className="bg-surface p-6 sm:p-7 flex flex-col lg:flex-row lg:items-start justify-between gap-6 border-b border-border rounded-md">
- <div className="flex items-start gap-4 min-w-0">
- <div aria-hidden="true" className="w-12 h-12 rounded-lg bg-base border border-border-strong flex items-center justify-center text-text-primary shadow-sm shrink-0 mt-0.5">
- <Building2 size={24} strokeWidth={1.5} />
- </div>
- <div className="min-w-0">
- <div className="flex flex-wrap items-center gap-2 mb-1">
- <h1 className="text-lg sm:text-xl font-semibold text-text-primary tracking-tight truncate m-0">{vendor.name}</h1>
- <span className="text-xs font-mono text-text-tertiary bg-base px-2 py-0.5 rounded border border-border">{vendor.code}</span>
- <span className="text-xs font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-risk-critical/10 text-risk-critical">{vendor.criticality}</span>
- {isTerminated && (
- <span className="text-xs font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-base text-text-tertiary border border-border-strong">Terminated</span>
- )}
- </div>
- <p className="text-xs text-text-secondary flex flex-wrap items-center gap-2 m-0">
- <span className="font-medium">{dash(vendor.category)}</span>
- <span aria-hidden="true" className="text-text-tertiary">•</span>
- <span className="font-mono">{dash(vendor.domain ?? vendor.website)}</span>
- <span aria-hidden="true" className="text-text-tertiary">•</span>
- <span>{vendor.status}</span>
- </p>
- {vendor.description && (
- <p className="text-sm text-text-secondary mt-3 m-0 max-w-2xl">{vendor.description}</p>
- )}
- </div>
- </div>
+ <PageHeader
+ reference={vendor.code}
+ title={vendor.name}
+ description={vendor.description ?? `${dash(vendor.category)} · ${dash(vendor.domain ?? vendor.website)} · ${vendor.status}`}
+ actions={(
+ <>
  <div className="flex flex-wrap items-center gap-2 shrink-0">
  <Button variant="primary" size="sm" onClick={() => navigateTo('ai-playground', { vendorId: vendor.id, vendorName: vendor.name })}>
- <Bot aria-hidden="true" size={14} className="mr-1.5" />
+ <Bot aria-hidden="true" size={16} className="mr-1.5" />
  Request Intelligence Brief
  </Button>
  <Button variant="secondary" size="sm" onClick={() => navigateTo('access-grants', { vendorId: vendor.id })}>
- <KeyRound aria-hidden="true" size={14} className="mr-1.5" />
+ <KeyRound aria-hidden="true" size={16} className="mr-1.5" />
  Access Grants
  </Button>
  <Button variant="secondary" size="sm" onClick={openEdit} disabled={isTerminated}>
- <Pencil aria-hidden="true" size={14} className="mr-1.5" />
+ <Pencil aria-hidden="true" size={16} className="mr-1.5" />
  Edit Record
  </Button>
  {!isTerminated && (
  <Button variant="secondary" size="sm" onClick={() => setIsTerminateOpen(true)} className="text-risk-critical">
- <UserX aria-hidden="true" size={14} className="mr-1.5" />
+ <UserX aria-hidden="true" size={16} className="mr-1.5" />
  Terminate
  </Button>
  )}
  </div>
+ </>
+ )}
+ />
+ <div className="flex flex-wrap items-center gap-2">
+ <ReferenceId value={vendor.code} />
+ <StatusChip label={vendor.criticality} tone="neutral" />
+ <StatusChip label={vendor.status} tone={isTerminated ? 'neutral' : 'low'} />
  </div>
+ {vendor.description && (
+ <p className="text-xs text-text-secondary m-0">
+ <span className="font-medium">{dash(vendor.category)}</span>
+ <span aria-hidden="true" className="text-text-tertiary"> • </span>
+ <span className="font-mono">{dash(vendor.domain ?? vendor.website)}</span>
+ <span aria-hidden="true" className="text-text-tertiary"> • </span>
+ <span>{vendor.status}</span>
+ </p>
+ )}
+ <MetadataList items={[
+ { term: 'Legal name', value: dash(vendor.legalName) },
+ { term: 'LEI', value: <span className="font-mono">{dash(vendor.lei)}</span> },
+ { term: 'Jurisdiction', value: dash(vendor.jurisdiction) },
+ { term: 'Owner', value: <span title={vendor.ownerUserId ?? undefined}>{ownerLabel(vendor.ownerUserId)}</span> },
+ { term: 'Website', value: dash(vendor.website) },
+ { term: 'Domain', value: <span className="font-mono">{dash(vendor.domain)}</span> },
+ { term: 'Contract start', value: <span className="font-mono tabular-nums">{dash(vendor.contractStart)}</span> },
+ { term: 'Contract end', value: <span className="font-mono tabular-nums">{dash(vendor.contractEnd)}</span> },
+ { term: 'Tiering complete', value: vendor.tieringComplete ? 'Yes' : 'No' },
+ ]} />
 
- <div className="p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-4">
- {[
- { label: 'Legal name', value: dash(vendor.legalName) },
- { label: 'LEI', value: dash(vendor.lei), mono: true },
- { label: 'Jurisdiction', value: dash(vendor.jurisdiction) },
- { label: 'Owner', value: ownerLabel(vendor.ownerUserId), title: vendor.ownerUserId ?? undefined },
- { label: 'Website', value: dash(vendor.website) },
- { label: 'Domain', value: dash(vendor.domain), mono: true },
- { label: 'Contract start', value: dash(vendor.contractStart), mono: true },
- { label: 'Contract end', value: dash(vendor.contractEnd), mono: true },
- { label: 'Tiering complete', value: vendor.tieringComplete ? 'Yes' : 'No' },
- ].map(field => (
- <div key={field.label}>
- <span className="block text-xs font-semibold uppercase tracking-wider text-text-tertiary">{field.label}</span>
- <span className={`block text-sm text-text-primary mt-0.5 ${field.mono ? 'font-mono' : ''}`} title={field.title}>{field.value}</span>
- </div>
- ))}
- </div>
- </Card>
-
- <Card className="shadow-sm">
- <CardContent className="p-6">
- <h2 className="text-sm font-semibold text-text-primary m-0">Risk posture</h2>
- <p className="text-sm text-text-secondary mt-1.5 m-0">
+ <section>
+ <SectionHeading title="Risk posture" />
+ <div className="border border-border bg-surface rounded-md p-4">
+ <p className="text-sm text-text-secondary m-0">
  Not assessed. This API record carries identity and lifecycle data only — risk scoring belongs to
  the assessments workflow and the scoring model, neither of which has run for this vendor. No score
  is shown because none exists.
  </p>
- </CardContent>
- </Card>
+ </div>
+ </section>
 
- <Card className="shadow-sm">
- <CardHeader className="border-b border-border px-6 py-4 flex items-center justify-between">
- <CardTitle className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider">
- <Server size={18} strokeWidth={1.5} className="text-text-secondary" />
- Dependent Systems & Data Scope (unverified names)
- </CardTitle>
- {!isSystemsEditing && !isTerminated && systems !== null && (
+ <section>
+ <SectionHeading
+ title="Dependent systems & data scope (unverified names)"
+ actions={!isSystemsEditing && !isTerminated && systems !== null ? (
  <Button variant="secondary" size="sm" onClick={openSystemsEditor}>Edit Systems</Button>
- )}
- </CardHeader>
- <CardContent className="p-6 space-y-4">
+ ) : undefined}
+ />
+ <div className="border border-border bg-surface rounded-md p-4 space-y-4">
  {systemsError && (
- <div role="alert" className="rounded-lg border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">{systemsError}</div>
+ <div role="alert" className="rounded-md border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">{systemsError}</div>
  )}
  {systems === null && !systemsError && (
  <p className="text-xs text-text-tertiary m-0">Loading dependent systems…</p>
  )}
  {!isSystemsEditing && systems !== null && (
- <>
- {systems.map(sys => (
- <div key={sys.id} className="p-3.5 rounded-lg border border-border bg-surface space-y-1">
- <div className="flex items-center justify-between">
- <span className="text-sm font-semibold text-text-primary">{sys.name}</span>
- <span className="text-xs font-mono font-semibold text-info bg-info/5 px-2 py-0.5 rounded border border-info/20">{dash(sys.residency)}</span>
- </div>
- <p className="text-xs text-text-secondary flex items-center gap-1.5 pt-0.5 m-0">
- <Lock size={12} strokeWidth={1.5} className="text-text-tertiary" />
+ <DataTable
+ caption="Dependent systems and data scope"
+ rows={systems}
+ rowKey={(sys) => sys.id}
+ emptyMessage="No dependent systems recorded for this vendor yet."
+ columns={[
+ {
+ key: 'system',
+ header: 'System',
+ render: (sys) => (
+ <span>
+ <span className="block text-sm font-medium text-text-primary">{sys.name}</span>
+ <span className="flex items-center gap-1.5 text-xs text-text-secondary mt-0.5">
+ <Lock aria-hidden="true" size={16} strokeWidth={1.5} className="text-text-tertiary" />
  <span>Data Classification: <strong className="text-text-primary font-medium">{dash(sys.dataHandled)}</strong></span>
- </p>
- </div>
- ))}
- {systems.length === 0 && (
- <p className="text-xs text-text-tertiary text-center py-4 m-0">No dependent systems recorded for this vendor yet.</p>
- )}
- </>
+ </span>
+ </span>
+ ),
+ },
+ {
+ key: 'residency',
+ header: 'Residency',
+ render: (sys) => <span className="text-xs font-mono text-text-secondary">{dash(sys.residency)}</span>,
+ },
+ ]}
+ />
  )}
  {isSystemsEditing && (
  <div className="space-y-3">
@@ -325,16 +315,16 @@ export function LiveVendorDetail({ initialVendor, onBack }: { initialVendor: Api
  <label className={labelCls} htmlFor={`sys-res-${idx}`}>Residency</label>
  <input id={`sys-res-${idx}`} className={inputCls} value={row.residency} onChange={e => setSystemRows(rows => rows.map((r, i) => i === idx ? { ...r, residency: e.target.value } : r))} placeholder="e.g. AWS eu-west-1" />
  </div>
- <button type="button" aria-label={`Remove system ${idx + 1}`} onClick={() => setSystemRows(rows => rows.filter((_, i) => i !== idx))} className="p-2 rounded-lg border border-border text-text-tertiary hover:text-risk-critical hover:border-risk-critical/40 focus:outline-none focus:ring-2 focus:ring-info">
- <Trash2 size={15} />
+ <button type="button" aria-label={`Remove system ${idx + 1}`} onClick={() => setSystemRows(rows => rows.filter((_, i) => i !== idx))} className="p-2 rounded-md border border-border text-text-tertiary hover:text-risk-critical hover:border-risk-critical/40 focus:outline-none focus:ring-2 focus:ring-info">
+ <Trash2 size={16} />
  </button>
  </div>
  ))}
- <button type="button" onClick={() => setSystemRows(rows => [...rows, { name: '', dataHandled: '', residency: '' }])} className="inline-flex items-center gap-1.5 text-xs font-semibold text-info hover:underline focus:outline-none focus:ring-2 focus:ring-info rounded px-1">
- <Plus size={13} /> Add a system
+ <button type="button" onClick={() => setSystemRows(rows => [...rows, { name: '', dataHandled: '', residency: '' }])} className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline focus:outline-none focus:ring-2 focus:ring-info rounded px-1">
+ <Plus size={16} /> Add a system
  </button>
  {systemsSaveError && (
- <div role="alert" className="rounded-lg border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">{systemsSaveError}</div>
+ <div role="alert" className="rounded-md border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">{systemsSaveError}</div>
  )}
  <p className="text-xs text-text-tertiary m-0">Saving replaces the full list for this vendor (the API stores dependent systems as a set).</p>
  <div className="flex justify-end gap-2">
@@ -343,8 +333,8 @@ export function LiveVendorDetail({ initialVendor, onBack }: { initialVendor: Api
  </div>
  </div>
  )}
- </CardContent>
- </Card>
+ </div>
+ </section>
 
  <VendorFourthPartiesSection vendorId={vendor.id} />
 
@@ -355,7 +345,7 @@ export function LiveVendorDetail({ initialVendor, onBack }: { initialVendor: Api
  <Dialog open={isEditOpen} onClose={() => setIsEditOpen(false)} title={`Edit ${vendor.name}`} maxWidth="max-w-lg">
  <div className="p-6 space-y-4">
  <div>
- <h2 className="text-base font-semibold text-text-primary m-0">Edit Vendor Record</h2>
+ <h2 className="text-base font-semibold text-text-primary m-0">Edit vendor record</h2>
  <p className="text-xs text-text-secondary mt-1 m-0">
  Code <span className="font-mono font-semibold text-text-primary">{vendor.code}</span> is immutable and not part of the update.
  Saving replaces the full record — every field below is sent.
@@ -428,7 +418,7 @@ export function LiveVendorDetail({ initialVendor, onBack }: { initialVendor: Api
  Tiering questionnaire completed
  </label>
  {editError && (
- <div role="alert" className="rounded-lg border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">{editError}</div>
+ <div role="alert" className="rounded-md border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">{editError}</div>
  )}
  <div className="flex justify-end gap-2 pt-1">
  <Button variant="secondary" size="sm" onClick={() => setIsEditOpen(false)}>Cancel</Button>

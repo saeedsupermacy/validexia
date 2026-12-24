@@ -1,7 +1,8 @@
 // src/features/vendors/VendorBriefHistory.tsx
 import { useState, useEffect, useRef } from 'react';
-import { AlertTriangle, Bot, XCircle } from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardContent, Button } from '../../shared/ui/core';
+import { AlertTriangle, XCircle } from 'lucide-react';
+import { Button } from '../../shared/ui/core';
+import { SectionHeading, StatusChip, ReferenceId } from '../../shared/ui/ledger';
 import { agentsApi, VENDOR_INTELLIGENCE_AGENT_KEY, type AgentRun } from '../ai/agentsApi';
 import { briefFromRun } from '../ai/briefParsing';
 import { BriefResultView } from '../ai/BriefResultView';
@@ -19,11 +20,11 @@ import { navigateTo } from '../../shared/navigation';
 
 const MAX_RUNS_SHOWN = 3;
 
-function stateBadgeClass(state: string): string {
- if (state === 'SUCCEEDED') return 'bg-status-success/10 text-status-success border-status-success/20';
- if (state === 'FAILED' || state === 'CANCELLED') return 'bg-risk-critical/10 text-risk-critical border-risk-critical/20';
- if (state === 'WAITING_APPROVAL' || state === 'PENDING') return 'bg-status-warning/10 text-status-warning border-status-warning/20';
- return 'bg-info/10 text-info border-info/20';
+function stateTone(state: string): 'critical' | 'moderate' | 'low' | 'info' {
+ if (state === 'SUCCEEDED') return 'low';
+ if (state === 'FAILED' || state === 'CANCELLED') return 'critical';
+ if (state === 'WAITING_APPROVAL' || state === 'PENDING') return 'moderate';
+ return 'info';
 }
 
 export function VendorBriefHistory({ vendorId, vendorName }: { vendorId: string; vendorName: string }) {
@@ -53,19 +54,18 @@ export function VendorBriefHistory({ vendorId, vendorName }: { vendorId: string;
  }, [vendorId]);
 
  return (
- <Card className="shadow-sm">
- <CardHeader className="border-b border-border px-6 py-4 flex items-center justify-between">
- <CardTitle className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider">
- <Bot aria-hidden="true" size={15} />
- Intelligence Brief History
- </CardTitle>
+ <section>
+ <SectionHeading
+ title="Intelligence brief history"
+ actions={(
  <Button variant="secondary" size="sm" onClick={() => navigateTo('ai-playground', { vendorId, vendorName })}>
  Open in AI Workbench
  </Button>
- </CardHeader>
- <CardContent className="p-6 space-y-5">
+ )}
+ />
+ <div className="border border-border bg-surface rounded-md p-4 space-y-4">
  {error ? (
- <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-status-warning/30 bg-status-warning/10 px-3.5 py-3">
+ <div role="alert" className="flex items-start gap-2.5 rounded-md border border-status-warning/30 bg-status-warning/10 px-3.5 py-3">
  <AlertTriangle aria-hidden="true" size={16} className="text-status-warning shrink-0 mt-0.5" />
  <div>
  <p className="text-sm text-text-secondary m-0">Brief history could not be loaded ({error}).</p>
@@ -86,17 +86,15 @@ export function VendorBriefHistory({ vendorId, vendorName }: { vendorId: string;
  {runs.slice(0, MAX_RUNS_SHOWN).map(run => {
  const outcome = run.state === 'SUCCEEDED' ? briefFromRun(run) : null;
  return (
- <div key={run.id} className="rounded-md border border-border bg-base p-4 space-y-3">
+ <div key={run.id} className="border-t border-border-subtle pt-4 first:border-t-0 first:pt-0 space-y-3">
  <div className="flex flex-wrap items-center gap-2 text-xs">
- <span className="font-semibold text-text-primary">Brief run</span>
- <span className="font-mono text-text-tertiary">{run.id.slice(0, 8)}…</span>
- <span className={`inline-flex items-center font-semibold uppercase tracking-wider text-xs px-2 py-0.5 rounded border ${stateBadgeClass(run.state)}`}>
- {run.state}
- </span>
+ <span className="font-medium text-text-primary">Brief run</span>
+ <ReferenceId value={run.id} label={`${run.id.slice(0, 8)}…`} />
+ <StatusChip label={run.state} tone={stateTone(run.state)} />
  </div>
  {run.state === 'FAILED' && (
  <div className="flex items-start gap-2 text-sm">
- <XCircle aria-hidden="true" size={15} className="text-risk-critical shrink-0 mt-0.5" />
+ <XCircle aria-hidden="true" size={16} className="text-risk-critical shrink-0 mt-0.5" />
  <p className="text-text-secondary m-0">{run.error ?? 'The run failed without a message. No brief was produced.'}</p>
  </div>
  )}
@@ -105,7 +103,7 @@ export function VendorBriefHistory({ vendorId, vendorName }: { vendorId: string;
  )}
  {run.state === 'SUCCEEDED' && outcome?.brief && <BriefResultView brief={outcome.brief} />}
  {run.state === 'SUCCEEDED' && !outcome?.brief && (
- <div className="flex items-start gap-2.5 rounded-lg border border-status-warning/30 bg-status-warning/10 px-3.5 py-3">
+ <div className="flex items-start gap-2.5 rounded-md border border-status-warning/30 bg-status-warning/10 px-3.5 py-3">
  <AlertTriangle aria-hidden="true" size={16} className="text-status-warning shrink-0 mt-0.5" />
  <div>
  <p className="text-sm font-semibold text-text-primary m-0">The run finished, but its result is not a valid brief</p>
@@ -118,7 +116,7 @@ export function VendorBriefHistory({ vendorId, vendorName }: { vendorId: string;
  })}
  </>
  )}
- </CardContent>
- </Card>
+ </div>
+ </section>
  );
 }

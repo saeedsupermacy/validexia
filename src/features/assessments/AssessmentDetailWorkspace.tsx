@@ -1,7 +1,8 @@
 // src/features/assessments/AssessmentDetailWorkspace.tsx
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ShieldAlert } from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardContent, Button } from '../../shared/ui/core';
+import { Button } from '../../shared/ui/core';
+import { PageHeader, SectionHeading, MetadataList, ReferenceId } from '../../shared/ui/ledger';
 import { LatestRequestScope } from '../access-grants/latestRequest';
 import { userLabel } from '../access-grants/service';
 import {
@@ -111,55 +112,46 @@ export function AssessmentDetailWorkspace({ assessmentId, onBack }: AssessmentDe
  <div className="space-y-6 pb-28">
  <div className="flex items-center gap-3">
  <Button variant="secondary" size="sm" onClick={onBack}>
- <ArrowLeft aria-hidden="true" size={14} className="mr-1.5" /> Back to Portfolio
+ <ArrowLeft aria-hidden="true" size={16} className="mr-1.5" /> Back to Portfolio
  </Button>
  </div>
 
  {assessment === null && loadError && (
- <Card className="shadow-sm">
- <CardContent className="p-6 text-center space-y-3">
- <p className="text-sm font-semibold text-text-primary">This assessment could not be loaded</p>
- <p className="text-sm text-text-secondary">{loadError}</p>
+ <div className="border border-border bg-surface rounded-md p-4 space-y-3">
+ <p className="text-sm font-semibold text-text-primary m-0">This assessment could not be loaded</p>
+ <p className="text-sm text-text-secondary m-0">{loadError}</p>
  <Button variant="primary" size="sm" onClick={() => load()}>Retry</Button>
- </CardContent>
- </Card>
+ </div>
  )}
 
  {assessment === null && !loadError && (
- <Card className="shadow-sm">
- <CardContent className="p-6 text-center">
- <p className="text-sm text-text-secondary">Loading assessment…</p>
- </CardContent>
- </Card>
+ <div className="border border-border bg-surface rounded-md p-4">
+ <p role="status" className="text-sm text-text-secondary m-0">Loading assessment…</p>
+ </div>
  )}
 
  {assessment !== null && (
  <>
- <div className="ledger-rule pb-4">
- <p className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">Assessment</p>
- <h1 className="text-page-title mt-1">{vendorDisplayName(assessment.vendorId, names)}</h1>
- <p className="text-sm text-text-secondary mt-1 font-mono">ID {assessment.id}</p>
- <div className="flex flex-wrap items-center gap-x-6 gap-y-2 mt-3 text-xs text-text-secondary">
- <span>Created by {userLabel(assessment.createdByUserId)}</span>
- <span>Created {formatInstant(assessment.createdAt)}</span>
- <span>Updated {formatInstant(assessment.updatedAt)}</span>
- </div>
- </div>
+ <PageHeader reference={`Assessment · ${assessment.id}`} title={vendorDisplayName(assessment.vendorId, names)} />
+ <MetadataList items={[
+ { term: 'Assessment ID', value: <ReferenceId value={assessment.id} /> },
+ { term: 'Created by', value: userLabel(assessment.createdByUserId) },
+ { term: 'Created', value: <span className="tabular-nums">{formatInstant(assessment.createdAt)}</span> },
+ { term: 'Updated', value: <span className="tabular-nums">{formatInstant(assessment.updatedAt)}</span> },
+ ]} />
 
  {loadError && (
- <div role="alert" className="rounded-lg border border-status-warning/40 bg-status-warning/10 px-4 py-3 text-sm text-text-primary flex flex-wrap items-center justify-between gap-3">
+ <div role="alert" className="rounded-md border border-status-warning/40 bg-status-warning/10 px-4 py-3 text-sm text-text-primary flex flex-wrap items-center justify-between gap-3">
  <span>The latest refresh failed ({loadError}). Showing the last successfully loaded data — it may be stale.</span>
  <Button variant="secondary" size="sm" onClick={() => load()}>Retry</Button>
  </div>
  )}
 
- <Card className="shadow-sm">
- <CardHeader>
- <CardTitle>Lifecycle</CardTitle>
- </CardHeader>
- <CardContent className="space-y-4">
+ <section>
+ <SectionHeading title="Lifecycle" />
+ <div className="border border-border bg-surface rounded-md p-4 space-y-4">
  <div className="flex items-center gap-3">
- <span className="text-xs font-semibold text-text-secondary uppercase tracking-wider">Status</span>
+ <span className="text-xs font-medium text-text-secondary">Status</span>
  <StatusBadge status={assessment.status} />
  </div>
  {nextStatuses(assessment.status).length > 0 ? (
@@ -184,14 +176,12 @@ export function AssessmentDetailWorkspace({ assessmentId, onBack }: AssessmentDe
  {statusError && (
  <p role="alert" className="text-sm text-risk-critical">{statusError}</p>
  )}
- </CardContent>
- </Card>
+ </div>
+ </section>
 
- <Card className="shadow-sm">
- <CardHeader>
- <CardTitle>Claims ({claims?.length ?? 0})</CardTitle>
- </CardHeader>
- <CardContent>
+ <section>
+ <SectionHeading title={`Claims (${claims?.length ?? 0})`} />
+ <div className="border border-border bg-surface rounded-md p-4">
  {claims === null ? (
  <p className="text-sm text-text-secondary">Loading claims…</p>
  ) : claims.length === 0 ? (
@@ -210,14 +200,12 @@ export function AssessmentDetailWorkspace({ assessmentId, onBack }: AssessmentDe
  ))}
  </ul>
  )}
- </CardContent>
- </Card>
+ </div>
+ </section>
 
- <Card className="shadow-sm">
- <CardHeader>
- <CardTitle>Findings ({findings?.length ?? 0})</CardTitle>
- </CardHeader>
- <CardContent>
+ <section>
+ <SectionHeading title={`Findings (${findings?.length ?? 0})`} />
+ <div className="border border-border bg-surface rounded-md p-4">
  {findings === null ? (
  <p className="text-sm text-text-secondary">Loading findings…</p>
  ) : findings.length === 0 ? (
@@ -228,9 +216,9 @@ export function AssessmentDetailWorkspace({ assessmentId, onBack }: AssessmentDe
  ) : (
  <ul className="space-y-4">
  {findings.map(finding => (
- <li key={finding.id} className="rounded-lg border border-border-subtle p-4 space-y-3">
+ <li key={finding.id} className="border-t border-border-subtle pt-4 first:border-t-0 first:pt-0 space-y-3">
  <div className="flex flex-wrap items-center gap-2">
- <ShieldAlert aria-hidden="true" size={14} className="text-text-tertiary" />
+ <ShieldAlert aria-hidden="true" size={16} strokeWidth={1.5} className="text-text-tertiary" />
  <span className="text-sm font-semibold text-text-primary">{finding.title}</span>
  </div>
  <div className="flex flex-wrap items-center gap-2">
@@ -254,8 +242,8 @@ export function AssessmentDetailWorkspace({ assessmentId, onBack }: AssessmentDe
  ))}
  </ul>
  )}
- </CardContent>
- </Card>
+ </div>
+ </section>
  <DocumentEvidenceSection targetType="ASSESSMENT" targetId={assessment.id} />
  </>
  )}

@@ -1,6 +1,7 @@
 // src/features/scenario-execution/ExecutionPanel.tsx
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Card, StatusBadge } from '../../shared/ui/core';
+import { Button } from '../../shared/ui/core';
+import { DataTable, ReferenceId, StatusChip } from '../../shared/ui/ledger';
 import { Checkbox, Input, Textarea } from '../../shared/ui/forms';
 import { showToast } from '../../shared/ui/toast';
 import type { TenantContext } from '../../shared/api/session';
@@ -39,28 +40,29 @@ import {
  * actions are shown as not executable, never simulated.
  */
 
-const selectCls = 'flex h-9 w-full rounded-md border border-border-strong bg-surface px-3 py-1 text-body shadow-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info disabled:opacity-50';
+const selectCls = 'flex h-8 w-full rounded-md border border-border-strong bg-surface px-3 py-1 text-body transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info disabled:opacity-50';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CADENCES = ['WEEKLY', 'MONTHLY', 'QUARTERLY', 'SEMIANNUALLY', 'ANNUALLY'];
 const REVIEW_OUTCOMES = ['NO_CHANGE', 'ISSUE_IDENTIFIED', 'FOLLOW_UP_REQUIRED'];
 
-function planBadge(plan: ApiExecutionPlan) {
+function planChip(plan: ApiExecutionPlan) {
  switch (plan.status) {
- case 'COMPLETED': return <StatusBadge status="success" label={PLAN_STATUS_LABELS[plan.status]} />;
- case 'BLOCKED': return <StatusBadge status="warning" label={PLAN_STATUS_LABELS[plan.status]} />;
- case 'PARTIALLY_EXECUTED': return <StatusBadge status="warning" label={PLAN_STATUS_LABELS[plan.status]} />;
- case 'CANCELLED': return <StatusBadge status="critical" label={PLAN_STATUS_LABELS[plan.status]} />;
- default: return <StatusBadge status="info" label={PLAN_STATUS_LABELS[plan.status]} />;
+ case 'COMPLETED': return <StatusChip tone="low" label={PLAN_STATUS_LABELS[plan.status]} />;
+ case 'BLOCKED':
+ case 'PARTIALLY_EXECUTED': return <StatusChip tone="moderate" label={PLAN_STATUS_LABELS[plan.status]} />;
+ case 'READY': return <StatusChip tone="info" label={PLAN_STATUS_LABELS[plan.status]} />;
+ default: return <StatusChip tone="neutral" label={PLAN_STATUS_LABELS[plan.status]} />;
  }
 }
 
-function instructionBadge(instruction: ApiInstruction) {
+function instructionChip(instruction: ApiInstruction) {
  switch (instruction.status) {
- case 'SUCCEEDED': return <StatusBadge status="success" label={INSTRUCTION_STATUS_LABELS[instruction.status]} />;
- case 'FAILED': return <StatusBadge status="critical" label={INSTRUCTION_STATUS_LABELS[instruction.status]} />;
- case 'BLOCKED': return <StatusBadge status="warning" label={INSTRUCTION_STATUS_LABELS[instruction.status]} />;
- case 'AUTHORIZED': return <StatusBadge status="info" label={INSTRUCTION_STATUS_LABELS[instruction.status]} />;
- default: return <StatusBadge status="info" label={INSTRUCTION_STATUS_LABELS[instruction.status]} />;
+ case 'SUCCEEDED': return <StatusChip tone="low" label={INSTRUCTION_STATUS_LABELS[instruction.status]} />;
+ case 'FAILED': return <StatusChip tone="critical" label={INSTRUCTION_STATUS_LABELS[instruction.status]} />;
+ case 'BLOCKED': return <StatusChip tone="moderate" label={INSTRUCTION_STATUS_LABELS[instruction.status]} />;
+ case 'AUTHORIZED':
+ case 'EXECUTING': return <StatusChip tone="info" label={INSTRUCTION_STATUS_LABELS[instruction.status]} />;
+ default: return <StatusChip tone="neutral" label={INSTRUCTION_STATUS_LABELS[instruction.status]} />;
  }
 }
 
@@ -330,28 +332,42 @@ export function ExecutionPanel({
  return (
  <div className="mt-8">
  <h3 className="text-sm font-semibold text-text-primary m-0">Decision execution and follow-through</h3>
- <Card className="p-4 mt-3 border-status-warning" role="note">
+ <div className="border border-status-warning bg-surface rounded-md p-4 mt-3" role="note">
  <p className="text-sm text-text-primary m-0">{EXECUTION_NOTICE}</p>
  <p className="text-xs text-text-secondary mt-2 mb-0">
  Nothing executes on approval or on authorization. Each instruction is proposed, separately
  authorized by a manager who did not author it, and only then executed through the existing
  remediation / monitoring workflows. Succeeded instructions cannot be undone here.
  </p>
- </Card>
+ </div>
 
  {capabilities.length > 0 && (
  <div className="mt-4">
  <h4 className="text-sm font-semibold text-text-primary m-0">Execution capability matrix</h4>
- <ul className="text-sm text-text-secondary mt-2 mb-0 pl-5">
- {capabilities.map(capability => (
- <li key={capability.actionType} className="mb-1">
- <span className="font-medium text-text-primary">{capability.label}</span>
- {' '}— {capability.supported
+ <div className="mt-2">
+ <DataTable
+ caption="Execution capability matrix"
+ columns={[
+ { key: 'capability', header: 'Capability', render: (capability) => <span className="font-medium text-text-primary">{capability.label}</span> },
+ {
+ key: 'support',
+ header: 'Support',
+ render: (capability) => (capability.supported
+ ? <StatusChip tone="low" label="Supported" />
+ : <StatusChip tone="neutral" label="Not executable here" />),
+ },
+ {
+ key: 'detail',
+ header: 'Operation and authorization',
+ render: (capability) => (capability.supported
  ? `supported via ${capability.existingOperation}. ${capability.authorization}.`
- : `not executable here. ${capability.note}`}
- </li>
- ))}
- </ul>
+ : `not executable here. ${capability.note}`),
+ },
+ ]}
+ rows={capabilities}
+ rowKey={(capability) => capability.actionType}
+ />
+ </div>
  </div>
  )}
 
@@ -380,9 +396,14 @@ export function ExecutionPanel({
  )}
  </div>
  {plans !== null && plans.length > 0 && (
- <ul className="text-sm text-text-secondary mt-3 mb-0 pl-5">
- {plans.map(plan => (
- <li key={plan.id} className="mb-2 flex flex-wrap items-center gap-2">
+ <div className="mt-3">
+ <DataTable
+ caption="Execution plans for this package"
+ columns={[
+ {
+ key: 'plan',
+ header: 'Plan',
+ render: (plan) => (
  <button
  type="button"
  className="font-medium text-text-primary underline-offset-2 hover:underline text-left"
@@ -390,14 +411,26 @@ export function ExecutionPanel({
  >
  Plan from {formatInstant(plan.createdAt)} by {userLabel(plan.createdByUserId, tenant)}
  </button>
- {planBadge(plan)}
- <span className="text-xs">
- approved submission #{plan.approvedSubmissionVersion} · {plan.instructionSucceeded}/
- {plan.instructionTotal} succeeded
- </span>
- </li>
- ))}
- </ul>
+ ),
+ },
+ { key: 'status', header: 'Status', render: (plan) => planChip(plan) },
+ {
+ key: 'submission',
+ header: 'Approved submission',
+ numeric: true,
+ render: (plan) => <span className="font-mono">#{plan.approvedSubmissionVersion}</span>,
+ },
+ {
+ key: 'instructions',
+ header: 'Instructions succeeded',
+ numeric: true,
+ render: (plan) => <span className="font-mono">{plan.instructionSucceeded}/{plan.instructionTotal}</span>,
+ },
+ ]}
+ rows={plans}
+ rowKey={(plan) => plan.id}
+ />
+ </div>
  )}
  </>
  )}
@@ -406,10 +439,10 @@ export function ExecutionPanel({
  <div className="mt-6">
  <div className="flex flex-wrap items-center gap-3">
  <h4 className="text-sm font-semibold text-text-primary m-0">Execution plan</h4>
- {planBadge(detail.plan)}
+ {planChip(detail.plan)}
  <span className="text-xs text-text-secondary">
  approved submission #{detail.plan.approvedSubmissionVersion} · approval decision{' '}
- {detail.plan.approvalDecisionId} · created by {userLabel(detail.plan.createdByUserId, tenant)}
+ <ReferenceId value={detail.plan.approvalDecisionId} /> · created by {userLabel(detail.plan.createdByUserId, tenant)}
  </span>
  </div>
  {detail.plan.status === 'CANCELLED' && detail.plan.cancelReason && (
@@ -429,14 +462,14 @@ export function ExecutionPanel({
  const canExecute = ['AUTHORIZED', 'FAILED', 'BLOCKED'].includes(instruction.status);
  const canCancel = ['PROPOSED', 'AUTHORIZED', 'FAILED', 'BLOCKED'].includes(instruction.status);
  return (
- <Card key={instruction.id} className="p-4 mt-3">
+ <section key={instruction.id} aria-label={ACTION_LABELS[instruction.actionType] ?? instruction.actionType} className="border border-border bg-surface rounded-md p-4 mt-3">
  <div className="flex flex-wrap items-center gap-2">
  <span className="font-medium text-text-primary">
  {ACTION_LABELS[instruction.actionType] ?? instruction.actionType}
  </span>
- {instructionBadge(instruction)}
+ {instructionChip(instruction)}
  <span className="text-xs text-text-secondary">
- target {instruction.targetType} {instruction.targetId}
+ target {instruction.targetType} <ReferenceId value={instruction.targetId} />
  </span>
  </div>
  <p className="text-sm text-text-secondary mt-2 mb-0">
@@ -469,7 +502,10 @@ export function ExecutionPanel({
  )}
  {instruction.status === 'SUCCEEDED' && (
  <p className="text-sm text-text-secondary mt-2 mb-0">
- Result: {instruction.resultType} {instruction.resultId}. This cannot be undone here.
+ Result: {instruction.resultType}{' '}
+ {instruction.resultId
+ ? <ReferenceId value={instruction.resultId} />
+ : instruction.resultId}. This cannot be undone here.
  </p>
  )}
  {instruction.status === 'CANCELLED' && instruction.cancelReason && (
@@ -562,7 +598,7 @@ export function ExecutionPanel({
  </>
  )}
  </div>
- </Card>
+ </section>
  );
  })}
 
@@ -678,18 +714,40 @@ export function ExecutionPanel({
  {detail.history.length === 0 && (
  <p className="text-sm text-text-secondary mt-2 mb-0">No history yet.</p>
  )}
- {detail.history.map(event => (
- <p key={event.id} className="text-sm text-text-secondary mt-2 mb-0">
+ {detail.history.length > 0 && (
+ <div className="mt-2">
+ <DataTable
+ caption="Execution history"
+ columns={[
+ {
+ key: 'event',
+ header: 'Event',
+ render: (event) => (
  <span className="font-medium text-text-primary">
  {HISTORY_EVENT_LABELS[event.eventType] ?? event.eventType}
  </span>
- {' '}by {userLabel(event.actorUserId, tenant)} at {formatInstant(event.createdAt)}
+ ),
+ },
+ { key: 'actor', header: 'Actor', render: (event) => userLabel(event.actorUserId, tenant) },
+ { key: 'when', header: 'When', render: (event) => <span className="font-mono text-xs">{formatInstant(event.createdAt)}</span> },
+ {
+ key: 'detail',
+ header: 'Detail',
+ render: (event) => (
+ <span>
  {typeof event.details.failureCode === 'string' && (
- <> · {event.details.failureCode}: {String(event.details.failureDescription ?? '')}</>
+ <>{event.details.failureCode}: {String(event.details.failureDescription ?? '')}</>
  )}
- {typeof event.details.reason === 'string' && <> · reason: {event.details.reason}</>}
- </p>
- ))}
+ {typeof event.details.reason === 'string' && <>reason: {event.details.reason}</>}
+ </span>
+ ),
+ },
+ ]}
+ rows={detail.history}
+ rowKey={(event) => event.id}
+ />
+ </div>
+ )}
  </div>
  </div>
  )}

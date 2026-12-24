@@ -1,7 +1,8 @@
 // src/features/internal-systems/InternalSystemsWorkspace.tsx
 import { useCallback, useEffect, useState } from 'react';
 import { Archive, ArchiveRestore, Eye, KeyRound, Pencil, Plus, Server } from 'lucide-react';
-import { Button, Card, EmptyState, SectionLabel, StatusBadge } from '../../shared/ui/core';
+import { Button, EmptyState } from '../../shared/ui/core';
+import { DataTable, DetailDrawer, MetadataList, PageHeader, StatusChip } from '../../shared/ui/ledger';
 import { Input, Textarea } from '../../shared/ui/forms';
 import { Dialog } from '../../shared/ui/Dialog';
 import { TableSkeleton } from '../../shared/ui/loading';
@@ -77,30 +78,27 @@ export function InternalSystemsWorkspace() {
 
  return (
  <div>
- <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
- <div>
- <SectionLabel>Program</SectionLabel>
- <h1 className="text-xl font-semibold text-text-primary tracking-tight m-0">Internal Systems</h1>
- <p className="text-sm text-text-secondary mt-1 m-0 max-w-xl">
- The systems your organisation runs and grants vendors access to.
- {tenant && <> Showing live data for <span className="font-medium text-text-primary">{tenant.tenantName}</span>.</>}
- </p>
- </div>
+ <PageHeader
+ reference="Program"
+ title="Internal Systems"
+ description={`The systems your organisation runs and grants vendors access to.${tenant ? ` Showing live data for ${tenant.tenantName}.` : ''}`}
+ actions={(
  <Button type="button" variant="primary" onClick={() => setForm({ mode: 'create' })}>
- <Plus aria-hidden="true" size={14} strokeWidth={1.5} className="mr-1.5" /> Add system
+ <Plus aria-hidden="true" size={16} strokeWidth={1.5} className="mr-1.5" /> Add system
  </Button>
- </div>
+ )}
+ />
 
  {loading && systems === null && <TableSkeleton rows={5} cols={5} />}
 
  {!loading && loadError && systems === null && (
- <Card className="p-6" role="alert">
+ <section className="border border-border bg-surface rounded-md p-4" role="alert">
  <h2 className="text-sm font-semibold text-text-primary m-0">Internal systems could not be loaded</h2>
  <p className="text-sm text-text-secondary mt-1">{loadError}</p>
  <Button type="button" variant="outline" size="sm" className="mt-4" onClick={() => load()}>
  Try again
  </Button>
- </Card>
+ </section>
  )}
 
  {systems !== null && systems.length === 0 && !loadError && (
@@ -116,63 +114,60 @@ export function InternalSystemsWorkspace() {
  )}
 
  {systems !== null && systems.length > 0 && (
- <Card>
- <div className="overflow-x-auto">
- <table className="w-full text-sm">
- <thead>
- <tr className="border-b border-border-subtle text-left">
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">System</th>
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">Owner</th>
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">Status</th>
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">Active grants</th>
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary">Updated</th>
- <th scope="col" className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-text-tertiary"><span className="sr-only">Actions</span></th>
- </tr>
- </thead>
- <tbody>
- {systems.map(system => (
- <tr key={system.id} className="border-b border-border-subtle last:border-0 hover:bg-surface-hover/50 transition-colors">
- <td className="px-5 py-3.5">
+ <DataTable
+ caption="Internal systems register"
+ rows={systems}
+ rowKey={system => system.id}
+ columns={[
+ {
+ key: 'system',
+ header: 'System',
+ render: system => (
+ <>
  <button type="button" onClick={() => setDetailId(system.id)} className="font-medium text-text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info rounded-sm">
  {system.name}
  </button>
  {system.description && <p className="text-xs text-text-secondary mt-0.5 m-0 line-clamp-2 max-w-md">{system.description}</p>}
- </td>
- <td className="px-5 py-3.5 text-text-secondary">{ownerLabel(system.ownerUserId)}</td>
- <td className="px-5 py-3.5">
- {system.status === 'Active'
- ? <StatusBadge status="success" label="Active" />
- : <StatusBadge status="warning" label="Retired" />}
- </td>
- <td className="px-5 py-3.5 text-text-secondary">{system.activeGrantCount}</td>
- <td className="px-5 py-3.5 text-text-secondary whitespace-nowrap">{formatInstant(system.updatedAt)}</td>
- <td className="px-5 py-3.5">
+ </>
+ ),
+ },
+ { key: 'owner', header: 'Owner', render: system => <span className="text-text-secondary">{ownerLabel(system.ownerUserId)}</span> },
+ {
+ key: 'status',
+ header: 'Status',
+ render: system => (system.status === 'Active'
+ ? <StatusChip tone="low" label="Active" />
+ : <StatusChip tone="moderate" label="Retired" />),
+ },
+ { key: 'activeGrants', header: 'Active grants', numeric: true, render: system => system.activeGrantCount },
+ { key: 'updated', header: 'Updated', render: system => <span className="text-text-secondary whitespace-nowrap font-mono text-xs">{formatInstant(system.updatedAt)}</span> },
+ {
+ key: 'actions',
+ header: 'Actions',
+ render: system => (
  <div className="flex items-center justify-end gap-1.5">
  <Button type="button" variant="ghost" size="sm" onClick={() => setDetailId(system.id)} aria-label={`View ${system.name}`}>
- <Eye aria-hidden="true" size={14} strokeWidth={1.5} />
+ <Eye aria-hidden="true" size={16} strokeWidth={1.5} />
  </Button>
  <Button type="button" variant="ghost" size="sm" disabled={system.status !== 'Active'} title={system.status !== 'Active' ? 'Retired systems cannot be edited' : undefined} onClick={() => setForm({ mode: 'edit', system })} aria-label={`Edit ${system.name}`}>
- <Pencil aria-hidden="true" size={14} strokeWidth={1.5} />
+ <Pencil aria-hidden="true" size={16} strokeWidth={1.5} />
  </Button>
  {system.status === 'Active'
  ? (
  <Button type="button" variant="ghost" size="sm" onClick={() => setConfirm({ action: 'retire', system })} aria-label={`Retire ${system.name}`}>
- <Archive aria-hidden="true" size={14} strokeWidth={1.5} />
+ <Archive aria-hidden="true" size={16} strokeWidth={1.5} />
  </Button>
  )
  : (
  <Button type="button" variant="ghost" size="sm" onClick={() => setConfirm({ action: 'restore', system })} aria-label={`Restore ${system.name}`}>
- <ArchiveRestore aria-hidden="true" size={14} strokeWidth={1.5} />
+ <ArchiveRestore aria-hidden="true" size={16} strokeWidth={1.5} />
  </Button>
  )}
  </div>
- </td>
- </tr>
- ))}
- </tbody>
- </table>
- </div>
- </Card>
+ ),
+ },
+ ]}
+ />
  )}
 
  {form && (
@@ -282,7 +277,7 @@ function SystemFormDialog({
  </div>
 
  {formError && (
- <p role="alert" className="mt-4 text-sm text-risk-critical bg-risk-critical/10 border border-risk-critical/30 rounded-lg px-3 py-2">
+ <p role="alert" className="mt-4 text-sm text-risk-critical bg-risk-critical/10 border border-risk-critical/30 rounded-md px-3 py-2">
  {formError}
  </p>
  )}
@@ -309,58 +304,48 @@ function SystemDetailDialog({
  onEdit: () => void;
  onLifecycle: (action: 'retire' | 'restore') => void;
 }) {
- const rows: Array<[string, string]> = [
- ['Status', system.status],
- ['Owner', ownerLabel(system.ownerUserId)],
- ['Active access grants', String(system.activeGrantCount)],
- ['Description', system.description ?? '—'],
- ['Created', formatInstant(system.createdAt)],
- ['Last updated', formatInstant(system.updatedAt)],
+ const rows: Array<{ term: string; value: string }> = [
+ { term: 'Status', value: system.status },
+ { term: 'Owner', value: ownerLabel(system.ownerUserId) },
+ { term: 'Active access grants', value: String(system.activeGrantCount) },
+ { term: 'Description', value: system.description ?? '—' },
+ { term: 'Created', value: formatInstant(system.createdAt) },
+ { term: 'Last updated', value: formatInstant(system.updatedAt) },
  ];
  if (system.status === 'Retired') {
- rows.push(['Retired at', formatInstant(system.retiredAt)]);
+ rows.push({ term: 'Retired at', value: formatInstant(system.retiredAt) });
  }
  return (
- <Dialog open onClose={onClose} title={system.name}>
- <div className="p-6">
- <div className="flex items-start justify-between gap-4">
- <h2 className="text-base font-semibold text-text-primary m-0">{system.name}</h2>
+ <DetailDrawer open title={system.name} onClose={onClose}>
+ <div className="mb-4">
  {system.status === 'Active'
- ? <StatusBadge status="success" label="Active" />
- : <StatusBadge status="warning" label="Retired" />}
+ ? <StatusChip tone="low" label="Active" />
+ : <StatusChip tone="moderate" label="Retired" />}
  </div>
- <dl className="mt-5 space-y-3">
- {rows.map(([label, value]) => (
- <div key={label} className="flex items-baseline justify-between gap-6 border-b border-border-subtle pb-2.5 last:border-0">
- <dt className="text-xs font-medium text-text-tertiary shrink-0">{label}</dt>
- <dd className="text-sm text-text-primary text-right m-0">{value}</dd>
- </div>
- ))}
- </dl>
- <div className="mt-6 flex items-center justify-end gap-2">
+ <MetadataList items={rows} />
+ <div className="mt-6 flex flex-wrap items-center justify-end gap-2">
  <Button type="button" variant="ghost" onClick={onClose}>Close</Button>
  <Button type="button" variant="outline" onClick={() => navigateTo('access-grants', { internalSystemId: system.id })}>
- <KeyRound aria-hidden="true" size={14} strokeWidth={1.5} className="mr-1.5" /> Access grants
+ <KeyRound aria-hidden="true" size={16} strokeWidth={1.5} className="mr-1.5" /> Access grants
  </Button>
  {system.status === 'Active' && (
  <Button type="button" variant="outline" onClick={onEdit}>
- <Pencil aria-hidden="true" size={14} strokeWidth={1.5} className="mr-1.5" /> Edit
+ <Pencil aria-hidden="true" size={16} strokeWidth={1.5} className="mr-1.5" /> Edit
  </Button>
  )}
  {system.status === 'Active'
  ? (
  <Button type="button" variant="danger" onClick={() => onLifecycle('retire')}>
- <Archive aria-hidden="true" size={14} strokeWidth={1.5} className="mr-1.5" /> Retire
+ <Archive aria-hidden="true" size={16} strokeWidth={1.5} className="mr-1.5" /> Retire
  </Button>
  )
  : (
  <Button type="button" variant="primary" onClick={() => onLifecycle('restore')}>
- <ArchiveRestore aria-hidden="true" size={14} strokeWidth={1.5} className="mr-1.5" /> Restore
+ <ArchiveRestore aria-hidden="true" size={16} strokeWidth={1.5} className="mr-1.5" /> Restore
  </Button>
  )}
  </div>
- </div>
- </Dialog>
+ </DetailDrawer>
  );
 }
 
@@ -411,7 +396,7 @@ function LifecycleConfirmDialog({
  </p>
  )}
  {error && (
- <p role="alert" className="mt-4 text-sm text-risk-critical bg-risk-critical/10 border border-risk-critical/30 rounded-lg px-3 py-2">
+ <p role="alert" className="mt-4 text-sm text-risk-critical bg-risk-critical/10 border border-risk-critical/30 rounded-md px-3 py-2">
  {error}
  </p>
  )}

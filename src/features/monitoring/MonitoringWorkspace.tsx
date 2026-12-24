@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CalendarClock, Plus } from 'lucide-react';
-import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, SectionLabel, StatusBadge } from '../../shared/ui/core';
-import { MetricStrip } from '../../shared/ui/ledger';
+import { Button, EmptyState } from '../../shared/ui/core';
+import { DataTable, DetailDrawer, FilterBar, MetadataList, MetricStrip, PageHeader, SectionHeading, StatusChip } from '../../shared/ui/ledger';
 import { Input, Textarea } from '../../shared/ui/forms';
 import { Dialog } from '../../shared/ui/Dialog';
 import { showToast } from '../../shared/ui/toast';
@@ -38,15 +38,15 @@ import {
  * External continuous monitoring is not enabled.
  */
 
-const selectCls = 'flex h-9 rounded-md border border-border-strong bg-surface px-3 py-1 text-body shadow-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+const selectCls = 'flex h-9 rounded-md border border-border-strong bg-surface px-3 py-1 text-body transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
 const labelCls = 'block text-xs font-medium text-text-secondary mb-1';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function recordBadge(record: ApiMonitoringRecord) {
- const status = record.status === 'CLOSED' ? 'success'
- : record.status === 'PAUSED' ? 'warning'
+ const tone = record.status === 'CLOSED' ? 'low'
+ : record.status === 'PAUSED' ? 'moderate'
  : record.overdue ? 'critical' : 'info';
- return <StatusBadge status={status} label={RECORD_STATUS_LABELS[record.status] ?? record.status} />;
+ return <StatusChip tone={tone} label={RECORD_STATUS_LABELS[record.status] ?? record.status} />;
 }
 
 export function MonitoringWorkspace() {
@@ -98,26 +98,31 @@ export function MonitoringWorkspace() {
 
  return (
  <div className="space-y-6">
- <div className="flex flex-wrap items-start justify-between gap-4">
- <div>
- <SectionLabel>Risk Operations</SectionLabel>
- <h2 className="text-2xl font-semibold text-text-primary mt-1">Monitoring</h2>
- <p className="text-sm text-text-secondary mt-1 max-w-2xl">{HONEST_NOTICE}</p>
- </div>
- <Button onClick={() => setCreateOpen(true)}><Plus size={14} className="mr-1.5" /> New monitoring record</Button>
- </div>
+ <PageHeader
+ reference="Risk Operations"
+ title="Monitoring"
+ description={HONEST_NOTICE}
+ actions={<Button onClick={() => setCreateOpen(true)}><Plus aria-hidden="true" size={16} strokeWidth={1.5} className="mr-1.5" /> New monitoring record</Button>}
+ />
 
  <MetricStrip ariaLabel="Monitoring summary" items={[
- { label: 'Records shown', value: records?.length ?? '—' },
- { label: 'Overdue reviews', value: overdueCount, tone: overdueCount > 0 ? 'critical' : 'default' },
- { label: 'Open risk events', value: openEvents, tone: openEvents > 0 ? 'warning' : 'default' },
+ { label: 'Records shown', value: records?.length ?? '—', detail: 'matching filters' },
+ { label: 'Overdue reviews', value: overdueCount, detail: `of ${records?.length ?? 0} shown`, tone: overdueCount > 0 ? 'critical' : 'default' },
+ { label: 'Open risk events', value: openEvents, detail: 'across records shown', tone: openEvents > 0 ? 'warning' : 'default' },
  { label: 'Your role', value: <span className="capitalize text-base">{tenant?.role ?? '—'}</span> },
  ]} />
 
- <Card>
- <CardHeader><CardTitle>Portfolio</CardTitle></CardHeader>
- <CardContent>
- <div className="flex flex-wrap gap-3 mb-4">
+ <section>
+ <SectionHeading title="Portfolio" />
+ <FilterBar
+ chips={[
+ ...(targetTypeFilter ? [{ label: `Target type: ${TARGET_TYPE_LABELS[targetTypeFilter] ?? targetTypeFilter}`, onRemove: () => setTargetTypeFilter('') }] : []),
+ ...(statusFilter ? [{ label: `Status: ${RECORD_STATUS_LABELS[statusFilter] ?? statusFilter}`, onRemove: () => setStatusFilter('') }] : []),
+ ...(ownerFilter ? [{ label: 'Owner: Mine', onRemove: () => setOwnerFilter('') }] : []),
+ ...(overdueFilter ? [{ label: `Review due: ${overdueFilter === 'true' ? 'Overdue only' : 'Not overdue'}`, onRemove: () => setOverdueFilter('') }] : []),
+ ]}
+ onClearAll={() => { setTargetTypeFilter(''); setStatusFilter(''); setOwnerFilter(''); setOverdueFilter(''); }}
+ >
  <label className="text-xs text-text-secondary">Target type
  <select aria-label="Target type filter" className={`${selectCls} mt-1`} value={targetTypeFilter} onChange={e => setTargetTypeFilter(e.target.value)}>
  <option value="">All target types</option>
@@ -139,10 +144,8 @@ export function MonitoringWorkspace() {
  <option value="true">Overdue only</option>
  <option value="false">Not overdue</option>
  </select></label>
- </div>
+ </FilterBar>
 
- {error && <p className="text-sm text-risk-critical mb-4">{error}</p>}
- {records === null && <p className="text-sm text-text-secondary">Loading monitoring records…</p>}
  {records !== null && records.length === 0 && !error && (
  <EmptyState icon={CalendarClock} title="No monitoring records"
  description="Create a monitoring record for a vendor, fourth party, arrangement, internal system, or access grant to track review ownership and cadence."
@@ -150,42 +153,45 @@ export function MonitoringWorkspace() {
  whyItsEmpty="No record matches the current filters, or none has been created yet."
  actionLabel="New monitoring record" onAction={() => setCreateOpen(true)} />
  )}
- {records !== null && records.length > 0 && (
- <div className="overflow-x-auto">
- <table className="w-full text-sm">
- <thead><tr className="text-left text-xs text-text-secondary border-b border-border">
- <th className="py-2 pr-3">Target</th><th className="py-2 pr-3">Owner</th>
- <th className="py-2 pr-3">Status</th><th className="py-2 pr-3">Cadence</th>
- <th className="py-2 pr-3">Last review</th><th className="py-2 pr-3">Next review</th>
- <th className="py-2 pr-3">Open events</th><th className="py-2 pr-3">Evidence</th>
- <th className="py-2" />
- </tr></thead>
- <tbody>
- {records.map(record => (
- <tr key={record.id} className="border-b border-border/60 hover:bg-surface-hover/40">
- <td className="py-3 pr-3">
- <p className="font-medium text-text-primary">{record.targetLabel ?? record.targetId.slice(0, 8)}</p>
- <p className="text-xs text-text-secondary">{TARGET_TYPE_LABELS[record.targetType] ?? record.targetType}</p>
- </td>
- <td className="py-3 pr-3">{userLabel(record.ownerUserId, tenant)}</td>
- <td className="py-3 pr-3">{recordBadge(record)}</td>
- <td className="py-3 pr-3">{CADENCE_LABELS[record.cadence] ?? record.cadence}</td>
- <td className="py-3 pr-3">{record.lastReviewedAt ? formatDate(record.lastReviewedAt) : 'Never'}</td>
- <td className="py-3 pr-3">
- {formatDate(record.nextReviewAt)}
- {record.overdue && <span className="ml-2 text-xs font-medium text-risk-critical">Overdue</span>}
- </td>
- <td className="py-3 pr-3">{record.openEventCount}</td>
- <td className="py-3 pr-3">{record.evidenceCount}</td>
- <td className="py-3"><Button size="sm" variant="outline" onClick={() => void openDetail(record.id)}>Open</Button></td>
- </tr>
- ))}
- </tbody>
- </table>
- </div>
+ {!(records !== null && records.length === 0 && !error) && (
+ <DataTable
+ caption="Monitoring records register"
+ rows={records ?? []}
+ rowKey={record => record.id}
+ state={records === null ? 'loading' : error ? 'error' : 'ready'}
+ errorMessage={error ?? undefined}
+ columns={[
+ {
+ key: 'target', header: 'Target',
+ render: record => (
+ <>
+ {record.targetLabel
+ ? <p className="font-medium text-text-primary m-0">{record.targetLabel}</p>
+ : <p className="font-mono text-xs text-text-primary m-0">{record.targetId.slice(0, 8)}</p>}
+ <p className="text-xs text-text-secondary m-0">{TARGET_TYPE_LABELS[record.targetType] ?? record.targetType}</p>
+ </>
+ ),
+ },
+ { key: 'owner', header: 'Owner', render: record => userLabel(record.ownerUserId, tenant) },
+ { key: 'status', header: 'Status', render: record => recordBadge(record) },
+ { key: 'cadence', header: 'Cadence', render: record => CADENCE_LABELS[record.cadence] ?? record.cadence },
+ { key: 'lastReview', header: 'Last review', render: record => <span className="font-mono text-xs">{record.lastReviewedAt ? formatDate(record.lastReviewedAt) : 'Never'}</span> },
+ {
+ key: 'nextReview', header: 'Next review',
+ render: record => (
+ <>
+ <span className="font-mono text-xs">{formatDate(record.nextReviewAt)}</span>
+ {record.overdue && <> <StatusChip tone="critical" label="Overdue" /></>}
+ </>
+ ),
+ },
+ { key: 'openEvents', header: 'Open events', numeric: true, render: record => record.openEventCount },
+ { key: 'evidence', header: 'Evidence', numeric: true, render: record => record.evidenceCount },
+ { key: 'actions', header: 'Actions', render: record => <Button size="sm" variant="outline" onClick={() => void openDetail(record.id)}>Open</Button> },
+ ]}
+ />
  )}
- </CardContent>
- </Card>
+ </section>
 
  {detail && tenant && (
  <RecordDetail
@@ -342,27 +348,21 @@ function RecordDetail({ detail, tenant, busy, setBusy, onChanged, onClose }: {
  };
 
  return (
- <Card>
- <CardHeader>
- <div className="flex flex-wrap items-start justify-between gap-3">
- <div>
- <CardTitle>{record.targetLabel ?? record.targetId}</CardTitle>
- <p className="text-xs text-text-secondary mt-1">
- {TARGET_TYPE_LABELS[record.targetType] ?? record.targetType} · owner {userLabel(record.ownerUserId, tenant)}
- {' · '}{CADENCE_LABELS[record.cadence] ?? record.cadence}
- {' · next review '}{formatDate(record.nextReviewAt)}{record.overdue ? ' (overdue)' : ''}
- </p>
- </div>
- <div className="flex items-center gap-2">
+ <DetailDrawer open title={record.targetLabel ?? record.targetId} onClose={onClose}>
+ <div className="flex items-center justify-between gap-2 mb-4">
  {recordBadge(record)}
  <Button size="sm" variant="ghost" onClick={onClose}>Close</Button>
  </div>
- </div>
- </CardHeader>
- <CardContent>
- <div className="grid md:grid-cols-2 gap-6">
+ <MetadataList items={[
+ { term: 'Target type', value: TARGET_TYPE_LABELS[record.targetType] ?? record.targetType },
+ { term: 'Owner', value: userLabel(record.ownerUserId, tenant) },
+ { term: 'Cadence', value: CADENCE_LABELS[record.cadence] ?? record.cadence },
+ { term: 'Next review', value: `${formatDate(record.nextReviewAt)}${record.overdue ? ' (overdue)' : ''}` },
+ ]} />
+ <div className="mt-6">
+ <div className="space-y-6">
  <div className="space-y-4">
- <h4 className="text-sm font-semibold">Record</h4>
+ <SectionHeading title="Record" />
  <div><label className={labelCls} htmlFor="mon-edit-owner">Owner user ID{manager ? '' : ' (manager reassigns)'}</label>
  <Input id="mon-edit-owner" value={ownerUserId} disabled={!manager} onChange={e => setOwnerUserId(e.target.value)} /></div>
  <div><label className={labelCls} htmlFor="mon-edit-cadence">Cadence</label>
@@ -394,7 +394,7 @@ function RecordDetail({ detail, tenant, busy, setBusy, onChanged, onClose }: {
  <p className="text-xs text-text-secondary">Paused records are never overdue and do not generate risk events. Close this record to create a fresh active one for the target.</p>
  )}
 
- <h4 className="text-sm font-semibold pt-2">Complete a review</h4>
+ <div className="pt-2"><SectionHeading title="Complete a review" /></div>
  {record.status !== 'ACTIVE' ? (
  <p className="text-sm text-text-secondary">Only an active record can be reviewed.</p>
  ) : (
@@ -416,25 +416,25 @@ function RecordDetail({ detail, tenant, busy, setBusy, onChanged, onClose }: {
  </div>
 
  <div className="space-y-4">
- <h4 className="text-sm font-semibold">Review history</h4>
+ <SectionHeading title="Review history" />
  {detail.reviews.length === 0 && <p className="text-sm text-text-secondary">No reviews yet.</p>}
  {detail.reviews.map(review => (
  <div key={review.id} className="border-b border-border/60 pb-2">
  <p className="text-sm font-medium">{REVIEW_OUTCOME_LABELS[review.outcome] ?? review.outcome}</p>
  <p className="text-xs text-text-secondary">
- {formatInstant(review.reviewedAt)} · {userLabel(review.reviewedByUserId, tenant)}
+ <span className="font-mono">{formatInstant(review.reviewedAt)}</span> · {userLabel(review.reviewedByUserId, tenant)}
  </p>
  {review.notes && <p className="text-sm text-text-secondary mt-1">{review.notes}</p>}
  </div>
  ))}
 
- <h4 className="text-sm font-semibold pt-2">Related risk events</h4>
+ <div className="pt-2"><SectionHeading title="Related risk events" /></div>
  {detail.relatedEvents.length === 0 && <p className="text-sm text-text-secondary">No risk events for this target yet.</p>}
  {detail.relatedEvents.map(event => (
  <div key={event.id} className="border-b border-border/60 pb-2">
  <p className="text-sm font-medium">{event.title}</p>
  <p className="text-xs text-text-secondary">
- {EVENT_STATUS_LABELS[event.status] ?? event.status} · {event.severity} · {formatInstant(event.detectedAt)}
+ {EVENT_STATUS_LABELS[event.status] ?? event.status} · {event.severity} · <span className="font-mono">{formatInstant(event.detectedAt)}</span>
  </p>
  </div>
  ))}
@@ -443,7 +443,7 @@ function RecordDetail({ detail, tenant, busy, setBusy, onChanged, onClose }: {
  <div className="mt-6">
  <DocumentEvidenceSection targetType="MONITORING_RECORD" targetId={record.id} />
  </div>
- </CardContent>
- </Card>
+ </div>
+ </DetailDrawer>
  );
 }

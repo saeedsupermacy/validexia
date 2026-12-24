@@ -1,8 +1,13 @@
 # Validexia UI — The Ledger
 
 Design direction for the AI third-party risk management platform. Established
-in M3.22 (Enterprise UI Foundation). Future UI work — human or AI-generated —
-follows this document instead of defaulting to generic SaaS patterns.
+in M3.22 (Enterprise UI Foundation); register migration completed in M3.24
+(UI Phase 2) — every workspace now uses the primitives below, and `<Card`
+has no remaining usages in `src`. Future UI work — human or AI-generated —
+follows this document instead of defaulting to generic SaaS patterns. New
+record lists are `DataTable` registers with a `FilterBar`; new detail views
+are `DetailDrawer`/`MetadataList` or ruled sections; new figures are
+`MetricStrip` with denominators. Do not reintroduce card grids.
 
 ## Identity
 

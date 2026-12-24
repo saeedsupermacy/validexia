@@ -1,10 +1,11 @@
 // src/features/evidence/EvidenceInspectorWorkspace.tsx
 import { useState, useEffect } from 'react';
-import { 
- FileText, AlertTriangle, ShieldCheck, 
- ArrowLeft, Download, Check, X, Layers 
+import {
+ FileText,
+ ArrowLeft, Download, Check, X
 } from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardContent, Button } from '../../shared/ui/core';
+import { Button } from '../../shared/ui/core';
+import { DecisionStamp, MetadataList, ReferenceId, SectionHeading, StatusChip } from '../../shared/ui/ledger';
 
 interface EvidenceInspectorProps {
  documentId?: string;
@@ -230,35 +231,29 @@ function buildFallbackModel(documentId: string | undefined, documentName: string
  };
 }
 
-function getControlStatusClass(status: string): string {
- if (status === 'Exception Noted') return 'text-xs font-semibold text-risk-moderate';
- if (status === 'Expired') return 'text-xs font-semibold text-risk-high';
- return 'text-xs font-semibold text-status-success';
+function getControlStatusTone(status: string): 'moderate' | 'high' | 'low' {
+ if (status === 'Exception Noted') return 'moderate';
+ if (status === 'Expired') return 'high';
+ return 'low';
 }
 
-function getFindingSeverityClass(severity: string): { badge: string; card: string } {
+function getFindingSeverityTone(severity: string): 'critical' | 'high' | 'moderate' | 'neutral' {
  switch (severity) {
   case 'Critical':
-   return {
-    badge: 'bg-risk-critical/10 text-risk-critical border ',
-    card: 'border-risk-critical/20 bg-risk-critical/5'
-   };
+   return 'critical';
   case 'High':
-   return {
-    badge: 'bg-risk-high/10 text-risk-high border ',
-    card: 'border-risk-high/20 bg-risk-high/5'
-   };
+   return 'high';
   case 'Moderate':
-   return {
-    badge: 'bg-risk-moderate/10 text-risk-moderate border ',
-    card: 'border-risk-moderate/20 bg-risk-moderate/5'
-   };
+   return 'moderate';
   default:
-   return {
-    badge: 'bg-surface text-text-secondary border border-border-strong',
-    card: 'border-border bg-base'
-   };
+   return 'neutral';
  }
+}
+
+function getFactConfidenceTone(confidence: string): 'low' | 'moderate' | 'neutral' {
+ if (confidence.startsWith('High')) return 'low';
+ if (confidence.startsWith('Medium')) return 'moderate';
+ return 'neutral';
 }
 
 export function EvidenceInspectorWorkspace({
@@ -289,14 +284,14 @@ export function EvidenceInspectorWorkspace({
 
  return (
   <div className="space-y-6 pb-28">
-  
+
   <div aria-live="polite" className="sr-only">
    Evidence inspector workspace loaded for document {inspectionModel.metadata.fileName}. Review status: {reviewStatus}.
   </div>
 
   {/* Navigation Header */}
   <div className="flex items-center justify-between border-b border-border pb-4">
-   <button 
+   <button
     type="button"
     onClick={onBack ? onBack : () => window.history.back()}
     className="text-xs font-semibold text-text-tertiary hover:text-text-primary transition-colors flex items-center gap-1.5 focus:outline-none focus:ring-2 focus:ring-info rounded px-1"
@@ -321,20 +316,20 @@ export function EvidenceInspectorWorkspace({
 
   {/* SPLIT INSPECTION LAYOUT */}
   <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-  
+
   {/* LEFT: Document Viewer / Preview (5 cols) */}
   <div className="lg:col-span-5 space-y-4">
-   <Card className="shadow-sm overflow-hidden h-[760px] flex flex-col">
-    <CardHeader className="bg-surface border-b border-border px-5 py-3.5 flex flex-row items-center justify-between shrink-0">
+   <section className="border border-border bg-surface rounded-md overflow-hidden h-[760px] flex flex-col">
+    <div className="bg-surface border-b border-border px-4 py-3 flex items-center justify-between shrink-0">
      <div className="flex items-center gap-2">
-      <FileText aria-hidden="true" size={16} className="text-info" />
+      <FileText aria-hidden="true" size={16} className="text-text-secondary" />
       <span className="text-xs font-semibold text-text-primary truncate">{inspectionModel.metadata.fileName}</span>
      </div>
-     <span className="text-xs font-mono text-text-tertiary bg-base px-2 py-0.5 rounded border border-border">{inspectionModel.pageCount}</span>
-    </CardHeader>
+     <span className="text-xs font-mono text-text-tertiary">{inspectionModel.pageCount}</span>
+    </div>
 
     <div className="flex-1 bg-surface-hover/50 p-6 overflow-y-auto flex flex-col items-center justify-start text-left space-y-4 font-mono text-xs text-text-secondary select-none">
-     <div className="w-full bg-surface p-6 rounded-md border border-border shadow-sm space-y-4">
+     <div className="w-full bg-surface p-6 rounded-md border border-border space-y-4">
       <div className="border-b border-border-subtle pb-3">
        <h3 className="font-semibold text-text-primary text-sm m-0">{inspectionModel.previewHeading}</h3>
        <p className="text-xs text-text-tertiary mt-0.5 m-0">{vendorName}</p>
@@ -343,174 +338,145 @@ export function EvidenceInspectorWorkspace({
       <div className="space-y-2 text-xs leading-relaxed text-text-secondary">
        <p className="m-0"><strong className="text-text-primary">Scope:</strong> {inspectionModel.previewScope}</p>
        <p className="m-0"><strong className="text-text-primary">Opinion:</strong> {inspectionModel.previewOpinion}</p>
-       <p className="bg-info/5 p-2.5 rounded border border-info/20 text-text-primary font-medium m-0">
+       <p className="bg-info/5 p-2.5 rounded-md border border-info/20 text-text-primary font-medium m-0">
         {inspectionModel.previewHighlight}
        </p>
       </div>
      </div>
 
-     <div className="w-full bg-surface p-6 rounded-md border border-border shadow-sm opacity-60 space-y-2">
-      <span className="text-xs uppercase font-semibold text-text-tertiary block">[Page 2 Preview - System Configuration Schedule]</span>
-      <div className="h-4 w-3/4 bg-border rounded" />
-      <div className="h-4 w-1/2 bg-border rounded" />
+     <div className="w-full bg-surface p-6 rounded-md border border-border opacity-60 space-y-2">
+      <span className="text-xs font-medium text-text-tertiary block">[Page 2 preview - system configuration schedule]</span>
+      <div className="h-4 w-3/4 bg-border rounded-sm" />
+      <div className="h-4 w-1/2 bg-border rounded-sm" />
      </div>
     </div>
 
     <div className="p-3 bg-surface border-t border-border text-xs text-text-tertiary flex items-center justify-between shrink-0 font-mono">
      <span>SHA-256: {inspectionModel.metadata.sha256Hash.substring(0, 16)}...</span>
-     <span className="text-status-success font-semibold">Integrity Verified</span>
+     <StatusChip tone="low" label="Integrity verified" />
     </div>
-   </Card>
+   </section>
   </div>
 
   {/* RIGHT: Metadata, Facts, Controls, Findings, Citations & Actions (7 cols) */}
   <div className="lg:col-span-7 space-y-6">
-  
-  <Card className="shadow-sm">
-   <CardContent className="p-5 space-y-4">
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border-subtle pb-4">
+
+  <section className="border border-border bg-surface rounded-md p-4">
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4">
      <div>
-      <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block">Associated Vendor</span>
+      <span className="text-xs font-medium text-text-tertiary block">Associated vendor</span>
       <h2 className="text-base font-semibold text-text-primary mt-0.5 m-0">{vendorName}</h2>
      </div>
-     <div className="flex items-center gap-2">
-      <span className="text-xs font-mono font-semibold text-info bg-info/10 px-2.5 py-1 rounded border border-info/30">
+     <div className="flex items-center gap-3">
+      <span className="text-xs font-mono font-semibold text-text-primary tabular-nums">
        {inspectionModel.confidenceScore}
       </span>
-      <span className="text-xs font-mono font-semibold text-text-primary bg-base px-2.5 py-1 rounded border border-border">
-       Ref: {inspectionModel.citationRef}
-      </span>
+      <ReferenceId value={inspectionModel.citationRef} label={`Ref: ${inspectionModel.citationRef}`} />
      </div>
     </div>
 
-    <div className="grid grid-cols-2 gap-4 text-xs">
-     <div>
-      <span className="text-text-tertiary block">Ingestion Source</span>
-      <strong className="text-text-primary font-medium">{inspectionModel.metadata.receivedDate}</strong>
-     </div>
-     <div>
-      <span className="text-text-tertiary block">Assigned Reviewer</span>
-      <strong className="text-text-primary font-medium">{inspectionModel.metadata.owner}</strong>
-     </div>
-     <div>
-      <span className="text-text-tertiary block">File Size</span>
-      <strong className="text-text-primary font-medium">{inspectionModel.metadata.fileSize}</strong>
-     </div>
-     <div>
-      <span className="text-text-tertiary block">Review Status</span>
-      <strong className={`font-medium ${
-       reviewStatus === 'Verified' ? 'text-status-success' :
-       reviewStatus === 'Rejected' ? 'text-risk-critical' : 'text-text-primary'
-      }`}>{reviewStatus}</strong>
-     </div>
-    </div>
-   </CardContent>
-  </Card>
+    <MetadataList
+     items={[
+      { term: 'Ingestion source', value: inspectionModel.metadata.receivedDate },
+      { term: 'Assigned reviewer', value: inspectionModel.metadata.owner },
+      { term: 'File size', value: inspectionModel.metadata.fileSize },
+      {
+       term: 'Review status',
+       value: (
+        <DecisionStamp
+         tone={reviewStatus === 'Verified' ? 'approved' : reviewStatus === 'Rejected' ? 'rejected' : 'pending'}
+         label={reviewStatus}
+        />
+       ),
+      },
+     ]}
+    />
+  </section>
 
-  <Card className="shadow-sm">
-   <CardHeader className="border-b border-border px-5 py-3.5">
-    <CardTitle className="text-sm flex items-center gap-2">
-     <Layers aria-hidden="true" size={16} className="text-text-secondary" />
-     Extracted Facts & Telemetry
-    </CardTitle>
-   </CardHeader>
-   <CardContent className="p-5 space-y-3">
-    {inspectionModel.extractedFacts.map((fact) => (
-     <div key={fact.id} className="p-3 rounded-lg border border-border bg-base flex items-start justify-between gap-3">
-      <p className="text-xs text-text-primary font-medium leading-relaxed m-0">{fact.fact}</p>
-      <span className="text-xs font-semibold uppercase px-2 py-0.5 rounded bg-surface border border-border-strong text-text-secondary shrink-0">
-       {fact.confidence}
-      </span>
-     </div>
-    ))}
-   </CardContent>
-  </Card>
+  <section>
+   <SectionHeading title="Extracted facts & telemetry" />
+   <div className="border border-border bg-surface rounded-md px-4">
+    <ul className="m-0 p-0 list-none divide-y divide-border-subtle">
+     {inspectionModel.extractedFacts.map((fact) => (
+      <li key={fact.id} className="py-3 flex items-start justify-between gap-3">
+       <p className="text-xs text-text-primary font-medium leading-relaxed m-0">{fact.fact}</p>
+       <StatusChip tone={getFactConfidenceTone(fact.confidence)} label={fact.confidence} />
+      </li>
+     ))}
+    </ul>
+   </div>
+  </section>
 
   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-  
-  <Card className="shadow-sm flex flex-col h-full">
-   <CardHeader className="border-b border-border px-5 py-3.5">
-    <CardTitle className="text-sm flex items-center gap-2">
-     <ShieldCheck aria-hidden="true" size={16} className="text-status-success" />
-     Control Mappings
-    </CardTitle>
-   </CardHeader>
-   <CardContent className="p-5 space-y-3 flex-1">
-    {inspectionModel.controlMappings.length > 0 ? (
-     inspectionModel.controlMappings.map((ctrl, idx) => (
-      <div key={idx} className="p-3 rounded-lg border border-border bg-base space-y-1">
-       <div className="flex items-center justify-between">
-        <span className="text-xs font-mono font-semibold text-text-primary">{ctrl.controlId}</span>
-        <span className={getControlStatusClass(ctrl.status)}>{ctrl.status}</span>
-       </div>
-       <p className="text-xs text-text-secondary m-0">{ctrl.description}</p>
-      </div>
-     ))
-    ) : (
-     <p className="text-xs text-text-tertiary m-0">No control mappings yet — extraction pending.</p>
-    )}
-   </CardContent>
-  </Card>
 
-  <Card className="shadow-sm flex flex-col h-full">
-   <CardHeader className="border-b border-border px-5 py-3.5">
-    <CardTitle className="text-sm flex items-center gap-2">
-     <AlertTriangle aria-hidden="true" size={16} className="text-risk-critical" />
-     Associated Findings
-    </CardTitle>
-   </CardHeader>
-   <CardContent className="p-5 space-y-3 flex-1">
-    {inspectionModel.findings.length > 0 ? (
-     inspectionModel.findings.map((find) => {
-      const severityStyles = getFindingSeverityClass(find.severity);
-      return (
-       <div key={find.id} className={`p-3 rounded-lg border space-y-1 ${severityStyles.card}`}>
-        <div className="flex items-center justify-between">
-         <span className={`text-xs font-semibold uppercase px-2 py-0.5 rounded border ${severityStyles.badge}`}>
-          {find.severity} Severity
-         </span>
+  <section className="flex flex-col">
+   <SectionHeading title="Control mappings" />
+   <div className="border border-border bg-surface rounded-md px-4 flex-1">
+    {inspectionModel.controlMappings.length > 0 ? (
+     <ul className="m-0 p-0 list-none divide-y divide-border-subtle">
+      {inspectionModel.controlMappings.map((ctrl, idx) => (
+       <li key={idx} className="py-3 space-y-1">
+        <div className="flex items-center justify-between gap-2">
+         <span className="text-xs font-mono font-semibold text-text-primary">{ctrl.controlId}</span>
+         <StatusChip tone={getControlStatusTone(ctrl.status)} label={ctrl.status} />
         </div>
-        <p className="text-xs text-text-primary font-medium leading-snug m-0">{find.description}</p>
-       </div>
-      );
-     })
+        <p className="text-xs text-text-secondary m-0">{ctrl.description}</p>
+       </li>
+      ))}
+     </ul>
     ) : (
-     <p className="text-xs text-text-tertiary m-0">No findings recorded for this document yet.</p>
+     <p className="text-xs text-text-tertiary m-0 py-3">No control mappings yet — extraction pending.</p>
     )}
-   </CardContent>
-  </Card>
+   </div>
+  </section>
+
+  <section className="flex flex-col">
+   <SectionHeading title="Associated findings" />
+   <div className="border border-border bg-surface rounded-md px-4 flex-1">
+    {inspectionModel.findings.length > 0 ? (
+     <ul className="m-0 p-0 list-none divide-y divide-border-subtle">
+      {inspectionModel.findings.map((find) => (
+       <li key={find.id} className="py-3 space-y-1.5">
+        <StatusChip tone={getFindingSeverityTone(find.severity)} label={`${find.severity} severity`} />
+        <p className="text-xs text-text-primary font-medium leading-snug m-0">{find.description}</p>
+       </li>
+      ))}
+     </ul>
+    ) : (
+     <p className="text-xs text-text-tertiary m-0 py-3">No findings recorded for this document yet.</p>
+    )}
+   </div>
+  </section>
 
   </div>
 
-  <Card className="shadow-sm bg-surface-hover/50">
-   <CardContent className="p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
+  <section className="border border-border bg-surface rounded-md p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
     <div>
-     <span className="text-xs font-semibold text-text-primary block">Analyst Governance Decision</span>
+     <span className="text-sm font-semibold text-text-primary block">Analyst governance decision</span>
      <p className="text-xs text-text-secondary m-0">Verify document validity to push citation into the Evidence Repository.</p>
     </div>
 
     <div className="flex items-center gap-2.5 w-full sm:w-auto">
-     <Button 
+     <Button
       type="button"
-      variant="secondary" 
-      size="sm" 
+      variant="secondary"
+      size="sm"
       onClick={() => { setReviewStatus('Rejected'); }}
       className="flex-1 sm:flex-none text-xs font-semibold text-risk-critical hover:bg-risk-critical/10"
      >
       <X aria-hidden="true" size={14} className="mr-1" /> Reject
      </Button>
-     <Button 
+     <Button
       type="button"
-      variant="primary" 
-      size="sm" 
+      variant="primary"
+      size="sm"
       onClick={() => { setReviewStatus('Verified'); }}
       className="flex-1 sm:flex-none text-xs font-semibold"
      >
       <Check aria-hidden="true" size={14} className="mr-1" /> Verify & Publish
      </Button>
     </div>
-   </CardContent>
-  </Card>
+  </section>
 
   </div>
 

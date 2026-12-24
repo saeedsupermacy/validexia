@@ -4,7 +4,7 @@ import {
  
  FileText, Search, Check, X, Info, Link 
 } from 'lucide-react';
-import { Card, CardContent, SectionLabel} from '../../shared/ui/core';
+import { DataTable, DecisionStamp, FilterBar, PageHeader } from '../../shared/ui/ledger';
 import { navigateTo, getNavParams, clearNavParams } from '../../shared/navigation';
 
 export type ExtractionStatus = 'AI Extracted' | 'Manual Verified' | 'Needs Audit';
@@ -111,11 +111,11 @@ export function ExtractedFactsWorkspace() {
  const getReviewerBadge = (status: ReviewerDecisionStatus) => {
  switch (status) {
  case 'Verified':
- return <span className="px-2.5 py-1 rounded text-xs font-semibold uppercase tracking-wider bg-status-success/10 text-status-success ">Verified</span>;
+ return <DecisionStamp tone="approved" label="Verified" />;
  case 'Pending':
- return <span className="px-2.5 py-1 rounded text-xs font-semibold uppercase tracking-wider bg-status-warning/10 text-status-warning ">Pending Review</span>;
+ return <DecisionStamp tone="pending" label="Pending review" />;
  case 'Flagged':
- return <span className="px-2.5 py-1 rounded text-xs font-semibold uppercase tracking-wider bg-risk-critical/10 text-risk-critical ">Flagged / Disputed</span>;
+ return <DecisionStamp tone="rejected" label="Flagged / disputed" />;
  }
  };
 
@@ -126,16 +126,11 @@ export function ExtractedFactsWorkspace() {
  Extracted evidence facts ledger loaded. {filteredFacts.length} fact records match your filter criteria.
  </div>
 
- {/* Header */}
- <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 ledger-rule pb-4">
- <div>
- <SectionLabel>Program</SectionLabel>
- <h1 className="text-page-title">Extracted Evidence Facts Ledger</h1>
- <p className="text-body-secondary mt-1">
- Inspect parsed compliance facts with strict source provenance, page citations, and confidence tracing.
- </p>
- </div>
- </div>
+ <PageHeader
+ reference="Program"
+ title="Extracted Evidence Facts Ledger"
+ description="Inspect parsed compliance facts with strict source provenance, page citations, and confidence tracing."
+ />
 
  {/* Epistemic Provenance Notice */}
  <div className="bg-base border border-border p-4 rounded-md flex items-start gap-3 text-xs text-text-secondary">
@@ -145,9 +140,10 @@ export function ExtractedFactsWorkspace() {
  </p>
  </div>
 
- {/* Filters & Search */}
- <Card className="shadow-sm">
- <CardContent className="p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+ <FilterBar
+ chips={statusFilter !== 'All' ? [{ label: `Reviewer status: ${statusFilter}`, onRemove: () => setStatusFilter('All') }] : []}
+ onClearAll={() => { setStatusFilter('All'); setSearchQuery(''); }}
+ >
  <div className="relative w-full sm:w-80">
  <label htmlFor="factsSearchInput" className="sr-only">Search facts, vendors, controls</label>
  <Search aria-hidden="true" size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-tertiary" />
@@ -157,7 +153,7 @@ export function ExtractedFactsWorkspace() {
  value={searchQuery}
  onChange={(e) => setSearchQuery(e.target.value)}
  placeholder="Search facts, vendors, controls..."
- className="w-full bg-surface border border-border rounded-lg pl-10 pr-4 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info shadow-sm"
+ className="w-full bg-surface border border-border rounded-md pl-10 pr-4 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
  />
  </div>
 
@@ -167,9 +163,9 @@ export function ExtractedFactsWorkspace() {
  key={st}
  type="button"
  onClick={() => setStatusFilter(st)}
- className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors focus:outline-none focus:ring-2 focus:ring-info ${
- statusFilter === st 
- ? 'bg-surface-hover text-text-primary font-semibold shadow-sm border border-border-strong' 
+ className={`px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap transition-colors focus:outline-none focus:ring-2 focus:ring-info ${
+ statusFilter === st
+ ? 'bg-surface-hover text-text-primary font-semibold border border-border-strong'
  : 'bg-base border border-border text-text-secondary hover:text-text-primary hover:bg-surface-hover'
  }`}
  >
@@ -177,86 +173,94 @@ export function ExtractedFactsWorkspace() {
  </button>
  ))}
  </div>
- </CardContent>
- </Card>
+ </FilterBar>
 
- {/* Facts Table Ledger */}
- <Card className="overflow-hidden shadow-sm">
- <div className="overflow-x-auto">
- <table className="w-full text-left text-sm">
- <caption className="sr-only">Extracted Evidence Facts and Provenance Ledger</caption>
- <thead className="text-label whitespace-nowrap">
- <tr>
- <th scope="col" className="py-3 px-5 font-semibold uppercase tracking-wider text-xs">Extracted Statement</th>
- <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Source & Location Citation</th>
- <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Related Control & Vendor</th>
- <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Confidence & Parsing</th>
- <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Reviewer Status</th>
- <th scope="col" className="py-3 px-5 text-right font-semibold uppercase tracking-wider text-xs">Governance Actions</th>
- </tr>
- </thead>
- <tbody className="bg-surface">
- {filteredFacts.length > 0 ? (
- filteredFacts.map((fact) => (
- <tr key={fact.id} className="hover:bg-surface-hover transition-colors group">
- <td className="py-4 px-5 max-w-sm">
- <p className="text-xs font-semibold text-text-primary leading-normal m-0">
+ <DataTable
+ caption="Extracted Evidence Facts and Provenance Ledger"
+ rows={filteredFacts}
+ rowKey={fact => fact.id}
+ emptyMessage="No extracted facts match your filter criteria."
+ columns={[
+ {
+ key: 'statement',
+ header: 'Extracted statement',
+ render: fact => (
+ <p className="text-xs font-semibold text-text-primary leading-normal m-0 max-w-sm">
  "{fact.factStatement}"
  </p>
- </td>
-
- <td className="py-4 px-4 whitespace-nowrap">
+ ),
+ },
+ {
+ key: 'source',
+ header: 'Source & location citation',
+ render: fact => (
+ <>
  <div className="text-xs font-semibold text-text-primary flex items-center gap-1.5">
  <FileText aria-hidden="true" size={14} className="text-text-tertiary shrink-0" />
  <span className="truncate">{fact.sourceDocument}</span>
  </div>
  <span className="text-xs font-mono text-info mt-0.5 block">{fact.exactLocation}</span>
- </td>
-
- <td className="py-4 px-4 whitespace-nowrap">
- <span className="text-xs font-mono font-medium text-text-primary bg-base px-2 py-1 rounded border border-border block w-fit">
+ </>
+ ),
+ },
+ {
+ key: 'control',
+ header: 'Related control & vendor',
+ render: fact => (
+ <>
+ <span className="text-xs font-mono font-medium text-text-primary bg-base px-2 py-1 rounded-sm border border-border block w-fit">
  {fact.relatedControl}
  </span>
  <span className="text-xs text-text-tertiary mt-1 block">{fact.vendorName}</span>
- </td>
-
- <td className="py-4 px-4 whitespace-nowrap">
- <span className="text-xs font-mono font-semibold text-text-primary block">{fact.confidenceScore}</span>
- <span className="text-xs text-text-tertiary uppercase font-semibold">{fact.extractionStatus}</span>
- </td>
-
- <td className="py-4 px-4 whitespace-nowrap">
- {getReviewerBadge(fact.reviewerStatus)}
- </td>
-
- <td className="py-4 px-5 text-right whitespace-nowrap">
- <div className="flex items-center justify-end gap-2">
- <button 
+ </>
+ ),
+ },
+ {
+ key: 'confidence',
+ header: 'Confidence & parsing',
+ render: fact => (
+ <>
+ <span className="text-xs font-mono font-semibold text-text-primary block tabular-nums">{fact.confidenceScore}</span>
+ <span className="text-xs text-text-tertiary font-medium">{fact.extractionStatus}</span>
+ </>
+ ),
+ },
+ {
+ key: 'reviewer',
+ header: 'Reviewer status',
+ render: fact => getReviewerBadge(fact.reviewerStatus),
+ },
+ {
+ key: 'actions',
+ header: 'Governance actions',
+ numeric: true,
+ render: fact => (
+ <div className="flex items-center justify-end gap-2 whitespace-nowrap">
+ <button
  type="button"
  onClick={() => navigateTo('evidence', { vendorName: fact.vendorName })}
- className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded text-xs font-semibold text-accent bg-accent-muted hover:bg-accent-muted transition-colors shadow-sm opacity-0 group-hover:opacity-100 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-info "
+ className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md text-xs font-semibold text-accent bg-accent-muted hover:bg-accent-muted transition-colors focus:outline-none focus:ring-2 focus:ring-info"
  >
  <Link aria-hidden="true" size={12} className="opacity-70" /> Show Citation
  </button>
  <button
  type="button"
  onClick={() => handleUpdateStatus(fact.id, 'Verified')}
- className={`inline-flex items-center gap-1.5 h-8 px-3 rounded text-xs font-semibold transition-all shadow-sm focus:outline-none focus:ring-2 focus:ring-info ${
- fact.reviewerStatus === 'Verified' 
- ? 'bg-status-success text-white border border-transparent shadow-sm' 
+ className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-all focus:outline-none focus:ring-2 focus:ring-info ${
+ fact.reviewerStatus === 'Verified'
+ ? 'bg-status-success text-white border border-transparent'
  : 'bg-status-success/10 text-status-success border border-transparent hover:bg-status-success/15 dark:text-status-success'
  }`}
  >
  <Check aria-hidden="true" size={14} />
  <span>Verify</span>
  </button>
-
  <button
  type="button"
  onClick={() => handleUpdateStatus(fact.id, 'Flagged')}
- className={`inline-flex items-center gap-1.5 h-8 px-3 rounded text-xs font-semibold transition-all shadow-sm focus:outline-none focus:ring-2 focus:ring-info ${
- fact.reviewerStatus === 'Flagged' 
- ? 'bg-risk-critical text-white border border-transparent shadow-sm' 
+ className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-all focus:outline-none focus:ring-2 focus:ring-info ${
+ fact.reviewerStatus === 'Flagged'
+ ? 'bg-risk-critical text-white border border-transparent'
  : 'bg-risk-critical/10 text-risk-critical border border-transparent hover:bg-risk-critical/15 dark:text-risk-critical'
  }`}
  >
@@ -264,20 +268,10 @@ export function ExtractedFactsWorkspace() {
  <span>Flag</span>
  </button>
  </div>
- </td>
- </tr>
- ))
- ) : (
- <tr>
- <td colSpan={6} className="py-12 text-center text-sm text-text-tertiary">
- No extracted facts match your filter criteria.
- </td>
- </tr>
- )}
- </tbody>
- </table>
- </div>
- </Card>
+ ),
+ },
+ ]}
+ />
 
  </div>
  );
