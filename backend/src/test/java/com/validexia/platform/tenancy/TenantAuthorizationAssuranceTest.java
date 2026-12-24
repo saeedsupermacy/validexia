@@ -73,7 +73,8 @@ class TenantAuthorizationAssuranceTest {
           "scenario_execution_plans_guard",
           "outcome_assessment_history_append_only_guard",
           "outcome_assessments_guard",
-          "sync_user_profile");
+          "sync_user_profile",
+          "vendor_risk_input_append_only_guard");
 
   private JdbcTemplate appSession() throws Exception {
     Connection connection = TestDatabase.appDataSource().getConnection();
@@ -350,7 +351,8 @@ class TenantAuthorizationAssuranceTest {
             "scenario_decision_packages_immutable_guard",
             "scenario_execution_history_append_only_guard",
             "scenario_execution_instructions_guard",
-            "scenario_execution_plans_guard"),
+            "scenario_execution_plans_guard",
+            "vendor_risk_input_append_only_guard"),
         notAppExecutable,
         "hash helpers and trigger guards must stay non-executable by the app role");
     List<String> contextFree =

@@ -4,6 +4,7 @@ import com.validexia.platform.errors.ApiException;
 import com.validexia.platform.security.RequestContext;
 import com.validexia.vendors.application.VendorData;
 import com.validexia.vendors.application.VendorService;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
@@ -32,6 +33,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class VendorController {
 
   private static final Set<String> CRITICALITIES = Set.of("Tier 1", "Tier 2", "Tier 3");
+
+  /** Inherent-risk input dimensions (M3.28). No value taxonomy is approved yet. */
+  private static final List<String> RISK_INPUT_DIMENSIONS =
+      List.of("DATA_ACCESSED", "BUSINESS_IMPACT", "SUBSTITUTABILITY");
+
+  private static final Set<String> RISK_INPUT_STATES = Set.of("ASSESSED", "UNKNOWN");
 
   public record VendorCreateRequest(
       String name,
@@ -81,6 +88,7 @@ public class VendorController {
       @Nullable String website,
       @Nullable String description,
       String criticality,
+      boolean criticalityExplicit,
       @Nullable UUID ownerUserId,
       String status,
       @Nullable LocalDate contractStart,
@@ -89,6 +97,33 @@ public class VendorController {
 
   public record DependentSystemRequest(
       String name, @Nullable String dataHandled, @Nullable String residency) {}
+
+  /**
+   * Record one inherent-risk input assessment. The assessor is the verified principal; any
+   * actor/tenant fields a client sends are not part of this contract and are ignored.
+   */
+  public record RiskInputRequest(
+      String dimension,
+      String assessmentState,
+      String rationale,
+      @Nullable String sourceDescription) {}
+
+  /** One dimension's current state; NOT_ASSESSED means no record exists (never a default). */
+  public record RiskInputDimensionView(
+      String dimension,
+      String state,
+      @Nullable String rationale,
+      @Nullable String sourceDescription,
+      @Nullable UUID assessedByUserId,
+      @Nullable Instant assessedAt,
+      int historyCount) {}
+
+  /**
+   * Typed input completeness only — NOT_ASSESSED / INCOMPLETE / COMPLETE describe whether the three
+   * dimensions have explicit records. This is not a score, band, or confidence.
+   */
+  public record RiskInputsView(
+      UUID vendorId, String inputStatus, List<RiskInputDimensionView> dimensions) {}
 
   public record DependentSystemView(
       UUID id, String name, @Nullable String dataHandled, @Nullable String residency) {}
@@ -247,6 +282,91 @@ public class VendorController {
     return listDependentSystems(vendorId);
   }
 
+  @GetMapping("/{vendorId}/risk-inputs")
+  public RiskInputsView getRiskInputs(@PathVariable UUID vendorId) {
+    RequestContext.Context context = RequestContext.require();
+    UUID tenantId = requireTenant(context);
+    requireVendor(tenantId, context.userId(), vendorId);
+    return riskInputsView(vendorId, vendors.listRiskInputs(tenantId, context.userId(), vendorId));
+  }
+
+  @PostMapping("/{vendorId}/risk-inputs")
+  public RiskInputsView recordRiskInput(
+      @PathVariable UUID vendorId, @RequestBody RiskInputRequest request) {
+    RequestContext.Context context = RequestContext.require();
+    UUID tenantId = requireTenant(context);
+    if (request.dimension() == null || !RISK_INPUT_DIMENSIONS.contains(request.dimension())) {
+      throw ApiException.validation(
+          "dimension must be one of DATA_ACCESSED, BUSINESS_IMPACT, SUBSTITUTABILITY");
+    }
+    if (request.assessmentState() == null
+        || !RISK_INPUT_STATES.contains(request.assessmentState())) {
+      throw ApiException.validation("assessmentState must be ASSESSED or UNKNOWN");
+    }
+    if (request.rationale() == null
+        || request.rationale().isBlank()
+        || request.rationale().trim().length() > 4000) {
+      throw ApiException.validation("rationale is required (max 4000 characters)");
+    }
+    if (request.sourceDescription() != null
+        && (request.sourceDescription().isBlank()
+            || request.sourceDescription().trim().length() > 1000)) {
+      throw ApiException.validation("sourceDescription must be 1-1000 characters when present");
+    }
+    UUID id;
+    try {
+      id =
+          vendors.recordRiskInput(
+              tenantId,
+              context.userId(),
+              vendorId,
+              request.dimension(),
+              request.assessmentState(),
+              request.rationale(),
+              request.sourceDescription());
+    } catch (DataIntegrityViolationException e) {
+      throw ApiException.validation("the request violates a data constraint");
+    }
+    if (id == null) {
+      throw notFound(vendorId);
+    }
+    return riskInputsView(vendorId, vendors.listRiskInputs(tenantId, context.userId(), vendorId));
+  }
+
+  private static RiskInputsView riskInputsView(
+      UUID vendorId, List<VendorData.RiskInputAssessment> history) {
+    List<RiskInputDimensionView> dimensions =
+        RISK_INPUT_DIMENSIONS.stream()
+            .map(
+                dimension -> {
+                  List<VendorData.RiskInputAssessment> rows =
+                      history.stream().filter(r -> r.dimension().equals(dimension)).toList();
+                  if (rows.isEmpty()) {
+                    return new RiskInputDimensionView(
+                        dimension, "NOT_ASSESSED", null, null, null, null, 0);
+                  }
+                  VendorData.RiskInputAssessment latest = rows.get(0);
+                  return new RiskInputDimensionView(
+                      dimension,
+                      latest.assessmentState(),
+                      latest.rationale(),
+                      latest.sourceDescription(),
+                      latest.assessedByUserId(),
+                      latest.createdAt(),
+                      rows.size());
+                })
+            .toList();
+    String status;
+    if (history.isEmpty()) {
+      status = "NOT_ASSESSED";
+    } else if (dimensions.stream().allMatch(d -> d.state().equals("ASSESSED"))) {
+      status = "COMPLETE";
+    } else {
+      status = "INCOMPLETE";
+    }
+    return new RiskInputsView(vendorId, status, dimensions);
+  }
+
   /**
    * Field validation shared by create and update, so routine client mistakes are 400s with an
    * accurate message instead of database errors. {@code criticalityRequired} is true for the
@@ -349,6 +469,7 @@ public class VendorController {
         vendor.website(),
         vendor.description(),
         vendor.criticality(),
+        vendor.criticalityExplicit(),
         vendor.ownerUserId(),
         vendor.status(),
         vendor.contractStart(),

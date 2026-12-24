@@ -63,6 +63,7 @@ class SimulationEngineTest {
         null,
         null,
         "Tier 1",
+        true,
         null,
         status,
         null,

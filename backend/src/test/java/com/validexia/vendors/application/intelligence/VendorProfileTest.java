@@ -31,6 +31,7 @@ class VendorProfileTest {
         "https://acme.example",
         "Hosts the payroll platform.",
         "Tier 1",
+        true,
         null,
         "Active",
         LocalDate.of(2025, 1, 15),
