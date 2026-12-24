@@ -226,6 +226,56 @@ public class VendorsRepository {
                 tenantId));
   }
 
+  /**
+   * Records one append-only risk input assessment (M3.28). Returns the new row id, or null when the
+   * vendor is not in the calling tenant (safe not-found).
+   */
+  public @Nullable UUID recordRiskInput(
+      UUID tenantId,
+      UUID userId,
+      UUID vendorId,
+      String dimension,
+      String assessmentState,
+      String rationale,
+      @Nullable String sourceDescription) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            jdbc.queryForObject(
+                "SELECT public.record_vendor_risk_input(?, ?, ?, ?, ?, ?, ?)",
+                UUID.class,
+                tenantId,
+                vendorId,
+                dimension,
+                assessmentState,
+                rationale,
+                sourceDescription,
+                userId));
+  }
+
+  /** Full append-only risk input history for a vendor, newest first. */
+  public List<VendorData.RiskInputAssessment> listRiskInputs(
+      UUID tenantId, UUID userId, UUID vendorId) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            jdbc.query(
+                "SELECT * FROM public.list_vendor_risk_inputs(?, ?)",
+                (rs, row) ->
+                    new VendorData.RiskInputAssessment(
+                        rs.getObject("id", UUID.class),
+                        rs.getString("dimension"),
+                        rs.getString("assessment_state"),
+                        rs.getString("rationale"),
+                        rs.getString("source_description"),
+                        rs.getObject("assessed_by_user_id", UUID.class),
+                        toInstant(rs.getObject("created_at", OffsetDateTime.class))),
+                tenantId,
+                vendorId));
+  }
+
   private static VendorData mapVendor(ResultSet rs, int row) throws SQLException {
     return new VendorData(
         rs.getObject("id", UUID.class),
@@ -239,6 +289,7 @@ public class VendorsRepository {
         rs.getString("website"),
         rs.getString("description"),
         rs.getString("criticality"),
+        rs.getBoolean("criticality_explicit"),
         rs.getObject("owner_user_id", UUID.class),
         rs.getString("status"),
         rs.getObject("contract_start", LocalDate.class),

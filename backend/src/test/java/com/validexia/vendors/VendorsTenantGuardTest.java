@@ -80,6 +80,13 @@ class VendorsTenantGuardTest {
   private static final String LIST_SYSTEMS_SQL =
       "SELECT * FROM public.list_vendor_dependent_systems(?, ?)";
 
+  private static final String RECORD_RISK_INPUT_SQL =
+      "SELECT public.record_vendor_risk_input(?, ?, 'DATA_ACCESSED', 'ASSESSED', 'rationale',"
+          + " null, ?)";
+
+  private static final String LIST_RISK_INPUTS_SQL =
+      "SELECT * FROM public.list_vendor_risk_inputs(?, ?)";
+
   @Test
   void createAndReadSucceedUnderTheMatchingContext() throws Exception {
     UUID tenant = seedTenant("ok-");
@@ -115,6 +122,9 @@ class VendorsTenantGuardTest {
       assertRejected(noContext, CLEAR_SYSTEMS_SQL, tenant, UUID.randomUUID());
       assertRejected(noContext, ADD_SYSTEM_SQL, tenant, UUID.randomUUID());
       assertRejected(noContext, LIST_SYSTEMS_SQL, tenant, UUID.randomUUID());
+      assertRejected(
+          noContext, RECORD_RISK_INPUT_SQL, tenant, UUID.randomUUID(), UUID.randomUUID());
+      assertRejected(noContext, LIST_RISK_INPUTS_SQL, tenant, UUID.randomUUID());
     } finally {
       close(noContext);
     }
@@ -140,6 +150,8 @@ class VendorsTenantGuardTest {
       assertRejected(foreign, CLEAR_SYSTEMS_SQL, tenant, UUID.randomUUID());
       assertRejected(foreign, ADD_SYSTEM_SQL, tenant, UUID.randomUUID());
       assertRejected(foreign, LIST_SYSTEMS_SQL, tenant, UUID.randomUUID());
+      assertRejected(foreign, RECORD_RISK_INPUT_SQL, tenant, UUID.randomUUID(), UUID.randomUUID());
+      assertRejected(foreign, LIST_RISK_INPUTS_SQL, tenant, UUID.randomUUID());
     } finally {
       close(foreign);
     }
@@ -172,6 +184,10 @@ class VendorsTenantGuardTest {
       assertFalse(
           sessionB.queryForObject(
               "SELECT public.terminate_vendor(?, ?)", Boolean.class, tenantB, vendorId));
+      assertEquals(
+          0,
+          sessionB.query(LIST_RISK_INPUTS_SQL, (rs, row) -> 1, tenantB, vendorId).size(),
+          "tenant B must see zero risk inputs for tenant A's vendor");
       assertFalse(
           sessionB.queryForObject(
               "SELECT public.clear_vendor_dependent_systems(?, ?)",

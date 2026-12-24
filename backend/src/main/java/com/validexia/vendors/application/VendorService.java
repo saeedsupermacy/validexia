@@ -1,12 +1,17 @@
 package com.validexia.vendors.application;
 
+import com.validexia.audit.AuditService;
+import com.validexia.platform.tenancy.TenantContext;
 import com.validexia.vendors.infrastructure.VendorsRepository;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Application layer for the vendors slice: the API layer talks to this service, never to the
@@ -18,9 +23,16 @@ import org.springframework.stereotype.Service;
 public class VendorService {
 
   private final VendorsRepository vendors;
+  private final AuditService audit;
+  private final TransactionTemplate transactions;
 
-  public VendorService(VendorsRepository vendors) {
+  public VendorService(
+      VendorsRepository vendors,
+      AuditService audit,
+      PlatformTransactionManager transactionManager) {
     this.vendors = vendors;
+    this.audit = audit;
+    this.transactions = new TransactionTemplate(transactionManager);
   }
 
   public UUID createVendor(
@@ -115,6 +127,66 @@ public class VendorService {
   public List<VendorData.DependentSystem> listDependentSystems(
       UUID tenantId, UUID userId, UUID vendorId) {
     return vendors.listDependentSystems(tenantId, userId, vendorId);
+  }
+
+  /**
+   * Records one inherent-risk input assessment (M3.28) and its audit event in one transaction.
+   * Returns the assessment id, or null when the vendor is not in the tenant. The assessor is the
+   * verified principal (userId); no client-supplied actor is ever accepted.
+   */
+  public @Nullable UUID recordRiskInput(
+      UUID tenantId,
+      UUID userId,
+      UUID vendorId,
+      String dimension,
+      String assessmentState,
+      String rationale,
+      @Nullable String sourceDescription) {
+    return inTransaction(
+        tenantId,
+        userId,
+        () -> {
+          UUID id =
+              vendors.recordRiskInput(
+                  tenantId,
+                  userId,
+                  vendorId,
+                  dimension,
+                  assessmentState,
+                  rationale,
+                  sourceDescription);
+          if (id != null) {
+            audit.appendForTenant(
+                tenantId,
+                userId,
+                "VENDOR_RISK_INPUT_RECORDED",
+                "vendor",
+                vendorId.toString(),
+                "{\"dimension\":\""
+                    + dimension
+                    + "\",\"assessmentState\":\""
+                    + assessmentState
+                    + "\",\"assessmentId\":\""
+                    + id
+                    + "\"}");
+          }
+          return id;
+        });
+  }
+
+  /** Full append-only risk input history for a vendor, newest first. */
+  public List<VendorData.RiskInputAssessment> listRiskInputs(
+      UUID tenantId, UUID userId, UUID vendorId) {
+    return vendors.listRiskInputs(tenantId, userId, vendorId);
+  }
+
+  private <T> T inTransaction(UUID tenantId, UUID userId, Supplier<T> work) {
+    TenantContext.set(tenantId.toString(), userId == null ? null : userId.toString());
+    try {
+      return transactions.execute(tx -> work.get());
+    } finally {
+      TenantContext.clear();
+    }
   }
 
   public List<VendorData.DependentSystemRecord> listAllDependentSystems(

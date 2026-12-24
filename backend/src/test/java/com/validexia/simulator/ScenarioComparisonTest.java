@@ -86,6 +86,7 @@ class ScenarioComparisonTest {
         null,
         null,
         "Tier 1",
+        true,
         null,
         "Active",
         null,
