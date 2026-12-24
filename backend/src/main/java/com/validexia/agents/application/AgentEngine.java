@@ -785,10 +785,11 @@ public class AgentEngine {
       UUID approvalId,
       String decision,
       @Nullable String reason) {
+    // M3.26: by-id definer read (V32), relationship-validated in the database. A foreign or
+    // missing approval is absent — safe not-found, indistinguishable either way.
     AgentApprovalRow approval =
-        repository.listApprovals(tenantId, deciderUserId, null).stream()
-            .filter(a -> a.id().equals(approvalId))
-            .findFirst()
+        repository
+            .getApproval(tenantId, deciderUserId, approvalId)
             .orElseThrow(() -> new IllegalArgumentException("Approval not found: " + approvalId));
     AgentRunRow run = requireRunRow(tenantId, deciderUserId, approval.runId());
     if (deciderUserId.equals(run.initiatedBy())) {
@@ -803,26 +804,35 @@ public class AgentEngine {
     if (RiskClass.SENSITIVE_WRITE.name().equals(task.riskClass())) {
       ReviewerRole.require(deciderRole);
     }
+    // M3.26: decision and audit event commit atomically — the audit append runs inside the
+    // decision transaction, and only when the compare-and-swap actually decided. A concurrent
+    // loser writes neither a second decision nor a success audit event.
     boolean decided =
-        repository.decideApproval(tenantId, deciderUserId, approvalId, decision, reason);
+        repository.decideApproval(
+            tenantId,
+            deciderUserId,
+            approvalId,
+            decision,
+            reason,
+            () ->
+                audit.appendForTenant(
+                    tenantId,
+                    deciderUserId,
+                    "AGENT_APPROVAL_DECIDED",
+                    "agent_approval",
+                    approvalId.toString(),
+                    "{\"decision\":\""
+                        + decision
+                        + "\",\"deciderRole\":\""
+                        + deciderRole
+                        + "\",\"tool\":\""
+                        + task.toolKey()
+                        + "\",\"riskClass\":\""
+                        + task.riskClass()
+                        + "\"}"));
     if (!decided) {
       throw new IllegalStateException("Approval was already decided: " + approvalId);
     }
-    audit.appendForTenant(
-        tenantId,
-        deciderUserId,
-        "AGENT_APPROVAL_DECIDED",
-        "agent_approval",
-        approvalId.toString(),
-        "{\"decision\":\""
-            + decision
-            + "\",\"deciderRole\":\""
-            + deciderRole
-            + "\",\"tool\":\""
-            + task.toolKey()
-            + "\",\"riskClass\":\""
-            + task.riskClass()
-            + "\"}");
     // Either way the run leaves WAITING_APPROVAL: an approval lets execution continue; a
     // rejection makes execute() observe the FAILED task and fail the run with its reason.
     return AgentData.Run.from(executeRow(tenantId, run.initiatedBy(), approval.runId()));

@@ -22,7 +22,10 @@ import org.springframework.web.bind.annotation.RestController;
  * Agent foundation endpoints. Everything is scoped to the caller's per-request tenant (the {@code
  * X-Tenant-Id} header, verified by the authentication filter); there is no cross-tenant view.
  * Registering a definition is a human action taken through this API — agents themselves have no
- * endpoint that could alter definitions, tools, or permissions.
+ * endpoint that could alter definitions, tools, or permissions. M3.26: registration is owner/admin
+ * only (enforced in {@code AgentQueries} from the verified membership role); an ordinary member may
+ * list and inspect definitions but cannot register or administer them. No request body field can
+ * supply or override the actor, role, or tenant.
  */
 @RestController
 @RequestMapping("/api/v1/agents")
@@ -98,6 +101,7 @@ public class AgentController {
         queries.registerDefinition(
             tenantId,
             context.userId(),
+            context.tenantRole(),
             request.agentKey(),
             request.name(),
             request.description() == null ? "" : request.description(),
