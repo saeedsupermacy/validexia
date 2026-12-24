@@ -108,7 +108,7 @@ export function AssessmentDetailWorkspace({ assessmentId, onBack }: AssessmentDe
  };
 
  return (
- <div className="space-y-6 max-w-7xl mx-auto pb-28 animate-in fade-in duration-300">
+ <div className="space-y-6 pb-28">
  <div className="flex items-center gap-3">
  <Button variant="secondary" size="sm" onClick={onBack}>
  <ArrowLeft aria-hidden="true" size={14} className="mr-1.5" /> Back to Portfolio
@@ -135,8 +135,8 @@ export function AssessmentDetailWorkspace({ assessmentId, onBack }: AssessmentDe
 
  {assessment !== null && (
  <>
- <div className="border-b border-border pb-6">
- <p className="text-[11px] font-semibold uppercase tracking-wider text-text-tertiary">Assessment</p>
+ <div className="ledger-rule pb-4">
+ <p className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">Assessment</p>
  <h1 className="text-page-title mt-1">{vendorDisplayName(assessment.vendorId, names)}</h1>
  <p className="text-sm text-text-secondary mt-1 font-mono">ID {assessment.id}</p>
  <div className="flex flex-wrap items-center gap-x-6 gap-y-2 mt-3 text-xs text-text-secondary">
@@ -205,7 +205,7 @@ export function AssessmentDetailWorkspace({ assessmentId, onBack }: AssessmentDe
  <li key={claim.id} className="py-3">
  <p className="text-sm font-semibold text-text-primary">{claim.questionText}</p>
  <p className="text-sm text-text-secondary mt-1 whitespace-pre-wrap">{claim.answerText}</p>
- <p className="text-[11px] text-text-tertiary mt-1">Recorded {formatInstant(claim.createdAt)}</p>
+ <p className="text-xs text-text-tertiary mt-1">Recorded {formatInstant(claim.createdAt)}</p>
  </li>
  ))}
  </ul>
@@ -231,7 +231,7 @@ export function AssessmentDetailWorkspace({ assessmentId, onBack }: AssessmentDe
  <li key={finding.id} className="rounded-lg border border-border-subtle p-4 space-y-3">
  <div className="flex flex-wrap items-center gap-2">
  <ShieldAlert aria-hidden="true" size={14} className="text-text-tertiary" />
- <span className="text-sm font-bold text-text-primary">{finding.title}</span>
+ <span className="text-sm font-semibold text-text-primary">{finding.title}</span>
  </div>
  <div className="flex flex-wrap items-center gap-2">
  <FindingBadge className={FINDING_TYPE_BADGE[finding.findingType]}>{finding.findingType}</FindingBadge>
@@ -241,13 +241,13 @@ export function AssessmentDetailWorkspace({ assessmentId, onBack }: AssessmentDe
  <p className="text-sm text-text-secondary whitespace-pre-wrap">{finding.explanation}</p>
  <FindingCitation finding={finding} />
  {finding.status !== 'Pending Approval' && finding.status !== 'Draft' && (
- <p className="text-[11px] text-text-tertiary">
+ <p className="text-xs text-text-tertiary">
  Decided by {userLabel(finding.decidedByUserId)}
  {finding.decidedAt && <> · {formatInstant(finding.decidedAt)}</>}
  {finding.decisionReason && <> · Reason: {finding.decisionReason}</>}
  </p>
  )}
- <p className="text-[11px] text-text-tertiary">
+ <p className="text-xs text-text-tertiary">
  Created {formatInstant(finding.createdAt)} · Updated {formatInstant(finding.updatedAt)}
  </p>
  </li>

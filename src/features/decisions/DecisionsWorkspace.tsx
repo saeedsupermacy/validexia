@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Scale } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle, EmptyState, Eyebrow, StatusBadge } from '../../shared/ui/core';
+import { Card, CardContent, CardHeader, CardTitle, EmptyState, SectionLabel, StatusBadge } from '../../shared/ui/core';
 import type { TenantContext } from '../../shared/api/session';
 import type { ApiDecision } from '../remediation/api';
 import {
@@ -51,7 +51,7 @@ export function DecisionsWorkspace() {
  return (
  <div className="space-y-6">
  <div>
- <Eyebrow>Assurance &amp; Audits</Eyebrow>
+ <SectionLabel>Assurance &amp; Audits</SectionLabel>
  <h2 className="text-2xl font-semibold text-text-primary mt-1">Decisions</h2>
  <p className="text-sm text-text-secondary mt-1 max-w-2xl">
  Read-only history of human remediation decisions — closure, risk acceptance, rejected

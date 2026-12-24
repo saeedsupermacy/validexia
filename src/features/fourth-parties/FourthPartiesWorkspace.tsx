@@ -1,7 +1,7 @@
 // src/features/fourth-parties/FourthPartiesWorkspace.tsx
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Network, Plus } from 'lucide-react';
-import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Eyebrow } from '../../shared/ui/core';
+import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, SectionLabel } from '../../shared/ui/core';
 import { Dialog } from '../../shared/ui/Dialog';
 import { TableSkeleton } from '../../shared/ui/loading';
 import { showToast } from '../../shared/ui/toast';
@@ -209,7 +209,7 @@ export function FourthPartiesWorkspace() {
  return (
  <div className="p-6">
  <Card className="p-6" role="alert">
- <h2 className="text-base font-bold text-text-primary m-0">Fourth parties could not be loaded</h2>
+ <h2 className="text-base font-semibold text-text-primary m-0">Fourth parties could not be loaded</h2>
  <p className="text-sm text-text-secondary mt-2">{loadError}</p>
  <Button variant="primary" size="sm" onClick={() => void load()}>
  Retry
@@ -223,8 +223,8 @@ export function FourthPartiesWorkspace() {
  <div className="p-6 space-y-6">
  <div className="flex flex-wrap items-start justify-between gap-3">
  <div>
- <Eyebrow>Vendor Portfolio</Eyebrow>
- <h1 className="text-xl font-bold text-text-primary m-0 mt-1">Fourth Parties</h1>
+ <SectionLabel>Vendor Portfolio</SectionLabel>
+ <h1 className="text-xl font-semibold text-text-primary m-0 mt-1">Fourth Parties</h1>
  <p className="text-sm text-text-secondary mt-1 max-w-2xl">
  Subcontractors and sub-processors behind your vendors, recorded as explicit claims. Every
  relationship starts unverified and is confirmed only by an owner/admin other than the person
@@ -264,8 +264,8 @@ export function FourthPartiesWorkspace() {
  ] as [string, number][]
  ).map(([label, value]) => (
  <Card key={label} className="p-4">
- <p className="text-[11px] font-semibold uppercase tracking-wider text-text-tertiary m-0">{label}</p>
- <p className="text-2xl font-bold text-text-primary m-0 mt-1">{value}</p>
+ <p className="text-xs font-semibold uppercase tracking-wider text-text-tertiary m-0">{label}</p>
+ <p className="text-2xl font-semibold text-text-primary m-0 mt-1">{value}</p>
  </Card>
  ))}
  </div>
@@ -287,7 +287,7 @@ export function FourthPartiesWorkspace() {
 
  <Card>
  <CardHeader className="border-b border-border px-6 py-4">
- <CardTitle className="text-sm font-bold uppercase tracking-wider">Fourth-party organizations</CardTitle>
+ <CardTitle className="text-sm font-semibold uppercase tracking-wider">Fourth-party organizations</CardTitle>
  </CardHeader>
  <CardContent className="p-6 space-y-3">
  {entities.length === 0 && (
@@ -302,7 +302,7 @@ export function FourthPartiesWorkspace() {
  {entities.map(entity => (
  <div key={entity.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface p-3.5">
  <div>
- <p className="text-sm font-bold text-text-primary m-0">{entity.name}</p>
+ <p className="text-sm font-semibold text-text-primary m-0">{entity.name}</p>
  <p className="text-xs text-text-secondary m-0">
  {PARTY_TYPE_LABELS[entity.partyType] ?? entity.partyType}
  {' · '}{statusLabel(entity.status)}
@@ -354,7 +354,7 @@ export function FourthPartiesWorkspace() {
 
  <Card>
  <CardHeader className="border-b border-border px-6 py-4 flex items-center justify-between">
- <CardTitle className="text-sm font-bold uppercase tracking-wider">Vendor relationships</CardTitle>
+ <CardTitle className="text-sm font-semibold uppercase tracking-wider">Vendor relationships</CardTitle>
  {vendorNameFilter && (
  <span className="text-xs text-text-secondary">
  Vendor = {vendorNameFilter}{' '}
@@ -389,10 +389,10 @@ export function FourthPartiesWorkspace() {
  {visibleRelationships.map(relationship => (
  <div key={relationship.id} className="rounded-lg border border-border bg-surface p-3.5 space-y-2">
  <div className="flex flex-wrap items-center justify-between gap-2">
- <p className="text-sm font-bold text-text-primary m-0">
+ <p className="text-sm font-semibold text-text-primary m-0">
  {relationship.vendorName} → {relationship.fourthPartyName}
  </p>
- <span className="text-[11px] font-semibold text-text-secondary">
+ <span className="text-xs font-semibold text-text-secondary">
  {statusLabel(relationship.status)}
  </span>
  </div>
@@ -456,7 +456,7 @@ export function FourthPartiesWorkspace() {
  {detail && (
  <Card>
  <CardHeader className="border-b border-border px-6 py-4 flex items-center justify-between">
- <CardTitle className="text-sm font-bold uppercase tracking-wider">
+ <CardTitle className="text-sm font-semibold uppercase tracking-wider">
  {detail.entity.name} — detail
  </CardTitle>
  <Button
@@ -476,7 +476,7 @@ export function FourthPartiesWorkspace() {
  {detail.entity.description ? ` · ${detail.entity.description}` : ''}
  </p>
  <div>
- <h3 className="text-xs font-bold uppercase tracking-wider text-text-tertiary">Vendor relationships</h3>
+ <h3 className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">Vendor relationships</h3>
  {detail.relationships.length === 0 && (
  <p className="text-xs text-text-tertiary">No vendor relationship recorded for this fourth party.</p>
  )}
@@ -489,7 +489,7 @@ export function FourthPartiesWorkspace() {
  ))}
  </div>
  <div>
- <h3 className="text-xs font-bold uppercase tracking-wider text-text-tertiary">
+ <h3 className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">
  Arrangement associations
  </h3>
  {detail.associations.length === 0 && (

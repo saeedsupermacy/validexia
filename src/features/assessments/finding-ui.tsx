@@ -13,7 +13,7 @@ import { shortId } from './view';
 
 export function FindingBadge({ className, children }: { className: string; children: string }) {
  return (
- <span className={`px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider w-fit ${className}`}>
+ <span className={`px-2.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wider w-fit ${className}`}>
  {children}
  </span>
  );
@@ -25,13 +25,13 @@ export function FindingCitation({ finding }: { finding: ApiFinding }) {
  if (!finding.evidenceRecordId) return null;
  return (
  <div className="rounded-md bg-black/[0.03] dark:bg-white/[0.04] px-3 py-2.5 space-y-1">
- <p className="text-[11px] font-semibold uppercase tracking-wider text-text-tertiary flex items-center gap-1.5">
+ <p className="text-xs font-semibold uppercase tracking-wider text-text-tertiary flex items-center gap-1.5">
  <FileText aria-hidden="true" size={12} /> Evidence citation (server-verified)
  </p>
  {finding.evidenceQuote && (
  <p className="text-sm text-text-primary italic">“{finding.evidenceQuote}”</p>
  )}
- <p className="text-[11px] text-text-tertiary">
+ <p className="text-xs text-text-tertiary">
  Record {shortId(finding.evidenceRecordId)}
  {finding.evidencePageNumber !== null && <> · Page {finding.evidencePageNumber}</>}
  {finding.claimId && <> · Claim {shortId(finding.claimId)}</>}

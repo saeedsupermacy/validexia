@@ -5,7 +5,7 @@ import {
  Users, Shield, Mail, CheckCircle2, Clock, UserPlus, ArrowRight, X, AlertTriangle, ShieldCheck, Search,
  UserCheck, UserX, RefreshCw, KeyRound
 } from 'lucide-react';
-import { Card, CardContent, Button, Eyebrow} from '../../shared/ui/core';
+import { Card, CardContent, Button, SectionLabel} from '../../shared/ui/core';
 import { NetworkErrorBanner, PermissionErrorModal, ExpiredSessionModal } from '../../shared/ui/ErrorStates';
 import { getNavParams, clearNavParams } from '../../shared/navigation';
 import { Dialog } from '../../shared/ui/Dialog';
@@ -204,21 +204,21 @@ export function TeamWorkspace() {
  switch (status) {
  case 'Active':
  return (
- <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-status-success/10 text-status-success ">
+ <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-status-success/10 text-status-success ">
  <CheckCircle2 aria-hidden="true" size={12} />
  <span>Active</span>
  </span>
  );
  case 'Pending Invitation':
  return (
- <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-status-warning/10 text-status-warning ">
+ <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-status-warning/10 text-status-warning ">
  <Clock aria-hidden="true" size={12} />
  <span>Pending</span>
  </span>
  );
  case 'Suspended':
  return (
- <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-risk-critical/10 text-risk-critical ">
+ <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-risk-critical/10 text-risk-critical ">
  <AlertTriangle aria-hidden="true" size={12} />
  <span>Suspended</span>
  </span>
@@ -234,14 +234,14 @@ export function TeamWorkspace() {
  'Custom': 'bg-risk-moderate/10 text-risk-moderate '
  };
  return (
- <span className={`px-2.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider ${styles[role]}`}>
+ <span className={`px-2.5 py-0.5 rounded text-xs font-semibold uppercase tracking-wider ${styles[role]}`}>
  {role === 'Custom' && customName ? customName : role}
  </span>
  );
  };
 
  return (
- <div className="space-y-6 max-w-7xl mx-auto pb-28 animate-in fade-in duration-300">
+ <div className="space-y-6 pb-28">
  
  <div aria-live="polite" className="sr-only">
  Team workspace loaded. {filteredMembers.length} team members match your query.
@@ -252,9 +252,9 @@ export function TeamWorkspace() {
  {showSessionExpired && <ExpiredSessionModal onReauth={() => setShowSessionExpired(false)} />}
 
  {/* Header */}
- <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-border pb-6">
+ <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 ledger-rule pb-4">
  <div>
- <Eyebrow>Administration</Eyebrow>
+ <SectionLabel>Administration</SectionLabel>
  <h1 className="text-page-title">Team & Access Control</h1>
  <p className="text-body-secondary mt-1">
  Manage user provisioning, roles, and backend-enforced security permissions.
@@ -266,7 +266,7 @@ export function TeamWorkspace() {
  ref={inviteButtonRef}
  variant="primary" 
  onClick={() => setIsInviteModalOpen(true)} 
- className="gap-2 font-bold text-xs h-9"
+ className="gap-2 font-semibold text-xs h-9"
  >
  <UserPlus aria-hidden="true" size={16} /> Invite Team Member
  </Button>
@@ -282,7 +282,7 @@ export function TeamWorkspace() {
  aria-controls="users-panel"
  id="users-tab"
  onClick={() => setActiveTab('users')}
- className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all focus:outline-none focus:ring-2 focus:ring-info ${
+ className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all focus:outline-none focus:ring-2 focus:ring-info ${
  activeTab === 'users' 
  ? 'bg-surface text-text-primary shadow-sm border border-border-strong' 
  : 'text-text-secondary hover:text-text-primary hover:bg-surface-hover'
@@ -299,7 +299,7 @@ export function TeamWorkspace() {
  aria-controls="roles-panel"
  id="roles-tab"
  onClick={() => setActiveTab('roles')}
- className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all focus:outline-none focus:ring-2 focus:ring-info ${
+ className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all focus:outline-none focus:ring-2 focus:ring-info ${
  activeTab === 'roles' 
  ? 'bg-surface text-text-primary shadow-sm border border-border-strong' 
  : 'text-text-secondary hover:text-text-primary hover:bg-surface-hover'
@@ -337,11 +337,11 @@ export function TeamWorkspace() {
  <caption className="sr-only">List of team members, roles, and statuses</caption>
  <thead className="bg-surface-hover border-b border-border text-label">
  <tr>
- <th scope="col" className="py-3 px-5 font-bold uppercase tracking-wider text-[11px]">User & Email</th>
- <th scope="col" className="py-3 px-4 font-bold uppercase tracking-wider text-[11px]">Role</th>
- <th scope="col" className="py-3 px-4 font-bold uppercase tracking-wider text-[11px]">Status</th>
- <th scope="col" className="py-3 px-4 font-bold uppercase tracking-wider text-[11px]">Last Activity</th>
- <th scope="col" className="py-3 px-5 text-right font-bold uppercase tracking-wider text-[11px]"><span className="sr-only">Manage</span></th>
+ <th scope="col" className="py-3 px-5 font-semibold uppercase tracking-wider text-xs">User & Email</th>
+ <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Role</th>
+ <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Status</th>
+ <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Last Activity</th>
+ <th scope="col" className="py-3 px-5 text-right font-semibold uppercase tracking-wider text-xs"><span className="sr-only">Manage</span></th>
  </tr>
  </thead>
  <tbody className="divide-y divide-border-subtle bg-surface">
@@ -361,8 +361,8 @@ export function TeamWorkspace() {
  className="hover:bg-surface-hover transition-colors cursor-pointer group focus:outline-none focus:bg-surface-hover focus:ring-2 focus:ring-inset focus:ring-info"
  >
  <td className="py-4 px-5">
- <div className="font-bold text-text-primary text-xs">{user.name}</div>
- <div className="text-[11px] font-mono text-text-tertiary mt-0.5 flex items-center gap-1">
+ <div className="font-semibold text-text-primary text-xs">{user.name}</div>
+ <div className="text-xs font-mono text-text-tertiary mt-0.5 flex items-center gap-1">
  <Mail aria-hidden="true" size={12} /> <span>{user.email}</span>
  </div>
  </td>
@@ -408,14 +408,14 @@ export function TeamWorkspace() {
  <div className="flex items-start justify-between">
  <div>
  <div className="flex items-center gap-2">
- <h3 className="text-base font-bold text-text-primary m-0">{role.name}</h3>
+ <h3 className="text-base font-semibold text-text-primary m-0">{role.name}</h3>
  {role.isCustom && (
- <span className="px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-risk-moderate/10 text-risk-moderate ">Future Custom Role</span>
+ <span className="px-2 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-risk-moderate/10 text-risk-moderate ">Future Custom Role</span>
  )}
  </div>
  <p className="text-xs text-text-tertiary font-mono mt-0.5 m-0">{role.userCount} active users assigned</p>
  </div>
- <div className="p-2.5 rounded-xl bg-base border border-border" aria-hidden="true">
+ <div className="p-2.5 rounded-md bg-base border border-border" aria-hidden="true">
  <ShieldCheck size={18} className="text-info" />
  </div>
  </div>
@@ -425,10 +425,10 @@ export function TeamWorkspace() {
  </p>
 
  <div className="space-y-2 pt-2 border-t border-border-subtle">
- <span className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary block">Enforced Backend Scopes</span>
+ <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block">Enforced Backend Scopes</span>
  <div className="flex flex-wrap gap-1.5" aria-label={`Scopes for ${role.name}`}>
  {role.permissions.map((perm, idx) => (
- <span key={idx} className="font-mono text-[11px] px-2 py-0.5 bg-base border border-border rounded text-text-primary">
+ <span key={idx} className="font-mono text-xs px-2 py-0.5 bg-base border border-border rounded text-text-primary">
  {perm}
  </span>
  ))}
@@ -437,7 +437,7 @@ export function TeamWorkspace() {
  </CardContent>
 
  <div className="px-6 py-3 bg-surface-hover/30 border-t border-border flex items-center justify-between text-xs">
- <span className="text-[10px] font-mono text-text-tertiary">🛡️ Server-Side Authorization Validated</span>
+ <span className="text-xs font-mono text-text-tertiary">🛡️ Server-Side Authorization Validated</span>
  </div>
  </Card>
  ))}
@@ -449,7 +449,7 @@ export function TeamWorkspace() {
  <div className="p-6 space-y-6">
  <div className="flex items-start justify-between border-b border-border pb-4">
  <div>
- <h2 id="invite-modal-title" className="text-base font-bold text-text-primary m-0">Invite Team Member</h2>
+ <h2 id="invite-modal-title" className="text-base font-semibold text-text-primary m-0">Invite Team Member</h2>
  <p id="invite-modal-desc" className="text-xs text-text-tertiary mt-0.5 m-0">Invite a teammate to this demo workspace. Demo: no email is sent.</p>
  </div>
  <button 
@@ -467,7 +467,7 @@ export function TeamWorkspace() {
 
  <div className="space-y-4 text-xs">
  <div className="space-y-1.5">
- <label htmlFor="inviteEmailInput" className="font-bold uppercase tracking-wider text-[10px] text-text-tertiary block">Email Address</label>
+ <label htmlFor="inviteEmailInput" className="font-semibold uppercase tracking-wider text-xs text-text-tertiary block">Email Address</label>
  <input 
  id="inviteEmailInput"
  type="email" 
@@ -479,7 +479,7 @@ export function TeamWorkspace() {
  </div>
 
  <div className="space-y-1.5">
- <label htmlFor="inviteRoleSelect" className="font-bold uppercase tracking-wider text-[10px] text-text-tertiary block">Assigned Role</label>
+ <label htmlFor="inviteRoleSelect" className="font-semibold uppercase tracking-wider text-xs text-text-tertiary block">Assigned Role</label>
  <select 
  id="inviteRoleSelect"
  value={selectedRole}
@@ -495,7 +495,7 @@ export function TeamWorkspace() {
 
  {selectedRole === 'Custom' && (
  <div className="space-y-1.5 animate-in fade-in duration-200">
- <label htmlFor="customRoleNameInput" className="font-bold uppercase tracking-wider text-[10px] text-accent block">Custom Role Name</label>
+ <label htmlFor="customRoleNameInput" className="font-semibold uppercase tracking-wider text-xs text-accent block">Custom Role Name</label>
  <input 
  id="customRoleNameInput"
  type="text" 
@@ -507,7 +507,7 @@ export function TeamWorkspace() {
  </div>
  )}
 
- <div className="p-3 bg-accent-muted/50 border border-accent/25 rounded-lg text-accent text-[11px] leading-relaxed">
+ <div className="p-3 bg-accent-muted/50 border border-accent/25 rounded-lg text-accent text-xs leading-relaxed">
  <strong>Demo note:</strong> no email is sent. Invited members appear in the list with "Pending Invitation" status. Roles are illustrative only.
  </div>
  </div>
@@ -565,15 +565,15 @@ export function TeamWorkspace() {
  >
  <div 
  onClick={(e) => e.stopPropagation()}
- className="bg-surface border-l border-border w-full max-w-md h-full shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.5)] flex flex-col animate-in slide-in-from-right duration-200"
+ className="bg-surface border-l border-border w-full max-w-md h-full shadow-none dark:shadow-none flex flex-col animate-in slide-in-from-right duration-200"
  >
  <div className="flex items-start justify-between border-b border-border px-6 py-5 shrink-0">
  <div className="flex items-center gap-3">
- <div className="w-11 h-11 rounded-full bg-accent-muted text-accent flex items-center justify-center text-sm font-bold shrink-0" aria-hidden="true">
+ <div className="w-11 h-11 rounded-full bg-accent-muted text-accent flex items-center justify-center text-sm font-semibold shrink-0" aria-hidden="true">
  {selectedUser.name.split(' ').map(n => n[0]).join('')}
  </div>
  <div>
- <h2 id="user-drawer-title" className="text-base font-bold text-text-primary m-0">{selectedUser.name}</h2>
+ <h2 id="user-drawer-title" className="text-base font-semibold text-text-primary m-0">{selectedUser.name}</h2>
  <p className="text-xs font-mono text-text-tertiary mt-0.5 m-0 flex items-center gap-1">
  <Mail aria-hidden="true" size={12} /> {selectedUser.email}
  </p>
@@ -597,11 +597,11 @@ export function TeamWorkspace() {
 
  <div className="grid grid-cols-2 gap-4 text-xs">
  <div>
- <span className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary block">Last Activity</span>
+ <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block">Last Activity</span>
  <span className="text-text-primary font-medium font-mono block mt-1">{selectedUser.lastActivity}</span>
  </div>
  <div>
- <span className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary block">Mode</span>
+ <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block">Mode</span>
  <span className="text-text-primary font-medium block mt-1 flex items-center gap-1.5">
  <ShieldCheck aria-hidden="true" size={13} className="text-status-warning" />
  Demo (client-side)
@@ -610,12 +610,12 @@ export function TeamWorkspace() {
  </div>
 
  <div className="space-y-2.5">
- <span className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary flex items-center gap-1.5">
+ <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary flex items-center gap-1.5">
  <KeyRound aria-hidden="true" size={12} /> Enforced Permission Scopes
  </span>
  <div className="flex flex-wrap gap-1.5">
  {selectedUserScopes.map((perm, idx) => (
- <span key={idx} className="font-mono text-[11px] px-2 py-0.5 bg-base border border-border rounded text-text-primary">
+ <span key={idx} className="font-mono text-xs px-2 py-0.5 bg-base border border-border rounded text-text-primary">
  {perm}
  </span>
  ))}
@@ -623,7 +623,7 @@ export function TeamWorkspace() {
  </div>
 
  <div className="space-y-2">
- <label htmlFor="drawerRoleSelect" className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary block">Assigned Role</label>
+ <label htmlFor="drawerRoleSelect" className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block">Assigned Role</label>
  <select 
  id="drawerRoleSelect"
  value={selectedUser.role}

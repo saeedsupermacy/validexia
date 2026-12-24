@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Clock, FileText, Plus, ShieldCheck, Wrench } from 'lucide-react';
-import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Eyebrow, StatusBadge } from '../../shared/ui/core';
+import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, SectionLabel, StatusBadge } from '../../shared/ui/core';
+import { MetricStrip } from '../../shared/ui/ledger';
 import { Input, Textarea } from '../../shared/ui/forms';
 import { Dialog } from '../../shared/ui/Dialog';
 import { showToast } from '../../shared/ui/toast';
@@ -116,7 +117,7 @@ export function RemediationWorkspace() {
  <div className="space-y-6">
  <div className="flex flex-wrap items-start justify-between gap-4">
  <div>
- <Eyebrow>Risk Operations</Eyebrow>
+ <SectionLabel>Risk Operations</SectionLabel>
  <h2 className="text-2xl font-semibold text-text-primary mt-1">Remediation</h2>
  <p className="text-sm text-text-secondary mt-1 max-w-2xl">
  Plans for approved findings, tracked to an independent human decision. Completed actions
@@ -126,12 +127,12 @@ export function RemediationWorkspace() {
  <Button onClick={() => void openCreate()}><Plus size={14} className="mr-1.5" /> New plan</Button>
  </div>
 
- <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
- <Card><CardContent className="py-4"><p className="text-xs text-text-secondary">Plans shown</p><p className="text-2xl font-semibold">{plans?.length ?? '—'}</p></CardContent></Card>
- <Card><CardContent className="py-4"><p className="text-xs text-text-secondary">Pending review</p><p className="text-2xl font-semibold">{pendingReview}</p></CardContent></Card>
- <Card><CardContent className="py-4"><p className="text-xs text-text-secondary">Overdue</p><p className="text-2xl font-semibold">{overdueCount}</p></CardContent></Card>
- <Card><CardContent className="py-4"><p className="text-xs text-text-secondary">Your role</p><p className="text-2xl font-semibold capitalize">{tenant?.role ?? '—'}</p></CardContent></Card>
- </div>
+ <MetricStrip ariaLabel="Remediation summary" items={[
+ { label: 'Plans shown', value: plans?.length ?? '—' },
+ { label: 'Pending review', value: pendingReview, tone: pendingReview > 0 ? 'warning' : 'default' },
+ { label: 'Overdue', value: overdueCount, tone: overdueCount > 0 ? 'critical' : 'default' },
+ { label: 'Your role', value: <span className="capitalize text-base">{tenant?.role ?? '—'}</span> },
+ ]} />
 
  <Card>
  <CardHeader><CardTitle>Portfolio</CardTitle></CardHeader>

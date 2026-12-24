@@ -4,7 +4,7 @@ import {
  ShieldAlert, ShieldCheck, Clock, FileCheck2, Fingerprint, 
  Bot, UserCheck, Info, BarChart3, Search, Activity
 } from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardContent, Eyebrow} from '../../shared/ui/core';
+import { Card, CardHeader, CardTitle, CardContent, SectionLabel} from '../../shared/ui/core';
 import { getNavParams, clearNavParams } from '../../shared/navigation';
 
 // Backend-provided types. No frontend calculation of formulas.
@@ -108,7 +108,7 @@ export function EvidenceConfidenceView() {
  'High': 'bg-risk-high/10 text-risk-high ',
  'Critical': 'bg-risk-critical/10 text-risk-critical '
  };
- return <span className={`px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider ${styles[risk]}`}>{risk} Risk</span>;
+ return <span className={`px-2 py-0.5 rounded text-xs font-semibold uppercase tracking-wider ${styles[risk]}`}>{risk} Risk</span>;
  };
 
  const getConfidenceBadge = (confidence: ConfidenceLevel) => {
@@ -117,7 +117,7 @@ export function EvidenceConfidenceView() {
  'Medium': 'bg-accent-muted text-accent',
  'High': 'bg-accent text-white'
  };
- return <span className={`px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider ${styles[confidence]}`}>{confidence} Confidence</span>;
+ return <span className={`px-2 py-0.5 rounded text-xs font-semibold uppercase tracking-wider ${styles[confidence]}`}>{confidence} Confidence</span>;
  };
 
  const getFactorIcon = (category: string) => {
@@ -142,22 +142,22 @@ export function EvidenceConfidenceView() {
  };
 
  return (
- <div className="space-y-6 max-w-7xl mx-auto pb-28 animate-in fade-in duration-300">
+ <div className="space-y-6 pb-28">
  
  <div aria-live="polite" className="sr-only">
  Evidence Confidence view loaded. {filteredProfiles.length} epistemic profiles matched your search criteria.
  </div>
 
  {/* Header & Paradigm Explainer */}
- <div className="border-b border-border pb-6">
- <Eyebrow>Program</Eyebrow>
+ <div className="ledger-rule pb-4">
+ <SectionLabel>Program</SectionLabel>
  <h1 className="text-page-title">Evidence Confidence & Epistemic Assurance</h1>
  <p className="text-body-secondary mt-1 max-w-3xl">
  Assess the reliability of our compliance data. A low-risk assessment built on low-confidence evidence represents a blind spot, whereas a high-risk assessment on high-confidence evidence represents a known, actionable threat.
  </p>
  </div>
 
- <div className="bg-accent-muted border border-accent/25 p-4 rounded-xl flex items-start gap-3">
+ <div className="bg-accent-muted border border-accent/25 p-4 rounded-md flex items-start gap-3">
  <Activity aria-hidden="true" size={18} className="text-accent shrink-0 mt-0.5" />
  <div className="text-sm text-accent">
  <strong>Crucial Distinction:</strong> Do not confuse Risk with Confidence. The backend models calculate epistemic certainty strictly based on freshness, completeness, source provenance, AI parser certainty, and human sign-off.
@@ -208,7 +208,7 @@ export function EvidenceConfidenceView() {
  : 'bg-surface border-transparent hover:border-border'
  }`}
  >
- <div className="font-bold text-text-primary text-sm mb-2">{profile.vendorName}</div>
+ <div className="font-semibold text-text-primary text-sm mb-2">{profile.vendorName}</div>
  <div className="flex items-center gap-2">
  {getRiskBadge(profile.assessedRisk)}
  <span className="text-border-strong" aria-hidden="true">+</span>
@@ -228,8 +228,8 @@ export function EvidenceConfidenceView() {
  <CardContent className="p-6">
  <div className="flex items-start justify-between border-b border-border-subtle pb-5 mb-5">
  <div>
- <span className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary block">Epistemic Profile</span>
- <h2 className="text-xl font-bold text-text-primary mt-1 m-0">{selectedProfile.vendorName}</h2>
+ <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block">Epistemic Profile</span>
+ <h2 className="text-xl font-semibold text-text-primary mt-1 m-0">{selectedProfile.vendorName}</h2>
  
  {/* The Critical distinction visually presented */}
  <div className="flex items-center gap-3 mt-3">
@@ -248,8 +248,8 @@ export function EvidenceConfidenceView() {
  </div>
 
  <div className="text-right flex flex-col items-end">
- <span className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary block mb-1">Backend Confidence Score</span>
- <div className="text-2xl font-mono font-bold text-accent bg-accent-muted px-3 py-1 rounded-lg border border-accent/25">
+ <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block mb-1">Backend Confidence Score</span>
+ <div className="text-2xl font-mono font-semibold text-accent bg-accent-muted px-3 py-1 rounded-lg border border-accent/25">
  {selectedProfile.confidenceScore}
  </div>
  </div>
@@ -259,15 +259,15 @@ export function EvidenceConfidenceView() {
  
  <div className="space-y-3">
  {selectedProfile.factors.map((factor, idx) => (
- <div key={idx} className="flex items-start gap-4 p-4 rounded-xl border border-border bg-base hover:bg-surface-hover transition-colors">
+ <div key={idx} className="flex items-start gap-4 p-4 rounded-md border border-border bg-base hover:bg-surface-hover transition-colors">
  <div aria-hidden="true" className={`p-2 rounded-lg bg-surface border border-border-strong shrink-0 ${getFactorStatusColor(factor.status)}`}>
  {getFactorIcon(factor.category)}
  </div>
  
  <div className="flex-1 min-w-0">
  <div className="flex items-center justify-between mb-1">
- <span className="text-sm font-bold text-text-primary">{factor.category}</span>
- <span className="text-xs font-mono font-bold text-text-secondary bg-surface px-2 py-0.5 rounded border border-border">
+ <span className="text-sm font-semibold text-text-primary">{factor.category}</span>
+ <span className="text-xs font-mono font-semibold text-text-secondary bg-surface px-2 py-0.5 rounded border border-border">
  {factor.scoreLabel}
  </span>
  </div>

@@ -78,7 +78,7 @@ export function VendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
  if (resolution.phase === 'checking') {
  return (
  <div className="max-w-7xl mx-auto pb-28 animate-in fade-in duration-200">
- <div role="status" className="flex items-center gap-2.5 rounded-xl border border-border bg-surface px-4 py-3 text-sm text-text-secondary">
+ <div role="status" className="flex items-center gap-2.5 rounded-md border border-border bg-surface px-4 py-3 text-sm text-text-secondary">
  <div aria-hidden="true" className="w-4 h-4 border-2 border-accent/25 border-t-accent rounded-full animate-spin"></div>
  Loading vendor record…
  </div>
@@ -98,8 +98,8 @@ export function VendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
  >
  ← Back to Vendor Portfolio
  </button>
- <div role="alert" className="rounded-xl border border-border bg-surface px-5 py-6 text-center">
- <p className="text-sm font-bold text-text-primary m-0">Vendor not found</p>
+ <div role="alert" className="rounded-md border border-border bg-surface px-5 py-6 text-center">
+ <p className="text-sm font-semibold text-text-primary m-0">Vendor not found</p>
  <p className="text-sm text-text-secondary mt-1 m-0">{resolution.message}</p>
  </div>
  </div>
@@ -243,7 +243,7 @@ function FixtureVendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
  };
 
  return (
- <div className="space-y-8 max-w-7xl mx-auto pb-28 animate-in fade-in duration-200">
+ <div className="space-y-8 pb-28 animate-in fade-in duration-200">
  
  <div aria-live="polite" className="sr-only">
  Vendor detail workspace loaded for {vendor.name} ({vendor.code}).
@@ -267,18 +267,18 @@ function FixtureVendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
  </div>
 
  <Card className="shadow-sm overflow-visible">
- <div className="bg-surface p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-6 border-b border-border rounded-xl">
+ <div className="bg-surface p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-6 border-b border-border rounded-md">
  <div className="flex items-start gap-4 min-w-0">
  <div aria-hidden="true" className="w-12 h-12 rounded-lg bg-base border border-border-strong flex items-center justify-center text-text-primary shadow-sm shrink-0 mt-0.5">
  <Building2 size={24} strokeWidth={1.5} />
  </div>
  <div className="min-w-0">
  <div className="flex flex-wrap items-center gap-2 mb-1">
- <h1 className="text-lg sm:text-xl font-bold text-text-primary tracking-tight truncate m-0">{vendor.name}</h1>
+ <h1 className="text-lg sm:text-xl font-semibold text-text-primary tracking-tight truncate m-0">{vendor.name}</h1>
  <span className="text-xs font-mono text-text-tertiary bg-base px-2 py-0.5 rounded border border-border">{vendor.code}</span>
- <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-risk-critical/10 text-risk-critical ">{vendor.criticality}</span>
+ <span className="text-xs font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-risk-critical/10 text-risk-critical ">{vendor.criticality}</span>
  {isTerminated && (
- <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-base text-text-tertiary border border-border-strong">Terminated</span>
+ <span className="text-xs font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-base text-text-tertiary border border-border-strong">Terminated</span>
  )}
  </div>
  <p className="text-xs text-text-secondary flex flex-wrap items-center gap-2 m-0">
@@ -292,10 +292,10 @@ function FixtureVendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
  <div className="mt-3 flex items-center gap-4 text-xs" aria-label={`Inherent risk ${vendor.inherentRisk}, residual risk ${vendor.residualRisk}`}>
  <div className="flex items-center gap-1.5">
  <span className="text-text-tertiary font-medium">Inherent:</span>
- <span className="font-bold text-text-primary tabular-nums">{vendor.inherentRisk}</span>
+ <span className="font-semibold text-text-primary tabular-nums">{vendor.inherentRisk}</span>
  <span className="text-text-tertiary">→</span>
  <span className="text-text-tertiary font-medium">Residual:</span>
- <span className="font-bold text-info tabular-nums">{vendor.residualRisk}</span>
+ <span className="font-semibold text-info tabular-nums">{vendor.residualRisk}</span>
  </div>
  <div className="flex-1 max-w-[200px] h-1.5 rounded-full bg-base border border-border overflow-hidden" aria-hidden="true">
  <div className="h-full rounded-full bg-gradient-to-r from-risk-critical to-status-warning" style={{ width: `${vendor.inherentRisk}%` }} />
@@ -311,8 +311,8 @@ function FixtureVendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
  const contractEnd = vendor.contractEnd;
  if (!contractEnd) return null;
  const daysLeft = Math.ceil((new Date(contractEnd).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
- if (daysLeft < 0) return <span className="font-bold text-risk-critical uppercase text-[10px] tracking-wider">Expired</span>;
- if (daysLeft < 90) return <span className="font-bold text-status-warning uppercase text-[10px] tracking-wider">Renews in {daysLeft}d</span>;
+ if (daysLeft < 0) return <span className="font-semibold text-risk-critical uppercase text-xs tracking-wider">Expired</span>;
+ if (daysLeft < 90) return <span className="font-semibold text-status-warning uppercase text-xs tracking-wider">Renews in {daysLeft}d</span>;
  return null;
  })()}
  </div>
@@ -330,7 +330,7 @@ function FixtureVendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
  <ChevronDown size={14} strokeWidth={1.5} />
  </Button>
  {isActionsOpen && (
- <div role="menu" className="absolute right-0 mt-2 w-52 bg-surface border border-border-strong rounded-xl shadow-xl z-50 p-1.5 space-y-0.5 animate-in fade-in duration-150">
+ <div role="menu" className="absolute right-0 mt-2 w-52 bg-surface border border-border-strong rounded-md shadow-xl z-50 p-1.5 space-y-0.5 animate-in fade-in duration-150">
  <button role="menuitem" disabled={isTerminated} onClick={() => { setIsActionsOpen(false); navigateTo('evidence', { vendorName: vendor.name, openUpload: 'true', from: 'Vendor Profile' }); }} className="w-full text-left px-3 py-2 text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-surface-hover rounded-lg flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-text-secondary">
  <Upload size={14} strokeWidth={1.5} /> Upload Evidence
  </button>
@@ -372,7 +372,7 @@ function FixtureVendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
  <Card className="flex flex-col h-full shadow-sm">
  <CardHeader className="border-b border-border px-6 py-4">
- <CardTitle className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider">
+ <CardTitle className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider">
  <Server size={18} strokeWidth={1.5} className="text-text-secondary" />
  Dependent Systems & Data Scope
  </CardTitle>
@@ -381,8 +381,8 @@ function FixtureVendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
  {vendor.dependentSystems.map((sys, idx) => (
  <button type="button" key={idx} onClick={() => navigateTo('fourth-parties', { vendorId: vendor.id, vendorName: vendor.name })} className="w-full text-left p-3.5 rounded-lg border border-border bg-surface space-y-1 hover:border-info hover:shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-info cursor-pointer">
  <div className="flex items-center justify-between">
- <span className="text-sm font-bold text-text-primary">{sys.name}</span>
- <span className="text-[11px] font-mono font-semibold text-info bg-info/5 px-2 py-0.5 rounded border border-info/20">{sys.residency}</span>
+ <span className="text-sm font-semibold text-text-primary">{sys.name}</span>
+ <span className="text-xs font-mono font-semibold text-info bg-info/5 px-2 py-0.5 rounded border border-info/20">{sys.residency}</span>
  </div>
  <p className="text-xs text-text-secondary flex items-center gap-1.5 pt-0.5 m-0">
  <Lock size={12} strokeWidth={1.5} className="text-text-tertiary" />
@@ -398,7 +398,7 @@ function FixtureVendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
 
  <Card className="flex flex-col h-full shadow-sm">
  <CardHeader className="border-b border-border px-6 py-4">
- <CardTitle className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider">
+ <CardTitle className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider">
  <FileCheck size={18} strokeWidth={1.5} className="text-text-secondary" />
  Evidence & Artifact Verification
  </CardTitle>
@@ -407,10 +407,10 @@ function FixtureVendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
  {vendor.evidence.map((ev, idx) => (
  <button type="button" key={idx} onClick={() => navigateTo('evidence', { vendorName: vendor.name })} className="w-full text-left flex items-center justify-between p-3.5 rounded-lg border border-border bg-surface hover:border-info hover:shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-info cursor-pointer">
  <div>
- <h4 className="text-sm font-bold text-text-primary m-0">{ev.name}</h4>
+ <h4 className="text-sm font-semibold text-text-primary m-0">{ev.name}</h4>
  <p className="text-xs text-text-tertiary mt-0.5 m-0">{ev.date}</p>
  </div>
- <span className={`text-[10px] font-semibold uppercase px-2.5 py-1 rounded border ${ev.status === 'Expired' ? 'bg-risk-critical/10 text-risk-critical ' : 'bg-status-success/10 text-status-success '}`}>
+ <span className={`text-xs font-semibold uppercase px-2.5 py-1 rounded border ${ev.status === 'Expired' ? 'bg-risk-critical/10 text-risk-critical ' : 'bg-status-success/10 text-status-success '}`}>
  {ev.status}
  </span>
  </button>
@@ -426,7 +426,7 @@ function FixtureVendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
  <Card className="flex flex-col h-full shadow-sm">
  <CardHeader className="border-b border-border px-6 py-4">
- <CardTitle className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider">
+ <CardTitle className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider">
  <ShieldAlert size={18} strokeWidth={1.5} className="text-text-secondary" />
  Active Remediation Queue
  </CardTitle>
@@ -435,8 +435,8 @@ function FixtureVendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
  {vendor.remediation.map((rem, idx) => (
  <button type="button" key={idx} onClick={() => navigateTo('remediation', { vendorName: vendor.name })} className="w-full text-left p-3.5 rounded-lg border border-border bg-surface space-y-1.5 hover:border-info hover:shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-info cursor-pointer">
  <div className="flex items-start justify-between gap-2">
- <span className="text-sm font-bold text-text-primary">{rem.title}</span>
- <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded border bg-risk-critical/10 text-risk-critical shrink-0">
+ <span className="text-sm font-semibold text-text-primary">{rem.title}</span>
+ <span className="text-xs font-semibold uppercase px-2 py-0.5 rounded border bg-risk-critical/10 text-risk-critical shrink-0">
  {rem.aging}
  </span>
  </div>
@@ -451,7 +451,7 @@ function FixtureVendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
 
  <Card className="flex flex-col h-full shadow-sm">
  <CardHeader className="border-b border-border px-6 py-4">
- <CardTitle className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider">
+ <CardTitle className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider">
  <Gavel size={18} strokeWidth={1.5} className="text-text-secondary" />
  Governance Decision History
  </CardTitle>
@@ -460,8 +460,8 @@ function FixtureVendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
  {vendor.decisions.map((dec, idx) => (
  <button type="button" key={idx} onClick={() => navigateTo('decisions', { vendorName: vendor.name })} className="w-full text-left p-3.5 rounded-lg border border-border bg-surface space-y-1.5 hover:border-info hover:shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-info cursor-pointer">
  <div className="flex items-center justify-between">
- <span className="text-xs font-bold text-text-primary">{dec.action}</span>
- <span className="text-[11px] font-mono text-text-tertiary">{dec.date}</span>
+ <span className="text-xs font-semibold text-text-primary">{dec.action}</span>
+ <span className="text-xs font-mono text-text-tertiary">{dec.date}</span>
  </div>
  <p className="text-xs text-text-secondary m-0">Actor: <strong className="text-text-primary font-medium">{dec.actor}</strong></p>
  <p className="text-xs text-text-secondary italic m-0">"{dec.rationale}"</p>
@@ -476,11 +476,11 @@ function FixtureVendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
   <Dialog open={isOffboardOpen} onClose={() => setIsOffboardOpen(false)} title={`Offboard ${vendor.name}`} maxWidth="max-w-md">
  <div className="p-6 space-y-4">
  <div className="flex items-center gap-3">
- <div className="w-10 h-10 rounded-xl bg-risk-critical/10 border border-risk-critical/20 flex items-center justify-center text-risk-critical">
+ <div className="w-10 h-10 rounded-md bg-risk-critical/10 border border-risk-critical/20 flex items-center justify-center text-risk-critical">
  <UserX size={20} />
  </div>
  <div>
- <h2 className="text-base font-bold text-text-primary m-0">Offboard {vendor.name}?</h2>
+ <h2 className="text-base font-semibold text-text-primary m-0">Offboard {vendor.name}?</h2>
  <p className="text-xs text-text-secondary mt-0.5 m-0">This terminates the vendor relationship. Complete all steps.</p>
  </div>
  </div>
@@ -490,7 +490,7 @@ function FixtureVendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
  { key: 'dataDestroyed', label: 'Confirm data destruction', desc: 'Vendor confirms deletion of your data per DPA' },
  { key: 'contractsClosed', label: 'Close contracts & billing', desc: 'Terminate agreements and settle final invoices' },
  ].map((item) => (
- <label key={item.key} className="flex items-start gap-3 p-3 rounded-xl border border-border bg-base cursor-pointer hover:border-border-strong transition-colors">
+ <label key={item.key} className="flex items-start gap-3 p-3 rounded-md border border-border bg-base cursor-pointer hover:border-border-strong transition-colors">
  <input
  type="checkbox"
  checked={offboardChecklist[item.key as keyof typeof offboardChecklist]}
@@ -537,7 +537,7 @@ function FixtureVendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
   <Dialog open={isRemediationOpen} onClose={() => setIsRemediationOpen(false)} title={`Create Remediation — ${vendor.name}`} maxWidth="max-w-md">
  <div className="p-6 space-y-4">
  <div>
- <h2 className="text-base font-bold text-text-primary m-0">Create Remediation</h2>
+ <h2 className="text-base font-semibold text-text-primary m-0">Create Remediation</h2>
  <p className="text-xs text-text-secondary mt-1 m-0">Open a corrective action item for {vendor.name}. It appears here and in the Remediation tab immediately.</p>
  </div>
  <div>
@@ -599,7 +599,7 @@ function FixtureVendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
   <Dialog open={isDecisionOpen} onClose={() => setIsDecisionOpen(false)} title={`Create Decision — ${vendor.name}`} maxWidth="max-w-md">
  <div className="p-6 space-y-4">
  <div>
- <h2 className="text-base font-bold text-text-primary m-0">Create Decision</h2>
+ <h2 className="text-base font-semibold text-text-primary m-0">Create Decision</h2>
  <p className="text-xs text-text-secondary mt-1 m-0">Record a governance decision for {vendor.name}. It appears here and in the Decisions ledger immediately.</p>
  </div>
  <div>

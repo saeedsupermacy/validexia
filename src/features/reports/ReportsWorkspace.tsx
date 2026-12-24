@@ -1,7 +1,7 @@
 // src/features/reports/ReportsWorkspace.tsx
 import { useCallback, useEffect, useState } from 'react';
 import { BarChart2, Download, FileText, ShieldAlert } from 'lucide-react';
-import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Eyebrow, Skeleton, StatusBadge } from '../../shared/ui/core';
+import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, SectionLabel, Skeleton, StatusBadge } from '../../shared/ui/core';
 import { Input } from '../../shared/ui/forms';
 import { showToast } from '../../shared/ui/toast';
 import {
@@ -143,9 +143,9 @@ export function ReportsWorkspace() {
  && report.breakdowns.every((breakdown) => breakdown.rows.length === 0);
 
  return (
- <div className="space-y-6 max-w-7xl mx-auto pb-28 animate-in fade-in duration-300">
- <div className="border-b border-border pb-6">
- <Eyebrow>Governance</Eyebrow>
+ <div className="space-y-6 pb-28">
+ <div className="ledger-rule pb-4">
+ <SectionLabel>Governance</SectionLabel>
  <h1 className="text-page-title">Reporting</h1>
  <p className="text-body-secondary mt-1">
  Deterministic counts of records stored in this AI third-party risk management platform, each
@@ -199,7 +199,7 @@ export function ReportsWorkspace() {
  aria-pressed={slug === item.slug}
  className={`w-full text-left px-3.5 py-2.5 rounded-lg text-xs transition-all focus:outline-none focus:ring-2 focus:ring-info ${
  slug === item.slug
- ? 'bg-surface text-text-primary shadow-sm border border-border-strong font-bold'
+ ? 'bg-surface text-text-primary shadow-sm border border-border-strong font-semibold'
  : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'
  }`}
  >
@@ -313,7 +313,7 @@ export function ReportsWorkspace() {
  <>
  <Card className="shadow-sm">
  <CardHeader className="border-b border-border px-5 py-4 bg-surface-hover/20">
- <CardTitle className="text-base font-bold flex flex-wrap items-center gap-2">
+ <CardTitle className="text-base font-semibold flex flex-wrap items-center gap-2">
  {report.title} {coverageBadge(report.coverage)}
  </CardTitle>
  </CardHeader>
@@ -351,7 +351,7 @@ export function ReportsWorkspace() {
  <span className="text-xs font-semibold text-text-secondary">{metric.label}</span>
  {coverageBadge(metric.coverage)}
  </div>
- <div className="font-mono font-bold text-text-primary text-xl">
+ <div className="font-mono font-semibold text-text-primary text-xl">
  {metric.value === null ? 'UNAVAILABLE' : metric.value}
  {metric.percentage !== null && (
  <span className="text-sm text-text-secondary"> ({metric.percentage}%)</span>

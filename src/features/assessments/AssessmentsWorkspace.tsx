@@ -1,7 +1,7 @@
 // src/features/assessments/AssessmentsWorkspace.tsx
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ClipboardList, Search, ArrowRight } from 'lucide-react';
-import { Card, CardContent, Button, EmptyState, Eyebrow, CountUp } from '../../shared/ui/core';
+import { Card, CardContent, Button, EmptyState, SectionLabel, MetricValue } from '../../shared/ui/core';
 import { getNavParams, clearNavParams, navigateTo } from '../../shared/navigation';
 import { showToast } from '../../shared/ui/toast';
 import { DeepLinkBanner } from '../../shared/ui/DeepLinkBanner';
@@ -47,7 +47,7 @@ const STATUS_BADGE: Record<ApiAssessmentStatus, string> = {
 
 export function StatusBadge({ status }: { status: ApiAssessmentStatus }) {
  return (
- <span className={`px-3 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider w-fit ${STATUS_BADGE[status]}`}>
+ <span className={`px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider w-fit ${STATUS_BADGE[status]}`}>
  {status}
  </span>
  );
@@ -184,14 +184,14 @@ export function AssessmentsWorkspace() {
  const counts = assessments === null ? null : countByStatus(assessments);
 
  return (
- <div className="space-y-6 max-w-7xl mx-auto pb-28 animate-in fade-in duration-300">
+ <div className="space-y-6 pb-28">
  <div aria-live="polite" className="sr-only">
  {filtered.length} assessment records matched your filter criteria.
  </div>
 
- <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-border pb-6">
+ <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 ledger-rule pb-4">
  <div>
- <Eyebrow>Program</Eyebrow>
+ <SectionLabel>Program</SectionLabel>
  <h1 className="text-page-title">Assessment Portfolio</h1>
  {deepLink && (
  <div className="mt-3">
@@ -258,8 +258,8 @@ export function AssessmentsWorkspace() {
  ].map(card => (
  <Card key={card.label} className="shadow-sm border-border-subtle bg-surface">
  <CardContent className="!p-3 flex flex-col items-center justify-center text-center h-20">
- <span className="text-xl font-bold text-text-primary leading-tight"><CountUp value={card.value} /></span>
- <span className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary mt-1">{card.label}</span>
+ <span className="text-xl font-semibold text-text-primary leading-tight"><MetricValue value={card.value} /></span>
+ <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary mt-1">{card.label}</span>
  </CardContent>
  </Card>
  ))}
@@ -307,12 +307,12 @@ export function AssessmentsWorkspace() {
  <caption className="sr-only">Assessment records</caption>
  <thead className="text-label">
  <tr>
- <th scope="col" className="py-3 px-5 font-bold uppercase tracking-wider text-[11px]">Vendor</th>
- <th scope="col" className="py-3 px-4 font-bold uppercase tracking-wider text-[11px]">Assessment</th>
- <th scope="col" className="py-3 px-4 font-bold uppercase tracking-wider text-[11px]">Status</th>
- <th scope="col" className="py-3 px-4 font-bold uppercase tracking-wider text-[11px]">Created</th>
- <th scope="col" className="py-3 px-4 font-bold uppercase tracking-wider text-[11px]">Updated</th>
- <th scope="col" className="py-3 px-5 text-right font-bold uppercase tracking-wider text-[11px]"><span className="sr-only">Actions</span></th>
+ <th scope="col" className="py-3 px-5 font-semibold uppercase tracking-wider text-xs">Vendor</th>
+ <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Assessment</th>
+ <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Status</th>
+ <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Created</th>
+ <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Updated</th>
+ <th scope="col" className="py-3 px-5 text-right font-semibold uppercase tracking-wider text-xs"><span className="sr-only">Actions</span></th>
  </tr>
  </thead>
  <tbody className="bg-surface">
@@ -332,14 +332,14 @@ export function AssessmentsWorkspace() {
  className="hover:bg-surface-hover transition-colors cursor-pointer group focus:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-inset focus:ring-info"
  >
  <td className="py-4 px-5">
- <div className="font-bold text-text-primary flex items-center gap-2">
+ <div className="font-semibold text-text-primary flex items-center gap-2">
  <ClipboardList aria-hidden="true" size={16} className="text-text-tertiary shrink-0" />
  <span>{vendorDisplayName(assessment.vendorId, names)}</span>
  </div>
  </td>
  <td className="py-4 px-4">
  <div className="text-xs text-text-secondary font-mono">{shortId(assessment.id)}</div>
- <div className="text-[11px] text-text-tertiary mt-0.5">Created by {userLabel(assessment.createdByUserId)}</div>
+ <div className="text-xs text-text-tertiary mt-0.5">Created by {userLabel(assessment.createdByUserId)}</div>
  </td>
  <td className="py-4 px-4">
  <StatusBadge status={assessment.status} />
@@ -384,7 +384,7 @@ export function AssessmentsWorkspace() {
  <Dialog open={isLaunchOpen} onClose={() => setIsLaunchOpen(false)} title="Launch Assessment" maxWidth="max-w-md">
  <div className="p-6 space-y-5">
  <div>
- <h2 id="launch-title" className="text-base font-bold text-text-primary m-0">Launch Assessment</h2>
+ <h2 id="launch-title" className="text-base font-semibold text-text-primary m-0">Launch Assessment</h2>
  <p className="text-sm text-text-secondary mt-1">Creates a new assessment in Draft status for one of this tenant's vendors. Claims and findings are recorded on the assessment afterwards; nothing is sent anywhere by this action.</p>
  </div>
  <div className="space-y-4">

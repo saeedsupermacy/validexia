@@ -1,7 +1,7 @@
 // src/features/access-grants/AccessGrantsWorkspace.tsx
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Eye, KeyRound, Plus } from 'lucide-react';
-import { Badge, Button, Card, EmptyState, Eyebrow, StatusBadge } from '../../shared/ui/core';
+import { Badge, Button, Card, EmptyState, SectionLabel, StatusBadge } from '../../shared/ui/core';
 import { Textarea } from '../../shared/ui/forms';
 import { Dialog } from '../../shared/ui/Dialog';
 import { TableSkeleton } from '../../shared/ui/loading';
@@ -207,7 +207,7 @@ export function AccessGrantsWorkspace() {
  <div>
  <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
  <div>
- <Eyebrow>Program</Eyebrow>
+ <SectionLabel>Program</SectionLabel>
  <h1 className="text-xl font-semibold text-text-primary tracking-tight m-0">Access Grants</h1>
  <p className="text-sm text-text-secondary mt-1 m-0 max-w-xl">
  Which vendors can access which of your internal systems, at what privilege, and whether
@@ -435,7 +435,7 @@ function GrantFormDialog({
  {mode === 'discovery' ? 'Record a discovered grant' : 'Record an access grant'}
  </h2>
 
- <div className="mt-4 inline-flex items-center gap-1 p-1 bg-surface-hover/50 border border-border rounded-xl" role="tablist" aria-label="Grant kind">
+ <div className="mt-4 inline-flex items-center gap-1 p-1 bg-surface-hover/50 border border-border rounded-md" role="tablist" aria-label="Grant kind">
  <button type="button" role="tab" aria-selected={mode === 'create'} onClick={() => setMode('create')} className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all focus:outline-none focus:ring-2 focus:ring-info ${mode === 'create' ? 'bg-surface text-text-primary shadow-sm ring-1 ring-border' : 'text-text-secondary hover:text-text-primary'}`}>
  New grant
  </button>

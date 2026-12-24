@@ -66,7 +66,7 @@ export function RemediationHealthCard() {
  </p>
  </div>
  <div className="flex items-center gap-1.5 text-xs font-mono bg-base px-2.5 py-1 rounded border border-border self-start sm:self-auto">
- <span className="text-risk-critical font-bold">{breachedCount} Breached</span>
+ <span className="text-risk-critical font-semibold">{breachedCount} Breached</span>
  <span className="text-text-tertiary">/ {openCount} Open</span>
  </div>
  </div>
@@ -75,11 +75,11 @@ export function RemediationHealthCard() {
  <CardContent className="p-6 flex-1 flex flex-col justify-between space-y-6">
  
  <div>
- <div className="flex justify-between text-xs font-bold mb-1">
+ <div className="flex justify-between text-xs font-semibold mb-1">
  <span className="text-text-secondary uppercase tracking-wider">Vulnerability Aging Distribution</span>
  <span className="text-text-tertiary font-normal">SLA Threshold: 90 Days</span>
  </div>
- <p className="text-[11px] text-text-tertiary mb-2">How long open issues have waited for a fix — older boxes are closer to (or past) their deadline. Click a box to see those items.</p>
+ <p className="text-xs text-text-tertiary mb-2">How long open issues have waited for a fix — older boxes are closer to (or past) their deadline. Click a box to see those items.</p>
  <div className="grid grid-cols-4 gap-2.5">
  {agingBuckets.map((b, i) => {
  const styles = [
@@ -96,8 +96,8 @@ export function RemediationHealthCard() {
  className={`border rounded-lg p-3 text-center transition-all hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-info ${styles}`}
  aria-label={`${b.count} items aging ${b.label}. View in remediation.`}
  >
- <span className={`text-xl font-bold tabular-nums ${styles.split(' ').pop()}`}>{b.count}</span>
- <span className="block text-[10px] uppercase tracking-wider font-semibold mt-1 opacity-80">{b.label}</span>
+ <span className={`text-xl font-semibold tabular-nums ${styles.split(' ').pop()}`}>{b.count}</span>
+ <span className="block text-xs uppercase tracking-wider font-semibold mt-1 opacity-80">{b.label}</span>
  </button>
  );
  })}
@@ -109,7 +109,7 @@ export function RemediationHealthCard() {
  <h3 className="text-xs font-semibold uppercase tracking-wider text-text-secondary m-0">
  Critical Action Queue
  </h3>
- <span className="text-[11px] text-text-tertiary">Workflow navigation path</span>
+ <span className="text-xs text-text-tertiary">Workflow navigation path</span>
  </div>
 
  <div className="space-y-2.5">
@@ -122,11 +122,11 @@ export function RemediationHealthCard() {
  <button 
  type="button"
  onClick={() => handleItemClick(item, 'item')}
- className="text-left text-sm font-bold text-text-primary group-hover:text-info transition-colors leading-snug focus:outline-none focus:ring-2 focus:ring-info rounded"
+ className="text-left text-sm font-semibold text-text-primary group-hover:text-info transition-colors leading-snug focus:outline-none focus:ring-2 focus:ring-info rounded"
  >
  {item.title}
  </button>
- <span className={`text-[10px] font-semibold uppercase px-2 py-0.5 rounded border shrink-0 ${
+ <span className={`text-xs font-semibold uppercase px-2 py-0.5 rounded border shrink-0 ${
  item.severity === 'critical' ? 'bg-risk-critical/10 text-risk-critical ' : 'bg-status-warning/10 text-status-warning '
  }`}>
  {item.dueDate}
@@ -145,7 +145,7 @@ export function RemediationHealthCard() {
  <button 
  type="button"
  onClick={() => handleItemClick(item, 'vendor')}
- className="text-info hover:underline font-semibold px-1.5 py-0.5 rounded bg-info/5 border border-info/20 text-[11px] focus:outline-none focus:ring-2 focus:ring-info"
+ className="text-info hover:underline font-semibold px-1.5 py-0.5 rounded bg-info/5 border border-info/20 text-xs focus:outline-none focus:ring-2 focus:ring-info"
  title="Jump to Vendor Profile"
  >
  {item.vendorName}
@@ -156,7 +156,7 @@ export function RemediationHealthCard() {
  <button 
  type="button"
  onClick={() => handleItemClick(item, 'finding')}
- className="text-info hover:underline font-semibold px-1.5 py-0.5 rounded bg-info/5 border border-info/20 text-[11px] focus:outline-none focus:ring-2 focus:ring-info"
+ className="text-info hover:underline font-semibold px-1.5 py-0.5 rounded bg-info/5 border border-info/20 text-xs focus:outline-none focus:ring-2 focus:ring-info"
  title="Inspect underlying evidence finding"
  >
  Finding Audit
@@ -176,7 +176,7 @@ export function RemediationHealthCard() {
  <button 
  type="button"
  onClick={() => navigateTo('remediation')}
- className="font-bold text-info hover:underline inline-flex items-center gap-1 focus:outline-none focus:ring-2 focus:ring-info rounded px-1"
+ className="font-semibold text-info hover:underline inline-flex items-center gap-1 focus:outline-none focus:ring-2 focus:ring-info rounded px-1"
  >
  <span>View all {openCount}</span>
  <ArrowRight aria-hidden="true" size={13} strokeWidth={2} />

@@ -113,7 +113,7 @@ export function DocumentEvidenceSection({
  return (
  <Card className="shadow-sm">
  <CardHeader className="border-b border-border px-6 py-4 flex items-center justify-between">
- <CardTitle className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider">
+ <CardTitle className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider">
  <FileText aria-hidden="true" size={16} strokeWidth={1.5} />
  Document evidence
  </CardTitle>

@@ -145,12 +145,12 @@ export function VendorPortalWorkspace() {
       {/* Page title for accessibility — breadcrumb is hidden on mobile */}
       <h1 className="text-page-title">Vendor Portal</h1>
       {/* Vendor context banner */}
-      <div className="bg-info/5 border border-info/20 rounded-xl px-4 py-3 flex items-center justify-between">
+      <div className="bg-info/5 border border-info/20 rounded-md px-4 py-3 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Building2 size={18} className="text-info" />
           <div>
             <p className="text-xs text-text-tertiary m-0">Viewing portal as</p>
-            <p className="text-sm font-bold text-text-primary m-0">{vendor.name}</p>
+            <p className="text-sm font-semibold text-text-primary m-0">{vendor.name}</p>
           </div>
         </div>
         <select
@@ -168,11 +168,11 @@ export function VendorPortalWorkspace() {
         <Card>
           <CardContent className="p-5">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-info/10 border border-info/20 flex items-center justify-center text-info">
+              <div className="w-10 h-10 rounded-md bg-info/10 border border-info/20 flex items-center justify-center text-info">
                 <ShieldCheck size={20} />
               </div>
               <div>
-                <p className="text-2xl font-bold text-text-primary m-0">{vendor.assessmentStatus}</p>
+                <p className="text-2xl font-semibold text-text-primary m-0">{vendor.assessmentStatus}</p>
                 <p className="text-xs text-text-tertiary m-0">Assessment status</p>
               </div>
             </div>
@@ -181,11 +181,11 @@ export function VendorPortalWorkspace() {
         <Card>
           <CardContent className="p-5">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-status-warning/10 border border-status-warning/20 flex items-center justify-center text-status-warning">
+              <div className="w-10 h-10 rounded-md bg-status-warning/10 border border-status-warning/20 flex items-center justify-center text-status-warning">
                 <Clock size={20} />
               </div>
               <div>
-                <p className="text-2xl font-bold text-text-primary m-0 tabular-nums">{pendingCount}</p>
+                <p className="text-2xl font-semibold text-text-primary m-0 tabular-nums">{pendingCount}</p>
                 <p className="text-xs text-text-tertiary m-0">Pending requests</p>
               </div>
             </div>
@@ -194,11 +194,11 @@ export function VendorPortalWorkspace() {
         <Card>
           <CardContent className="p-5">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-status-success/10 border border-status-success/20 flex items-center justify-center text-status-success">
+              <div className="w-10 h-10 rounded-md bg-status-success/10 border border-status-success/20 flex items-center justify-center text-status-success">
                 <FileCheck size={20} />
               </div>
               <div>
-                <p className="text-2xl font-bold text-text-primary m-0 tabular-nums">{docs.filter(d => d.status === 'Verified').length}</p>
+                <p className="text-2xl font-semibold text-text-primary m-0 tabular-nums">{docs.filter(d => d.status === 'Verified').length}</p>
                 <p className="text-xs text-text-tertiary m-0">Verified documents</p>
               </div>
             </div>
@@ -210,27 +210,27 @@ export function VendorPortalWorkspace() {
         {/* Pending requests */}
         <Card>
           <CardHeader className="border-b border-border px-6 py-4">
-            <CardTitle className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider">
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider">
               <ClipboardList size={18} className="text-text-secondary" />
               Action Required
             </CardTitle>
           </CardHeader>
           <CardContent className="p-6 space-y-3">
             {requests.map(req => (
-              <div key={req.id} className="p-4 rounded-xl border border-border bg-base space-y-2">
+              <div key={req.id} className="p-4 rounded-md border border-border bg-base space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="text-sm font-bold text-text-primary m-0">{req.title}</p>
+                    <p className="text-sm font-semibold text-text-primary m-0">{req.title}</p>
                     <p className="text-xs text-text-tertiary mt-0.5 m-0">
                       {req.type === 'questionnaire' ? 'Questionnaire' : 'Evidence upload'} • Due {req.due}
                       {req.framework && ` • ${req.framework}`}
                     </p>
                   </div>
                   {req.status === 'submitted'
-                    ? <span className="flex items-center gap-1 text-[11px] font-bold uppercase text-status-success"><CheckCircle2 size={14} /> Submitted</span>
+                    ? <span className="flex items-center gap-1 text-xs font-semibold uppercase text-status-success"><CheckCircle2 size={14} /> Submitted</span>
                     : req.status === 'in-progress'
-                      ? <span className="flex items-center gap-1 text-[11px] font-bold uppercase text-info"><Clock size={14} /> In progress</span>
-                      : <span className="flex items-center gap-1 text-[11px] font-bold uppercase text-status-warning"><AlertCircle size={14} /> Pending</span>
+                      ? <span className="flex items-center gap-1 text-xs font-semibold uppercase text-info"><Clock size={14} /> In progress</span>
+                      : <span className="flex items-center gap-1 text-xs font-semibold uppercase text-status-warning"><AlertCircle size={14} /> Pending</span>
                   }
                 </div>
                 {req.status !== 'submitted' ? (
@@ -255,7 +255,7 @@ export function VendorPortalWorkspace() {
         {/* Document vault */}
         <Card>
           <CardHeader className="border-b border-border px-6 py-4">
-            <CardTitle className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider">
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider">
               <FileCheck size={18} className="text-text-secondary" />
               Your Document Vault
             </CardTitle>
@@ -264,10 +264,10 @@ export function VendorPortalWorkspace() {
             {docs.map((doc, idx) => (
               <div key={idx} className="flex items-center justify-between p-3.5 rounded-lg border border-border bg-surface">
                 <div>
-                  <p className="text-sm font-bold text-text-primary m-0">{doc.name}</p>
+                  <p className="text-sm font-semibold text-text-primary m-0">{doc.name}</p>
                   <p className="text-xs text-text-tertiary mt-0.5 m-0">{doc.type} • Uploaded {doc.uploaded}</p>
                 </div>
-                <span className={`text-[10px] font-semibold uppercase px-2.5 py-1 rounded border ${
+                <span className={`text-xs font-semibold uppercase px-2.5 py-1 rounded border ${
                   doc.status === 'Verified' ? 'bg-status-success/10 text-status-success border-status-success/20'
                   : doc.status === 'Expired' ? 'bg-risk-critical/10 text-risk-critical border-risk-critical/20'
                   : 'bg-status-warning/10 text-status-warning border-status-warning/20'
@@ -289,7 +289,7 @@ export function VendorPortalWorkspace() {
       {/* Messages */}
       <Card>
         <CardHeader className="border-b border-border px-6 py-4">
-          <CardTitle className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider">
+          <CardTitle className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider">
             <MessageSquare size={18} className="text-text-secondary" />
             Messages with Your Assessor
           </CardTitle>
@@ -298,12 +298,12 @@ export function VendorPortalWorkspace() {
           <div className="space-y-3 max-h-64 overflow-y-auto">
             {messages.map((msg, idx) => (
               <div key={idx} className={`flex ${msg.mine ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[75%] p-3 rounded-xl ${msg.mine ? 'bg-info text-white' : 'bg-base border border-border'}`}>
-                  <p className={`text-[11px] font-semibold mb-1 ${msg.mine ? 'text-white/80' : 'text-text-tertiary'}`}>
+                <div className={`max-w-[75%] p-3 rounded-md ${msg.mine ? 'bg-info text-white' : 'bg-base border border-border'}`}>
+                  <p className={`text-xs font-semibold mb-1 ${msg.mine ? 'text-white/80' : 'text-text-tertiary'}`}>
                     {msg.from} • {msg.role}
                   </p>
                   <p className={`text-sm m-0 ${msg.mine ? 'text-white' : 'text-text-primary'}`}>{msg.text}</p>
-                  <p className={`text-[10px] mt-1 m-0 ${msg.mine ? 'text-white/60' : 'text-text-tertiary'}`}>{msg.time}</p>
+                  <p className={`text-xs mt-1 m-0 ${msg.mine ? 'text-white/60' : 'text-text-tertiary'}`}>{msg.time}</p>
                 </div>
               </div>
             ))}
@@ -331,11 +331,11 @@ export function VendorPortalWorkspace() {
       {/* Questionnaire modal */}
       {openQuestionnaireId && createPortal(
         <div role="dialog" aria-modal="true" aria-labelledby="questionnaire-title" className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4 animate-in fade-in duration-200" onClick={closeQuestionnaire}>
-          <div className="bg-surface rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.5)]" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-surface rounded-md max-w-lg w-full p-6 space-y-5 shadow-none dark:shadow-none" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-text-tertiary">Questionnaire</p>
-                <h2 id="questionnaire-title" className="text-base font-bold text-text-primary mt-1 m-0">
+                <p className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">Questionnaire</p>
+                <h2 id="questionnaire-title" className="text-base font-semibold text-text-primary mt-1 m-0">
                   {requests.find(r => r.id === openQuestionnaireId)?.title}
                 </h2>
               </div>

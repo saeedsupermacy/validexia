@@ -93,7 +93,7 @@ export function EvidenceHealthCard() {
  <CardContent className="p-6 flex-1 flex flex-col justify-between space-y-6">
  
  <div className="space-y-3">
- <div className="flex justify-between text-xs font-bold">
+ <div className="flex justify-between text-xs font-semibold">
  <span className="text-text-secondary uppercase tracking-wider">Decision Confidence Ratio</span>
  <span className="text-text-primary tabular-nums">{sufficientPct}% Sufficient</span>
  </div>
@@ -146,7 +146,7 @@ export function EvidenceHealthCard() {
  </div>
  <div className="min-w-0">
  <div className="flex items-center gap-2">
- <p className="text-sm font-bold text-text-primary group-hover:text-info transition-colors m-0">
+ <p className="text-sm font-semibold text-text-primary group-hover:text-info transition-colors m-0">
  {item.count} vendors have {item.label.toLowerCase()}
  </p>
  </div>

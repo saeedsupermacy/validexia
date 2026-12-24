@@ -116,7 +116,7 @@ export function ConcentrationSection({ refreshKey }: { refreshKey: number }) {
  <div className="space-y-6">
  <Card>
  <CardHeader className="border-b border-border px-6 py-4">
- <CardTitle className="text-sm font-bold uppercase tracking-wider">
+ <CardTitle className="text-sm font-semibold uppercase tracking-wider">
  Dependency impact &amp; concentration
  </CardTitle>
  <p className="text-xs text-text-secondary m-0 mt-1 max-w-3xl">
@@ -130,7 +130,7 @@ export function ConcentrationSection({ refreshKey }: { refreshKey: number }) {
  {loading && !result && <TableSkeleton />}
  {error && !result && (
  <div role="alert" className="space-y-2">
- <p className="text-sm font-bold text-text-primary m-0">
+ <p className="text-sm font-semibold text-text-primary m-0">
  {error.status === 401 || error.status === 403
  ? 'You do not have permission to view concentration data'
  : 'Concentration data could not be loaded'}
@@ -165,10 +165,10 @@ export function ConcentrationSection({ refreshKey }: { refreshKey: number }) {
  ] as [string, number][]
  ).map(([label, value]) => (
  <div key={label} className="rounded-lg border border-border bg-surface p-4">
- <p className="text-[11px] font-semibold uppercase tracking-wider text-text-tertiary m-0">
+ <p className="text-xs font-semibold uppercase tracking-wider text-text-tertiary m-0">
  {label}
  </p>
- <p className="text-2xl font-bold text-text-primary m-0 mt-1">{value}</p>
+ <p className="text-2xl font-semibold text-text-primary m-0 mt-1">{value}</p>
  </div>
  ))}
  </div>
@@ -261,9 +261,9 @@ export function ConcentrationSection({ refreshKey }: { refreshKey: number }) {
  className="rounded-lg border border-border bg-surface p-3.5 space-y-2"
  >
  <div className="flex flex-wrap items-center justify-between gap-2">
- <p className="text-sm font-bold text-text-primary m-0">
+ <p className="text-sm font-semibold text-text-primary m-0">
  {entry.name}{' '}
- <span className="text-[11px] font-semibold text-text-secondary">
+ <span className="text-xs font-semibold text-text-secondary">
  {PARTY_TYPE_LABELS[entry.partyType] ?? entry.partyType} · Entity{' '}
  {statusLabel(entry.status).toLowerCase()}
  </span>
@@ -342,7 +342,7 @@ export function ConcentrationSection({ refreshKey }: { refreshKey: number }) {
  {impact && (
  <Card>
  <CardHeader className="border-b border-border px-6 py-4 flex items-center justify-between">
- <CardTitle className="text-sm font-bold uppercase tracking-wider">
+ <CardTitle className="text-sm font-semibold uppercase tracking-wider">
  {impact.entry.name} — impact detail
  </CardTitle>
  <Button
@@ -360,7 +360,7 @@ export function ConcentrationSection({ refreshKey }: { refreshKey: number }) {
  <p className="text-sm text-text-secondary m-0">{impact.explanation}</p>
 
  <div>
- <h3 className="text-xs font-bold uppercase tracking-wider text-text-tertiary">
+ <h3 className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">
  Confirmed vendors (direct relationship claims)
  </h3>
  {impact.entry.confirmedVendors.length === 0 && (
@@ -395,7 +395,7 @@ export function ConcentrationSection({ refreshKey }: { refreshKey: number }) {
  </div>
 
  <div>
- <h3 className="text-xs font-bold uppercase tracking-wider text-text-tertiary">
+ <h3 className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">
  Confirmed arrangements (association claims)
  </h3>
  {impact.confirmedArrangements.length === 0 && (
@@ -410,9 +410,9 @@ export function ConcentrationSection({ refreshKey }: { refreshKey: number }) {
  className="rounded-lg border border-border bg-surface p-3.5 space-y-1 mb-2"
  >
  <div className="flex flex-wrap items-center justify-between gap-2">
- <p className="text-sm font-bold text-text-primary m-0">
+ <p className="text-sm font-semibold text-text-primary m-0">
  {arrangement.serviceName}{' '}
- <span className="text-[11px] font-semibold text-text-secondary">
+ <span className="text-xs font-semibold text-text-secondary">
  {arrangement.materiality} · {arrangement.arrangementStatus} · via{' '}
  {arrangement.vendorName}
  </span>
@@ -442,7 +442,7 @@ export function ConcentrationSection({ refreshKey }: { refreshKey: number }) {
  </div>
 
  <div>
- <h3 className="text-xs font-bold uppercase tracking-wider text-text-tertiary">
+ <h3 className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">
  Vendor-associated system context
  </h3>
  <p className="text-xs text-text-secondary m-0">{impact.systemContextExplanation}</p>
@@ -474,7 +474,7 @@ export function ConcentrationSection({ refreshKey }: { refreshKey: number }) {
  </div>
 
  <div>
- <h3 className="text-xs font-bold uppercase tracking-wider text-text-tertiary">
+ <h3 className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">
  Missing information
  </h3>
  {impact.missingInfo.notes.length === 0 && (

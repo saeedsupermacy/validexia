@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { 
  FileCheck, Search, Download, Plus, SlidersHorizontal, RotateCcw, FileSearch
 , X} from 'lucide-react';
-import { Card, CardContent, Button, EmptyState, Eyebrow} from '../../shared/ui/core';
+import { Card, CardContent, Button, EmptyState, SectionLabel} from '../../shared/ui/core';
 import { NetworkErrorBanner, PermissionErrorModal, ExpiredSessionModal } from '../../shared/ui/ErrorStates';
 import { navigateTo, getNavParams, clearNavParams } from '../../shared/navigation';
 import { Dialog } from '../../shared/ui/Dialog';
@@ -179,13 +179,13 @@ export function EvidenceWorkspace() {
  const getStatusBadge = (status: EvidenceStatus) => {
  switch (status) {
  case 'Verified':
- return <span className="px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-status-success/10 text-status-success ">Verified</span>;
+ return <span className="px-2 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-status-success/10 text-status-success ">Verified</span>;
  case 'Expiring':
- return <span className="px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-status-warning/10 text-status-warning ">Expiring</span>;
+ return <span className="px-2 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-status-warning/10 text-status-warning ">Expiring</span>;
  case 'Expired':
- return <span className="px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-risk-critical/10 text-risk-critical ">Expired</span>;
+ return <span className="px-2 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-risk-critical/10 text-risk-critical ">Expired</span>;
  case 'Awaiting Review':
- return <span className="px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-info/10 text-info">Awaiting Review</span>;
+ return <span className="px-2 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-info/10 text-info">Awaiting Review</span>;
  }
  };
 
@@ -198,7 +198,7 @@ export function EvidenceWorkspace() {
  };
 
  return (
- <div className="space-y-6 max-w-7xl mx-auto pb-28 animate-in fade-in duration-300">
+ <div className="space-y-6 pb-28">
  
  <div aria-live="polite" className="sr-only">
  Evidence and compliance assurance workspace loaded. {filteredEvidence.length} artifacts match your current filters.
@@ -208,9 +208,9 @@ export function EvidenceWorkspace() {
  {showPermissionModal && <PermissionErrorModal onClose={() => setShowPermissionModal(false)} />}
  {showSessionExpired && <ExpiredSessionModal onReauth={() => setShowSessionExpired(false)} />}
 
- <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-border pb-6">
+ <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 ledger-rule pb-4">
  <div>
- <Eyebrow>Program</Eyebrow>
+ <SectionLabel>Program</SectionLabel>
  <h1 className="text-page-title">Evidence & Compliance Assurance</h1>
  {deepLink && (
  <div className="mt-3">
@@ -271,14 +271,14 @@ export function EvidenceWorkspace() {
  <SlidersHorizontal aria-hidden="true" size={14} />
  <span>Filter</span>
  {activeFilterCount > 0 && (
- <span className="w-5 h-5 rounded-full bg-surface text-text-primary text-[10px] font-bold flex items-center justify-center ml-0.5">
+ <span className="w-5 h-5 rounded-full bg-surface text-text-primary text-xs font-semibold flex items-center justify-center ml-0.5">
  {activeFilterCount}
  </span>
  )}
  </Button>
 
  {isFilterOpen && (
- <div className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-80 sm:w-96 bg-surface border border-border-strong rounded-xl shadow-2xl z-50 p-4 space-y-4 animate-in fade-in duration-150">
+ <div className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-80 sm:w-96 bg-surface border border-border-strong rounded-md shadow-2xl z-50 p-4 space-y-4 animate-in fade-in duration-150">
  <div className="flex items-center justify-between border-b border-border pb-3">
  <span className="text-xs font-semibold uppercase tracking-wider text-text-primary">Filter Evidence Hub</span>
  <button 
@@ -297,7 +297,7 @@ export function EvidenceWorkspace() {
  </div>
 
  <div className="space-y-1.5">
- <label htmlFor="evidenceVendorSelect" className="text-[11px] font-bold uppercase tracking-wider text-text-tertiary block">Vendor</label>
+ <label htmlFor="evidenceVendorSelect" className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block">Vendor</label>
  <select
  id="evidenceVendorSelect"
  value={vendorFilter}
@@ -312,7 +312,7 @@ export function EvidenceWorkspace() {
  </div>
 
  <div className="space-y-1.5">
- <label htmlFor="evidenceTypeSelect" className="text-[11px] font-bold uppercase tracking-wider text-text-tertiary block">Evidence Type</label>
+ <label htmlFor="evidenceTypeSelect" className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block">Evidence Type</label>
  <select
  id="evidenceTypeSelect"
  value={typeFilter}
@@ -329,7 +329,7 @@ export function EvidenceWorkspace() {
  </div>
 
  <div className="space-y-1.5">
- <label htmlFor="evidenceStatusSelect" className="text-[11px] font-bold uppercase tracking-wider text-text-tertiary block">Status</label>
+ <label htmlFor="evidenceStatusSelect" className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block">Status</label>
  <select
  id="evidenceStatusSelect"
  value={statusFilter}
@@ -345,7 +345,7 @@ export function EvidenceWorkspace() {
  </div>
 
  <div className="space-y-1.5">
- <label htmlFor="evidenceConfidenceSelect" className="text-[11px] font-bold uppercase tracking-wider text-text-tertiary block">Confidence</label>
+ <label htmlFor="evidenceConfidenceSelect" className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block">Confidence</label>
  <select
  id="evidenceConfidenceSelect"
  value={confidenceFilter}
@@ -360,7 +360,7 @@ export function EvidenceWorkspace() {
  </div>
 
  <div className="space-y-1.5">
- <label htmlFor="evidenceOwnerSelect" className="text-[11px] font-bold uppercase tracking-wider text-text-tertiary block">Owner</label>
+ <label htmlFor="evidenceOwnerSelect" className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block">Owner</label>
  <select
  id="evidenceOwnerSelect"
  value={ownerFilter}
@@ -385,7 +385,7 @@ export function EvidenceWorkspace() {
  </div>
 
  <div className="flex items-center gap-4 text-xs text-text-secondary font-mono">
- <span>Showing <strong className="text-text-primary font-bold">{filteredEvidence.length}</strong> of {records.length} artifacts</span>
+ <span>Showing <strong className="text-text-primary font-semibold">{filteredEvidence.length}</strong> of {records.length} artifacts</span>
  </div>
  </div>
  </CardContent>
@@ -398,13 +398,13 @@ export function EvidenceWorkspace() {
  <caption className="sr-only">Evidence and Compliance Assurance Vault Records</caption>
  <thead className="bg-surface-hover border-b border-border text-label">
  <tr>
- <th scope="col" className="py-3 px-5 font-bold uppercase tracking-wider text-[11px]">Artifact & Vendor</th>
- <th scope="col" className="py-3 px-4 font-bold uppercase tracking-wider text-[11px]">Type / Source</th>
- <th scope="col" className="py-3 px-4 font-bold uppercase tracking-wider text-[11px]">Control Mapping</th>
- <th scope="col" className="py-3 px-4 font-bold uppercase tracking-wider text-[11px]">Status & Expiration</th>
- <th scope="col" className="py-3 px-4 font-bold uppercase tracking-wider text-[11px]">Confidence</th>
- <th scope="col" className="py-3 px-4 font-bold uppercase tracking-wider text-[11px]">Findings</th>
- <th scope="col" className="py-3 px-5 font-bold uppercase tracking-wider text-[11px]">Citation Ref</th>
+ <th scope="col" className="py-3 px-5 font-semibold uppercase tracking-wider text-xs">Artifact & Vendor</th>
+ <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Type / Source</th>
+ <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Control Mapping</th>
+ <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Status & Expiration</th>
+ <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Confidence</th>
+ <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Findings</th>
+ <th scope="col" className="py-3 px-5 font-semibold uppercase tracking-wider text-xs">Citation Ref</th>
  </tr>
  </thead>
  <tbody className="divide-y divide-border-subtle bg-surface">
@@ -428,20 +428,20 @@ export function EvidenceWorkspace() {
  tabIndex={0}
  role="button"
  aria-label={`Inspect evidence artifact ${ev.artifactName}`}
- className={`hover:bg-surface-hover transition-colors cursor-pointer group focus:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-inset focus:ring-info ${isHighlighted ? 'bg-info/10 shadow-[inset_3px_0_0_0_var(--color-info)]' : ''}`}
+ className={`hover:bg-surface-hover transition-colors cursor-pointer group focus:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-inset focus:ring-info ${isHighlighted ? 'bg-info/10 shadow-none' : ''}`}
  >
  <td className="py-3.5 px-5">
- <div className="font-bold text-text-primary group-hover:text-info transition-colors">
+ <div className="font-semibold text-text-primary group-hover:text-info transition-colors">
  {ev.artifactName}
  </div>
- <div className="text-[11px] text-text-tertiary mt-0.5">
+ <div className="text-xs text-text-tertiary mt-0.5">
  {ev.vendorName} • <span className="font-semibold text-text-secondary">Owner: {ev.owner}</span>
  </div>
  </td>
 
  <td className="py-3.5 px-4">
  <span className="text-xs font-semibold text-text-secondary block">{ev.evidenceType}</span>
- <span className="text-[10px] text-text-tertiary font-mono">{ev.source}</span>
+ <span className="text-xs text-text-tertiary font-mono">{ev.source}</span>
  </td>
 
  <td className="py-3.5 px-4">
@@ -454,7 +454,7 @@ export function EvidenceWorkspace() {
  <div className="flex items-center gap-2">
  {getStatusBadge(ev.status)}
  </div>
- <span className="text-[11px] font-mono text-text-tertiary mt-1 block">Exp: {ev.expirationDate}</span>
+ <span className="text-xs font-mono text-text-tertiary mt-1 block">Exp: {ev.expirationDate}</span>
  </td>
 
  <td className="py-3.5 px-4 text-xs">
@@ -462,19 +462,19 @@ export function EvidenceWorkspace() {
  </td>
 
  <td className="py-3.5 px-4">
- <span className={`text-xs font-bold px-2 py-0.5 rounded ${
+ <span className={`text-xs font-semibold px-2 py-0.5 rounded ${
  ev.findingsCount > 0 ? 'bg-risk-critical/10 text-risk-critical' : 'text-text-tertiary'
  }`}>
  {ev.findingsCount} findings
  </span>
  </td>
 
- <td className="py-3.5 px-5 font-mono text-xs text-info font-bold">
+ <td className="py-3.5 px-5 font-mono text-xs text-info font-semibold">
  <div className="flex items-center justify-between gap-4">
  <span>{ev.citationRef}</span>
  <button 
  type="button"
- className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-accent bg-accent-muted hover:bg-accent-muted rounded-md transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-info "
+ className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-accent bg-accent-muted hover:bg-accent-muted rounded-md transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-info "
  onClick={(e) => {
  e.stopPropagation();
  navigateTo('ai-playground', { vendorName: ev.vendorName });
@@ -508,10 +508,10 @@ export function EvidenceWorkspace() {
 
  {selectedEvidence && createPortal(
  <div role="dialog" aria-modal="true" aria-labelledby="evidence-title" className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4 animate-in fade-in duration-200" onClick={() => setSelectedEvidence(null)}>
- <div className="bg-surface rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.5)]" onClick={(e) => e.stopPropagation()}>
+ <div className="bg-surface rounded-md max-w-lg w-full p-6 space-y-5 shadow-none dark:shadow-none" onClick={(e) => e.stopPropagation()}>
  <div className="flex items-start justify-between">
  <div>
- <h2 id="evidence-title" className="text-base font-bold text-text-primary m-0">{selectedEvidence.artifactName}</h2>
+ <h2 id="evidence-title" className="text-base font-semibold text-text-primary m-0">{selectedEvidence.artifactName}</h2>
  <p className="text-sm text-text-secondary mt-1">{selectedEvidence.vendorName} · {selectedEvidence.evidenceType}</p>
  </div>
  <button type="button" onClick={() => setSelectedEvidence(null)} className="p-1.5 rounded-lg hover:bg-surface-hover text-text-tertiary hover:text-text-primary focus:outline-none focus:ring-2 focus:ring-info" aria-label="Close">
@@ -520,20 +520,20 @@ export function EvidenceWorkspace() {
  </div>
  <div className="grid grid-cols-2 gap-3">
  <div className="p-3 bg-base border border-border rounded-lg">
- <div className="text-[11px] font-bold uppercase tracking-wider text-text-tertiary">Status</div>
- <div className="text-sm font-bold text-text-primary mt-1">{selectedEvidence.status}</div>
+ <div className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">Status</div>
+ <div className="text-sm font-semibold text-text-primary mt-1">{selectedEvidence.status}</div>
  </div>
  <div className="p-3 bg-base border border-border rounded-lg">
- <div className="text-[11px] font-bold uppercase tracking-wider text-text-tertiary">Confidence</div>
- <div className="text-sm font-bold text-text-primary mt-1">{selectedEvidence.confidence}</div>
+ <div className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">Confidence</div>
+ <div className="text-sm font-semibold text-text-primary mt-1">{selectedEvidence.confidence}</div>
  </div>
  <div className="p-3 bg-base border border-border rounded-lg">
- <div className="text-[11px] font-bold uppercase tracking-wider text-text-tertiary">Control</div>
+ <div className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">Control</div>
  <div className="text-sm font-mono text-text-primary mt-1">{selectedEvidence.controlMapping}</div>
  </div>
  <div className="p-3 bg-base border border-border rounded-lg">
- <div className="text-[11px] font-bold uppercase tracking-wider text-text-tertiary">Expires</div>
- <div className="text-sm font-bold text-text-primary mt-1">{selectedEvidence.expirationDate}</div>
+ <div className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">Expires</div>
+ <div className="text-sm font-semibold text-text-primary mt-1">{selectedEvidence.expirationDate}</div>
  </div>
  </div>
  <div className="flex justify-end gap-2">
@@ -551,7 +551,7 @@ export function EvidenceWorkspace() {
  <Dialog open={isUploadOpen} onClose={closeUploadModal} title="Upload Evidence" maxWidth="max-w-md">
  <div className="p-6 space-y-5">
  <div>
- <h2 id="upload-title" className="text-base font-bold text-text-primary m-0">Upload Evidence</h2>
+ <h2 id="upload-title" className="text-base font-semibold text-text-primary m-0">Upload Evidence</h2>
  <p className="text-sm text-text-secondary mt-1">Add a new artifact to the repository.</p>
  </div>
  <input
@@ -565,7 +565,7 @@ export function EvidenceWorkspace() {
  <button
  type="button"
  onClick={() => fileInputRef.current?.click()}
- className="w-full border-2 border-dashed border-border rounded-xl p-8 text-center hover:border-info transition-colors focus:outline-none focus:ring-2 focus:ring-info"
+ className="w-full border-2 border-dashed border-border rounded-md p-8 text-center hover:border-info transition-colors focus:outline-none focus:ring-2 focus:ring-info"
  >
  <p className="text-sm font-semibold text-text-primary">{uploadFile ? uploadFile.name : 'Drop files here or click to browse'}</p>
  <p className="text-xs text-text-tertiary mt-1">PDF, DOCX, XLSX up to 50MB</p>

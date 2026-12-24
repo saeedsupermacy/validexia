@@ -173,7 +173,7 @@ export function TrajectorySection({ refreshKey }: { refreshKey: number }) {
  return (
  <Card>
  <CardHeader className="border-b border-border px-6 py-4">
- <CardTitle className="text-sm font-bold uppercase tracking-wider flex items-center gap-2">
+ <CardTitle className="text-sm font-semibold uppercase tracking-wider flex items-center gap-2">
  <History className="h-4 w-4" /> Risk trajectory — recorded history
  </CardTitle>
  <p className="text-xs text-text-secondary m-0">
@@ -237,19 +237,19 @@ export function TrajectorySection({ refreshKey }: { refreshKey: number }) {
  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
  <div>
  <p className="text-xs text-text-tertiary m-0">Current confirmed relationships</p>
- <p className="font-bold m-0">{overview.current.confirmedVendorRelationships}</p>
+ <p className="font-semibold m-0">{overview.current.confirmedVendorRelationships}</p>
  </div>
  <div>
  <p className="text-xs text-text-tertiary m-0">Current confirmed associations</p>
- <p className="font-bold m-0">{overview.current.confirmedArrangementAssociations}</p>
+ <p className="font-semibold m-0">{overview.current.confirmedArrangementAssociations}</p>
  </div>
  <div>
  <p className="text-xs text-text-tertiary m-0">Current confirmed fourth parties</p>
- <p className="font-bold m-0">{overview.current.confirmedFourthParties}</p>
+ <p className="font-semibold m-0">{overview.current.confirmedFourthParties}</p>
  </div>
  <div>
  <p className="text-xs text-text-tertiary m-0">Vendor-associated systems (current)</p>
- <p className="font-bold m-0">{overview.current.vendorAssociatedSystems}</p>
+ <p className="font-semibold m-0">{overview.current.vendorAssociatedSystems}</p>
  </div>
  </div>
  {overview.netChanges.length > 0 && (
@@ -321,7 +321,7 @@ export function TrajectorySection({ refreshKey }: { refreshKey: number }) {
  ))}
 
  <div>
- <h3 className="text-xs font-bold uppercase tracking-wider text-text-tertiary">
+ <h3 className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">
  Event timeline ({events?.total ?? 0})
  </h3>
  {events && events.events.length === 0 && (
@@ -407,7 +407,7 @@ export function TrajectoryEntityHistory({ fourthPartyId }: { fourthPartyId: stri
 
  return (
  <div>
- <h3 className="text-xs font-bold uppercase tracking-wider text-text-tertiary">
+ <h3 className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">
  Recorded history
  </h3>
  {error && <p className="text-sm text-risk-critical m-0">{error}</p>}

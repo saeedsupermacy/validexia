@@ -5,7 +5,7 @@ import {
  ArrowRight, Clock, History, ShieldAlert, ShieldCheck, ShieldQuestion, ShieldX, User, X,
 } from 'lucide-react';
 import {
- Button, Card, CardContent, EmptyState, Eyebrow, Skeleton, StatusBadge,
+ Button, Card, CardContent, EmptyState, SectionLabel, Skeleton, StatusBadge,
 } from '../../shared/ui/core';
 import { Input } from '../../shared/ui/forms';
 import {
@@ -198,9 +198,9 @@ export function AuditLogWorkspace() {
  );
 
  return (
- <div className="space-y-6 max-w-7xl mx-auto pb-28 animate-in fade-in duration-300">
- <div className="border-b border-border pb-6">
- <Eyebrow>Governance</Eyebrow>
+ <div className="space-y-6 pb-28">
+ <div className="ledger-rule pb-4">
+ <SectionLabel>Governance</SectionLabel>
  <h1 className="text-page-title">Audit Log</h1>
  <p className="text-body-secondary mt-1">{page?.notice ?? AUDIT_NOTICE}</p>
  <p className="text-body-secondary mt-1">
@@ -216,7 +216,7 @@ export function AuditLogWorkspace() {
  {verification ? verificationIcon(verification.state) : (
  <ShieldQuestion aria-hidden="true" size={18} className="text-text-tertiary" />
  )}
- <h2 className="text-sm font-bold text-text-primary">Chain verification</h2>
+ <h2 className="text-sm font-semibold text-text-primary">Chain verification</h2>
  {verification && verificationBadge(verification.state)}
  </div>
  <Button type="button" size="sm" onClick={() => void runVerification()} disabled={verifying}>
@@ -307,12 +307,12 @@ export function AuditLogWorkspace() {
  <caption className="sr-only">Persisted audit events, newest first</caption>
  <thead className="bg-surface-hover border-b border-border text-label">
  <tr>
- <th scope="col" className="py-3 px-5 font-bold uppercase tracking-wider text-[11px]">Seq</th>
- <th scope="col" className="py-3 px-4 font-bold uppercase tracking-wider text-[11px]">Timestamp (UTC)</th>
- <th scope="col" className="py-3 px-4 font-bold uppercase tracking-wider text-[11px]">Actor</th>
- <th scope="col" className="py-3 px-4 font-bold uppercase tracking-wider text-[11px]">Action</th>
- <th scope="col" className="py-3 px-4 font-bold uppercase tracking-wider text-[11px]">Target</th>
- <th scope="col" className="py-3 px-5 text-right font-bold uppercase tracking-wider text-[11px]">
+ <th scope="col" className="py-3 px-5 font-semibold uppercase tracking-wider text-xs">Seq</th>
+ <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Timestamp (UTC)</th>
+ <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Actor</th>
+ <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Action</th>
+ <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider text-xs">Target</th>
+ <th scope="col" className="py-3 px-5 text-right font-semibold uppercase tracking-wider text-xs">
  <span className="sr-only">Inspect</span>
  </th>
  </tr>
@@ -334,13 +334,13 @@ export function AuditLogWorkspace() {
  </div>
  </td>
  <td className="py-3.5 px-4">
- <span className="px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-info/10 text-info border border-info/30">
+ <span className="px-2 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-info/10 text-info border border-info/30">
  {event.action}
  </span>
  </td>
  <td className="py-3.5 px-4">
  <div className="text-xs font-semibold text-text-secondary">{event.entityType}</div>
- <div className="text-[11px] font-mono text-text-tertiary mt-0.5">
+ <div className="text-xs font-mono text-text-tertiary mt-0.5">
  {event.entityId ?? 'Target unavailable'}
  </div>
  </td>
@@ -414,16 +414,16 @@ export function AuditLogWorkspace() {
  onClick={() => { setSelected(null); setDetailError(null); }}
  >
  <div
- className="bg-surface rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-lg p-6 space-y-5"
+ className="bg-surface rounded-md max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-lg p-6 space-y-5"
  onClick={(e) => e.stopPropagation()}
  >
  <div className="flex items-start justify-between border-b border-border pb-4">
  <div>
- <h2 id="audit-detail-title" className="text-base font-bold text-text-primary">
+ <h2 id="audit-detail-title" className="text-base font-semibold text-text-primary">
  Audit event detail
  </h2>
  {selected && (
- <p className="font-mono text-[11px] text-text-tertiary mt-1 break-all">{selected.id}</p>
+ <p className="font-mono text-xs text-text-tertiary mt-1 break-all">{selected.id}</p>
  )}
  </div>
  <button
@@ -448,27 +448,27 @@ export function AuditLogWorkspace() {
  </p>
  ) : selected ? (
  <div className="space-y-4 text-xs">
- <div className="grid grid-cols-2 md:grid-cols-3 gap-4 p-4 bg-base border border-border rounded-xl">
+ <div className="grid grid-cols-2 md:grid-cols-3 gap-4 p-4 bg-base border border-border rounded-md">
  <div>
- <span className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary block mb-1">Sequence</span>
+ <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block mb-1">Sequence</span>
  <span className="font-mono text-text-primary">{selected.seq}</span>
  </div>
  <div>
- <span className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary block mb-1">Timestamp (UTC)</span>
+ <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block mb-1">Timestamp (UTC)</span>
  <span className="font-mono text-text-primary">{formatTimestamp(selected.createdAt)}</span>
  </div>
  <div>
- <span className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary block mb-1">Action</span>
+ <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block mb-1">Action</span>
  <span className="font-mono text-text-primary">{selected.action}</span>
  </div>
  <div>
- <span className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary block mb-1">Actor</span>
+ <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block mb-1">Actor</span>
  <span className="font-mono text-text-primary break-all">
  {actorLabel(selected.actorType, selected.actorId)}
  </span>
  </div>
  <div>
- <span className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary block mb-1">Target</span>
+ <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block mb-1">Target</span>
  <span className="font-mono text-text-primary break-all">
  {selected.entityType}: {selected.entityId ?? 'Target unavailable'}
  </span>
@@ -476,19 +476,19 @@ export function AuditLogWorkspace() {
  </div>
 
  <div>
- <span className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary block mb-1">
+ <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block mb-1">
  Recorded details
  </span>
- <pre className="p-3 text-[11px] font-mono whitespace-pre-wrap break-all bg-base border border-border rounded-lg text-text-primary">
+ <pre className="p-3 text-xs font-mono whitespace-pre-wrap break-all bg-base border border-border rounded-lg text-text-primary">
  {JSON.stringify(selected.details, null, 2)}
  </pre>
  </div>
 
  <div className="space-y-2">
- <span className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary block">
+ <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block">
  Chain context
  </span>
- <div className="p-3 bg-base border border-border rounded-lg font-mono text-[11px] space-y-1 break-all">
+ <div className="p-3 bg-base border border-border rounded-lg font-mono text-xs space-y-1 break-all">
  <p><span className="text-text-tertiary">Previous hash:</span> {selected.prevHash}</p>
  <p><span className="text-text-tertiary">Event hash:</span> {selected.eventHash}</p>
  </div>

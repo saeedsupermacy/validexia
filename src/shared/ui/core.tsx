@@ -1,5 +1,5 @@
 // src/shared/ui/core.tsx
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Loader2, Check, Copy, LucideIcon } from 'lucide-react';
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -13,18 +13,18 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
  const baseStyles = 'inline-flex items-center justify-center font-medium tracking-tight transition-all duration-150 disabled:opacity-50 disabled:pointer-events-none motion-interactive cursor-pointer';
  
  const variants = {
- primary: 'rounded-lg bg-accent text-white hover:bg-accent-hover border border-transparent',
- secondary: 'rounded-lg bg-interactive text-text-primary hover:bg-selected border border-transparent',
- outline: 'rounded-lg border border-border bg-transparent text-text-primary hover:bg-surface-hover/50',
- ghost: 'rounded-lg bg-transparent text-text-secondary hover:text-text-primary hover:bg-surface-hover',
- danger: 'rounded-lg bg-risk-critical text-white hover:opacity-90',
- inverted: 'rounded-full bg-inverse text-white hover:opacity-90 dark:text-black border border-transparent shadow-sm',
+ primary: 'rounded bg-accent-solid text-white hover:bg-accent-hover border border-transparent',
+ secondary: 'rounded bg-interactive text-text-primary hover:bg-selected border border-transparent',
+ outline: 'rounded border border-border bg-transparent text-text-primary hover:bg-surface-hover/50',
+ ghost: 'rounded bg-transparent text-text-secondary hover:text-text-primary hover:bg-surface-hover',
+ danger: 'rounded bg-risk-critical text-white hover:opacity-90',
+ inverted: 'rounded bg-inverse text-text-inverse hover:opacity-90 border border-transparent',
  };
 
  const sizes = {
  sm: 'h-7 px-2.5 text-xs font-medium',
- md: 'h-9 px-3.5 text-xs font-semibold',
- lg: 'h-10 px-5 text-sm font-semibold',
+ md: 'h-8 px-3 text-sm font-medium',
+ lg: 'h-9 px-4 text-sm font-medium',
  };
 
  return (
@@ -65,11 +65,11 @@ export function CopyButton({ textToCopy, label }: { textToCopy: string; label?: 
 }
 
 export function Card({ className = '', ...props }: React.HTMLAttributes<HTMLDivElement>) {
- return <div className={`bg-surface border border-border-subtle rounded-[10px] overflow-hidden shadow-[var(--shadow-card)] ${className}`} {...props} />;
+ return <div className={`bg-surface border border-border-subtle rounded-[10px] overflow-hidden shadow-none ${className}`} {...props} />;
 }
 
 export function CardHeader({ className = '', ...props }: React.HTMLAttributes<HTMLDivElement>) {
- return <div className={`flex flex-col space-y-1 p-5 md:p-6 ${className}`} {...props} />;
+ return <div className={`flex flex-col space-y-1 px-4 pt-4 pb-3 ${className}`} {...props} />;
 }
 
 export function CardTitle({ className = '', ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
@@ -77,12 +77,12 @@ export function CardTitle({ className = '', ...props }: React.HTMLAttributes<HTM
 }
 
 export function CardContent({ className = '', ...props }: React.HTMLAttributes<HTMLDivElement>) {
- return <div className={`p-5 md:p-6 pt-0 ${className}`} {...props} />;
+ return <div className={`px-4 pb-4 pt-0 ${className}`} {...props} />;
 }
 
 export function Badge({ className = '', children, ...props }: React.HTMLAttributes<HTMLSpanElement>) {
  return (
- <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium text-text-secondary bg-black/[0.04] dark:bg-white/[0.06] border border-transparent transition-colors duration-150 ${className}`} {...props}>
+ <span className={`inline-flex items-center rounded-sm px-1.5 py-0.5 text-xs font-medium text-text-secondary bg-interactive border border-border-subtle transition-colors duration-150 ${className}`} {...props}>
  {children}
  </span>
  );
@@ -90,7 +90,7 @@ export function Badge({ className = '', children, ...props }: React.HTMLAttribut
 
 export function StatusBadge({ status, label }: { status: 'critical' | 'high' | 'moderate' | 'low' | 'info' | 'success' | 'warning', label: string }) {
  const dotColors = {
- critical: 'bg-risk-critical animate-pulse',
+ critical: 'bg-risk-critical',
  high: 'bg-risk-high',
  moderate: 'bg-risk-moderate',
  low: 'bg-risk-low',
@@ -100,7 +100,7 @@ export function StatusBadge({ status, label }: { status: 'critical' | 'high' | '
  };
 
  return (
- <div className="inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 bg-black/[0.04] dark:bg-white/[0.06] border border-transparent transition-colors duration-150">
+ <div className="inline-flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 bg-interactive border border-border-subtle transition-colors duration-150">
  <div aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${dotColors[status]}`} />
  <span className="text-xs font-medium text-text-primary tracking-tight">{label}</span>
  </div>
@@ -125,133 +125,58 @@ interface EmptyStateProps {
  onAction?: () => void;
 }
 
+/* Ledger empty state: left-aligned, in place, one explanation + one action. */
 export function EmptyState({ icon: Icon, title, description, whatItIs, whyItsEmpty, actionLabel, onAction }: EmptyStateProps) {
  return (
- <div className="flex flex-col items-center justify-center py-16 px-6 text-center border border-border-subtle bg-surface-hover/30 rounded-2xl animate-in fade-in duration-200 max-w-2xl mx-auto my-8">
- <div aria-hidden="true" className="p-3 bg-surface border border-border rounded-xl shadow-sm mb-4 text-text-secondary">
- <Icon size={20} strokeWidth={1.5} />
- </div>
- 
- <h3 className="text-base font-semibold text-text-primary m-0">{title}</h3>
- <p className="text-sm text-text-secondary mt-1 max-w-md m-0">{description}</p>
-
- <div className="w-full grid grid-cols-1 md:grid-cols-2 gap-3 mt-8 text-left text-xs bg-surface border border-border rounded-xl p-4">
- <div>
- <span className="font-medium text-text-tertiary block mb-1">What this area is</span>
- <p className="text-text-primary leading-relaxed m-0">{whatItIs}</p>
- </div>
- <div>
- <span className="font-medium text-text-tertiary block mb-1">Why it is empty</span>
- <p className="text-text-secondary leading-relaxed m-0">{whyItsEmpty}</p>
- </div>
- </div>
-
+ <div className="border border-border bg-surface rounded-md px-4 py-5 my-4">
+ <div className="flex items-start gap-3">
+ <Icon aria-hidden="true" size={16} strokeWidth={1.5} className="text-text-tertiary mt-0.5 shrink-0" />
+ <div className="min-w-0">
+ <h3 className="text-sm font-semibold text-text-primary m-0">{title}</h3>
+ <p className="text-sm text-text-secondary mt-1 m-0">{description}</p>
+ <dl className="mt-3 space-y-1.5 text-sm">
+ <div className="flex gap-2"><dt className="text-text-tertiary shrink-0">What this area is</dt><dd className="text-text-primary m-0">{whatItIs}</dd></div>
+ <div className="flex gap-2"><dt className="text-text-tertiary shrink-0">Why it is empty</dt><dd className="text-text-secondary m-0">{whyItsEmpty}</dd></div>
+ </dl>
  {actionLabel && onAction && (
- <div className="mt-8">
+ <div className="mt-4">
  <Button type="button" variant="primary" size="md" onClick={onAction}>
  {actionLabel}
  </Button>
  </div>
  )}
  </div>
+ </div>
+ </div>
  );
 }
-/* Tiny uppercase eyebrow label shown above page titles (Stripe-style section eyebrows). */
-export function Eyebrow({ children, className = '' }: { children: React.ReactNode; className?: string }) {
+
+/* Sentence-case section label. Replaces the old uppercase eyebrow treatment. */
+export function SectionLabel({ children, className = '' }: { children: React.ReactNode; className?: string }) {
  return (
- <p className={`text-[11px] font-semibold uppercase tracking-[0.14em] text-text-tertiary mb-2 ${className}`}>
+ <p className={`text-xs font-medium text-text-secondary mb-1.5 ${className}`}>
  {children}
  </p>
  );
 }
 
-/* Animated count-up number: eases from 0 to `value` when scrolled into view. */
-export function CountUp({ value, duration = 900, className = '' }: { value: number; duration?: number; className?: string }) {
- const [display, setDisplay] = useState(0);
- const ref = useRef<HTMLSpanElement>(null);
- const started = useRef(false);
-
- useEffect(() => {
- const el = ref.current;
- if (!el) return;
- if (typeof IntersectionObserver === 'undefined') {
- setDisplay(value);
- return;
- }
- const observer = new IntersectionObserver(
- ([entry]) => {
- if (entry.isIntersecting && !started.current) {
- started.current = true;
- const start = performance.now();
- const tick = (now: number) => {
- const p = Math.min((now - start) / duration, 1);
- const eased = 1 - Math.pow(1 - p, 3);
- setDisplay(Math.round(value * eased));
- if (p < 1) requestAnimationFrame(tick);
- };
- requestAnimationFrame(tick);
- observer.disconnect();
- }
- },
- { threshold: 0.4 }
- );
- observer.observe(el);
- return () => observer.disconnect();
- }, [value, duration]);
-
- return (
- <span ref={ref} className={className}>
- {display}
- </span>
- );
+/* Plain tabular number. Numbers appear; they do not count up. */
+export function MetricValue({ value, className = '' }: { value: number; className?: string }) {
+ return <span className={`tabular-nums ${className}`}>{value}</span>;
 }
 
-/* Circular risk-score ring (UpGuard-style): 0-100 score with semantic color. */
-export function ScoreRing({ score, size = 40 }: { score: number; size?: number }) {
- const r = (size - 7) / 2;
- const c = 2 * Math.PI * r;
+/* Plain score figure with band label — no ring, no gauge theatre. */
+export function ScoreValue({ score }: { score: number }) {
  const clamped = Math.max(0, Math.min(100, score));
- const color =
- clamped >= 75 ? 'var(--risk-critical)'
- : clamped >= 55 ? 'var(--risk-high)'
- : clamped >= 35 ? 'var(--risk-moderate)'
- : 'var(--status-success)';
- const mid = size / 2;
-
+ const band =
+ clamped >= 75 ? { label: 'Critical', className: 'text-risk-critical' }
+ : clamped >= 55 ? { label: 'High', className: 'text-risk-high' }
+ : clamped >= 35 ? { label: 'Moderate', className: 'text-risk-moderate' }
+ : { label: 'Low', className: 'text-risk-low' };
  return (
- <svg
- width={size}
- height={size}
- viewBox={`0 0 ${size} ${size}`}
- role="img"
- aria-label={`Risk score ${clamped} out of 100, higher means riskier`}
- className="shrink-0"
- >
- <circle cx={mid} cy={mid} r={r} fill="none" stroke="var(--border-subtle)" strokeWidth={3.5} />
- <circle
- cx={mid}
- cy={mid}
- r={r}
- fill="none"
- stroke={color}
- strokeWidth={3.5}
- strokeLinecap="round"
- strokeDasharray={c}
- strokeDashoffset={c * (1 - clamped / 100)}
- transform={`rotate(-90 ${mid} ${mid})`}
- />
- <text
- x="50%"
- y="50%"
- dy="0.36em"
- textAnchor="middle"
- fill="var(--text-primary)"
- fontSize={Math.round(size * 0.3)}
- fontWeight={700}
- fontFamily="inherit"
- >
- {clamped}
- </text>
- </svg>
+ <span className="inline-flex items-baseline gap-1.5" role="img" aria-label={`Risk score ${clamped} out of 100, ${band.label}, higher means riskier`}>
+ <span aria-hidden="true" className={`font-mono text-base font-semibold tabular-nums ${band.className}`}>{clamped}</span>
+ <span aria-hidden="true" className="text-xs text-text-tertiary">/100</span>
+ </span>
  );
 }

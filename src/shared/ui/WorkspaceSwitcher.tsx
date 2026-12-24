@@ -74,7 +74,7 @@ export function WorkspaceSwitcher({ onOrganizationChange }: WorkspaceSwitcherPro
  </div>
  <div className="hidden md:block text-left truncate max-w-[160px]">
  <span className="block text-xs font-medium text-text-primary truncate">{currentOrg.name}</span>
- <span className="block text-[10px] text-text-tertiary capitalize">{currentOrg.tier} • {currentOrg.role}</span>
+ <span className="block text-xs text-text-tertiary capitalize">{currentOrg.tier} • {currentOrg.role}</span>
  </div>
  <ChevronDown aria-hidden="true" size={14} strokeWidth={1.5} className="text-text-tertiary group-hover:text-text-secondary transition-colors ml-1 shrink-0" />
  </button>
@@ -83,7 +83,7 @@ export function WorkspaceSwitcher({ onOrganizationChange }: WorkspaceSwitcherPro
  {isOpen && (
  <div role="menu" className="absolute left-0 mt-2 w-72 rounded-lg bg-surface border border-border shadow-lg z-50 overflow-hidden animate-in fade-in-50 duration-150">
  <div className="p-3 border-b border-border bg-base/50">
- <p className="text-[11px] font-semibold text-text-tertiary uppercase tracking-wider mb-2">Switch Workspace</p>
+ <p className="text-xs font-semibold text-text-tertiary uppercase tracking-wider mb-2">Switch Workspace</p>
  {organizations.length > 2 && (
  <div className="relative">
  <Search aria-hidden="true" size={14} className="absolute left-2.5 top-2.5 text-text-tertiary" strokeWidth={1.5} />
@@ -117,7 +117,7 @@ export function WorkspaceSwitcher({ onOrganizationChange }: WorkspaceSwitcherPro
  <Shield aria-hidden="true" size={14} strokeWidth={1.5} className={org.isCurrent ? 'text-info shrink-0' : 'text-text-tertiary shrink-0'} />
  <div className="truncate">
  <p className="text-xs truncate m-0">{org.name}</p>
- <p className="text-[10px] text-text-tertiary capitalize m-0">{org.tier}</p>
+ <p className="text-xs text-text-tertiary capitalize m-0">{org.tier}</p>
  </div>
  </div>
  {org.isCurrent && <Check aria-hidden="true" size={14} strokeWidth={2} className="text-info shrink-0 ml-2" />}
@@ -131,7 +131,7 @@ export function WorkspaceSwitcher({ onOrganizationChange }: WorkspaceSwitcherPro
  </div>
 
  <div className="p-2 border-t border-border bg-base/30 flex items-center justify-between">
- <span className="text-[11px] text-text-tertiary px-1 capitalize">{currentOrg.tier} plan</span>
+ <span className="text-xs text-text-tertiary px-1 capitalize">{currentOrg.tier} plan</span>
  <button 
  type="button"
  onClick={() => { setIsOpen(false); navigateTo('settings'); }}

@@ -119,10 +119,10 @@ export function AgentRunsPanel() {
  <div className="p-5 space-y-5">
  <div className="flex items-start justify-between gap-3">
  <div>
- <h2 className="text-sm font-bold text-text-primary m-0 flex items-center gap-2">
+ <h2 className="text-sm font-semibold text-text-primary m-0 flex items-center gap-2">
  <ListChecks aria-hidden="true" size={15} />
  Agent runs & approvals
- <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-status-success/10 text-status-success border border-status-success/20">
+ <span className="text-xs font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-status-success/10 text-status-success border border-status-success/20">
  Real · AgentEngine
  </span>
  </h2>
@@ -164,13 +164,13 @@ export function AgentRunsPanel() {
  )}
 
  <div>
- <p className="text-xs font-bold uppercase tracking-wider text-text-tertiary mb-2">Pending approvals</p>
+ <p className="text-xs font-semibold uppercase tracking-wider text-text-tertiary mb-2">Pending approvals</p>
  {approvals.length === 0 ? (
  <p className="text-sm text-text-tertiary m-0">No runs are waiting for a decision.</p>
  ) : (
  <ul className="space-y-2.5 m-0 p-0 list-none">
  {approvals.map(approval => (
- <li key={approval.id} className="rounded-xl border border-border bg-base p-3.5 space-y-2.5">
+ <li key={approval.id} className="rounded-md border border-border bg-base p-3.5 space-y-2.5">
  <p className="text-sm text-text-primary m-0">{approval.reason}</p>
  <p className="text-xs text-text-tertiary m-0">
  Run <span className="font-mono">{approval.runId.slice(0, 8)}…</span>
@@ -180,7 +180,7 @@ export function AgentRunsPanel() {
  <summary className="text-xs font-semibold text-text-secondary cursor-pointer">
  Proposal from {task.toolKey} — review before approving
  </summary>
- <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words text-[11px] leading-relaxed text-text-secondary m-0">{prettyOutput(task.output ?? '')}</pre>
+ <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words text-xs leading-relaxed text-text-secondary m-0">{prettyOutput(task.output ?? '')}</pre>
  </details>
  ))}
  {rejectingId === approval.id ? (
@@ -221,13 +221,13 @@ export function AgentRunsPanel() {
  </div>
 
  <div>
- <p className="text-xs font-bold uppercase tracking-wider text-text-tertiary mb-2">Recent runs</p>
+ <p className="text-xs font-semibold uppercase tracking-wider text-text-tertiary mb-2">Recent runs</p>
  {runs.length === 0 ? (
  <p className="text-sm text-text-tertiary m-0">No agent runs yet in this tenant.</p>
  ) : (
  <ul className="space-y-2 m-0 p-0 list-none">
  {runs.map(run => (
- <li key={run.id} className="rounded-xl border border-border bg-base px-3.5 py-3">
+ <li key={run.id} className="rounded-md border border-border bg-base px-3.5 py-3">
  <button
  type="button"
  className="w-full flex flex-wrap items-center gap-2 text-left"
@@ -236,12 +236,12 @@ export function AgentRunsPanel() {
  >
  <span className="font-mono text-xs text-text-primary">{run.agentKey}</span>
  <span className="text-xs text-text-secondary truncate max-w-[280px]">{run.objective}</span>
- <span className="text-[10px] text-text-tertiary uppercase tracking-wider">{run.mode}</span>
- <span className={`inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider text-[10px] px-2 py-0.5 rounded border ${stateBadgeClass(run.state)}`}>
+ <span className="text-xs text-text-tertiary uppercase tracking-wider">{run.mode}</span>
+ <span className={`inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider text-xs px-2 py-0.5 rounded border ${stateBadgeClass(run.state)}`}>
  {(run.state === 'PENDING' || run.state === 'RUNNING') && <Loader2 aria-hidden="true" size={11} className="animate-spin" />}
  {run.state}
  </span>
- <span className="text-[11px] text-text-tertiary">{run.tasks.length} tasks</span>
+ <span className="text-xs text-text-tertiary">{run.tasks.length} tasks</span>
  </button>
  {expandedRunId === run.id && (
  <div className="mt-3 space-y-2">
@@ -256,8 +256,8 @@ export function AgentRunsPanel() {
  {task.error && <span className="text-risk-critical">— {task.error}</span>}
  {task.output && (
  <details className="w-full rounded-lg border border-border bg-surface px-3 py-2">
- <summary className="text-[11px] font-semibold text-text-secondary cursor-pointer">Task output</summary>
- <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words text-[11px] leading-relaxed text-text-secondary m-0">{prettyOutput(task.output)}</pre>
+ <summary className="text-xs font-semibold text-text-secondary cursor-pointer">Task output</summary>
+ <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words text-xs leading-relaxed text-text-secondary m-0">{prettyOutput(task.output)}</pre>
  </details>
  )}
  </li>

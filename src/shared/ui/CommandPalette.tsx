@@ -83,7 +83,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
  icon: Building2,
  globalIndex: index++,
  action: () => { navigateTo('vendors', { vendorId: v.id }); onClose(); },
- extra: <span className="text-[10px] font-mono text-text-tertiary ml-2 border border-border px-1.5 rounded bg-surface">{v.code}</span>
+ extra: <span className="text-xs font-mono text-text-tertiary ml-2 border border-border px-1.5 rounded bg-surface">{v.code}</span>
  });
  });
  }
@@ -99,7 +99,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
  icon: Search,
  globalIndex: index++,
  action: () => goToSearchResult(r, onClose),
- extra: <span className="text-[10px] text-text-tertiary ml-2 truncate max-w-[180px]">{r.subtitle}</span>
+ extra: <span className="text-xs text-text-tertiary ml-2 truncate max-w-[180px]">{r.subtitle}</span>
  });
  });
  }
@@ -180,7 +180,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
  <div className="fixed inset-0 z-[100] flex items-start justify-center pt-[15vh] px-4">
  <div className="fixed inset-0 bg-overlay backdrop-blur-sm transition-opacity animate-in fade-in duration-200" onClick={onClose} aria-hidden="true" />
  
- <div className="relative w-full max-w-2xl bg-surface rounded-xl shadow-2xl border border-border overflow-hidden animate-in fade-in zoom-in-95 duration-200" role="dialog" aria-modal="true" aria-label="Command Palette">
+ <div className="relative w-full max-w-2xl bg-surface rounded-md shadow-2xl border border-border overflow-hidden animate-in fade-in zoom-in-95 duration-200" role="dialog" aria-modal="true" aria-label="Command Palette">
  <div className="flex items-center px-4 border-b border-border bg-base/50">
  <Search aria-hidden="true" size={18} strokeWidth={1.5} className="text-text-tertiary shrink-0" />
  <input
@@ -192,7 +192,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
  className="w-full bg-transparent px-3 py-4 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-0"
  placeholder="Search vendors, assessments, evidence... (Ctrl+K)"
  />
- <kbd className="hidden sm:inline-flex items-center gap-0.5 font-mono text-[10px] font-medium text-text-tertiary bg-surface border border-border px-1.5 py-0.5 rounded shrink-0">ESC</kbd>
+ <kbd className="hidden sm:inline-flex items-center gap-0.5 font-mono text-xs font-medium text-text-tertiary bg-surface border border-border px-1.5 py-0.5 rounded shrink-0">ESC</kbd>
  </div>
 
  <div ref={listRef} className="max-h-[60vh] overflow-y-auto p-2 scroll-smooth">
@@ -202,7 +202,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
  const isSelected = selectedIndex === globalIndex;
  return (
  <React.Fragment key={globalIndex}>
- {isNewGroup && <div className="px-3 py-2 text-[11px] font-bold text-text-tertiary uppercase tracking-wider">{group}</div>}
+ {isNewGroup && <div className="px-3 py-2 text-xs font-semibold text-text-tertiary uppercase tracking-wider">{group}</div>}
  <button
  type="button"
  data-index={globalIndex}

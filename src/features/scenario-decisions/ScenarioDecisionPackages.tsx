@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FileCheck2, FlaskConical, Scale } from 'lucide-react';
 import { Button, Card, EmptyState, StatusBadge } from '../../shared/ui/core';
+import { DecisionStamp } from '../../shared/ui/ledger';
 import { Checkbox, Input, Textarea } from '../../shared/ui/forms';
 import { showToast } from '../../shared/ui/toast';
 import { navigateTo, type NavParams, type ViewKey } from '../../shared/navigation';
@@ -51,8 +52,8 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 
 function statusBadge(status: PackageStatus) {
  switch (status) {
- case 'APPROVED': return <StatusBadge status="success" label={PACKAGE_STATUS_LABELS[status]} />;
- case 'REJECTED': return <StatusBadge status="critical" label={PACKAGE_STATUS_LABELS[status]} />;
+ case 'APPROVED': return <DecisionStamp tone="approved" label={PACKAGE_STATUS_LABELS[status]} />;
+ case 'REJECTED': return <DecisionStamp tone="rejected" label={PACKAGE_STATUS_LABELS[status]} />;
  case 'SUBMITTED': return <StatusBadge status="info" label={PACKAGE_STATUS_LABELS[status]} />;
  case 'CHANGES_REQUESTED': return <StatusBadge status="warning" label={PACKAGE_STATUS_LABELS[status]} />;
  default: return <StatusBadge status="info" label={PACKAGE_STATUS_LABELS[status]} />;

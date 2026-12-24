@@ -87,16 +87,16 @@ export function MaterialChangeEvent({ event }: MaterialChangeEventProps) {
  <button
  type="button"
  onClick={handleCardClick}
- className="flex-1 text-left bg-surface border border-border rounded-xl p-4 shadow-sm hover:border-info/50 hover:shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-info cursor-pointer"
+ className="flex-1 text-left bg-surface border border-border rounded-md p-4 shadow-sm hover:border-info/50 hover:shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-info cursor-pointer"
  aria-label={`${event.changeSummary} for ${event.objectName}. View details.`}
  >
  <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
  <div className="flex items-center gap-2">
- <span className="text-xs font-bold text-text-primary tracking-wide uppercase">
+ <span className="text-xs font-semibold text-text-primary tracking-wide uppercase">
  {event.objectName}
  </span>
  <span className="text-text-tertiary text-xs" aria-hidden="true">•</span>
- <span className="text-[11px] font-semibold text-text-tertiary uppercase tracking-wider">
+ <span className="text-xs font-semibold text-text-tertiary uppercase tracking-wider">
  {event.objectType}
  </span>
  </div>

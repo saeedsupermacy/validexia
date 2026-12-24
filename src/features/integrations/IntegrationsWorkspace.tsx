@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import {
  CheckCircle2, AlertTriangle, XCircle, Settings, Shield, Lock, Cpu, Database, FileText, MessageSquare, Ticket, ShoppingBag, X, ArrowRight
 } from 'lucide-react';
-import { Card, CardContent, Button, Eyebrow} from '../../shared/ui/core';
+import { Card, CardContent, Button, SectionLabel} from '../../shared/ui/core';
 import { NetworkErrorBanner, PermissionErrorModal, ExpiredSessionModal } from '../../shared/ui/ErrorStates';
 
 export type IntegrationCategory = 
@@ -150,13 +150,13 @@ export function IntegrationsWorkspace() {
  const getStatusBadge = (status: ConnectionStatus) => {
  switch (status) {
  case 'Connected':
- return <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-status-success/10 text-status-success "><CheckCircle2 aria-hidden="true" size={12} /> Connected</span>;
+ return <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-status-success/10 text-status-success "><CheckCircle2 aria-hidden="true" size={12} /> Connected</span>;
  case 'Needs attention':
- return <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-status-warning/10 text-status-warning "><AlertTriangle aria-hidden="true" size={12} /> Needs attention</span>;
+ return <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-status-warning/10 text-status-warning "><AlertTriangle aria-hidden="true" size={12} /> Needs attention</span>;
  case 'Not connected':
- return <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-surface-hover text-text-tertiary border border-border-subtle"><XCircle aria-hidden="true" size={12} /> Not connected</span>;
+ return <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-surface-hover text-text-tertiary border border-border-subtle"><XCircle aria-hidden="true" size={12} /> Not connected</span>;
  case 'Configuration':
- return <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-info/10 text-info"><Settings aria-hidden="true" size={12} /> Configuration</span>;
+ return <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-info/10 text-info"><Settings aria-hidden="true" size={12} /> Configuration</span>;
  }
  };
 
@@ -174,7 +174,7 @@ export function IntegrationsWorkspace() {
  };
 
  return (
- <div className="space-y-6 max-w-7xl mx-auto pb-28 animate-in fade-in duration-300">
+ <div className="space-y-6 pb-28">
  
  <div aria-live="polite" className="sr-only">
  Enterprise integrations workspace loaded. {filteredIntegrations.length} connectors match category filter {selectedCategory}.
@@ -185,9 +185,9 @@ export function IntegrationsWorkspace() {
  {showSessionExpired && <ExpiredSessionModal onReauth={() => setShowSessionExpired(false)} />}
 
  {/* Header */}
- <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-border pb-6">
+ <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 ledger-rule pb-4">
  <div>
- <Eyebrow>Administration</Eyebrow>
+ <SectionLabel>Administration</SectionLabel>
  <h1 className="text-page-title">Enterprise Integrations Hub</h1>
  <p className="text-body-secondary mt-1">
  Manage connectors across identity providers, ticketing systems, GRC repositories, and data sources.
@@ -204,7 +204,7 @@ export function IntegrationsWorkspace() {
  onClick={() => setSelectedCategory(cat)}
  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors focus:outline-none focus:ring-2 focus:ring-info ${
  selectedCategory === cat 
- ? 'bg-surface-hover text-text-primary font-bold shadow-sm' 
+ ? 'bg-surface-hover text-text-primary font-semibold shadow-sm' 
  : 'bg-surface border border-border text-text-secondary hover:bg-surface-hover'
  }`}
  >
@@ -233,14 +233,14 @@ export function IntegrationsWorkspace() {
  <CardContent className="p-6 space-y-4">
  <div className="flex items-start justify-between">
  <div className="flex items-center gap-2.5">
- <div aria-hidden="true" className="p-2.5 rounded-xl bg-base border border-border">
+ <div aria-hidden="true" className="p-2.5 rounded-md bg-base border border-border">
  {getCategoryIcon(integration.category)}
  </div>
  <div>
- <span className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary block">
+ <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary block">
  {integration.category}
  </span>
- <h3 className="text-sm font-bold text-text-primary mt-0.5 m-0">{integration.name}</h3>
+ <h3 className="text-sm font-semibold text-text-primary mt-0.5 m-0">{integration.name}</h3>
  </div>
  </div>
  </div>
@@ -249,7 +249,7 @@ export function IntegrationsWorkspace() {
  {integration.description}
  </p>
 
- <div className="space-y-2 pt-2 border-t border-border-subtle text-[11px]">
+ <div className="space-y-2 pt-2 border-t border-border-subtle text-xs">
  <div className="flex items-center justify-between">
  <span className="text-text-tertiary font-mono">Status:</span>
  {getStatusBadge(integration.status)}
@@ -270,7 +270,7 @@ export function IntegrationsWorkspace() {
  </CardContent>
 
  <div className="px-6 py-3 bg-surface-hover/30 border-t border-border flex items-center justify-between text-xs">
- <span className="text-[10px] font-mono font-bold text-text-tertiary">
+ <span className="text-xs font-mono font-semibold text-text-tertiary">
  {integration.backendSupported ? '🟢 Live API Ready' : '🟡 Dev Placeholder'}
  </span>
  <span className="font-semibold text-info flex items-center gap-1 group-hover:underline">
@@ -289,16 +289,16 @@ export function IntegrationsWorkspace() {
  aria-labelledby="integration-modal-title"
  className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4 animate-in fade-in duration-200"
  >
- <div className="bg-surface rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.5)] p-6 space-y-6">
+ <div className="bg-surface rounded-md max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-none dark:shadow-none p-6 space-y-6">
  
  <div className="flex items-start justify-between border-b border-border pb-4">
  <div className="flex items-center gap-3">
- <div aria-hidden="true" className="p-3 rounded-xl bg-base border border-border">
+ <div aria-hidden="true" className="p-3 rounded-md bg-base border border-border">
  {getCategoryIcon(selectedIntegration.category)}
  </div>
  <div>
- <span className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary">{selectedIntegration.category} Connector</span>
- <h2 id="integration-modal-title" className="text-base font-bold text-text-primary mt-0.5 m-0">{selectedIntegration.name}</h2>
+ <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">{selectedIntegration.category} Connector</span>
+ <h2 id="integration-modal-title" className="text-base font-semibold text-text-primary mt-0.5 m-0">{selectedIntegration.name}</h2>
  </div>
  </div>
  <button 
@@ -314,31 +314,31 @@ export function IntegrationsWorkspace() {
  <div className="space-y-4 text-xs">
  <p className="text-text-secondary leading-relaxed m-0">{selectedIntegration.description}</p>
 
- <div className="p-4 bg-base border border-border rounded-xl space-y-3 font-mono">
- <div className="flex justify-between items-center text-[11px]">
+ <div className="p-4 bg-base border border-border rounded-md space-y-3 font-mono">
+ <div className="flex justify-between items-center text-xs">
  <span className="text-text-tertiary">Connection State:</span>
  {getStatusBadge(selectedIntegration.status)}
  </div>
- <div className="flex justify-between items-center text-[11px]">
+ <div className="flex justify-between items-center text-xs">
  <span className="text-text-tertiary">Sign-in method:</span>
- <span className="text-text-primary font-bold">{selectedIntegration.authType}</span>
+ <span className="text-text-primary font-semibold">{selectedIntegration.authType}</span>
  </div>
- <div className="flex justify-between items-center text-[11px]">
+ <div className="flex justify-between items-center text-xs">
  <span className="text-text-tertiary">Status:</span>
- <span className={selectedIntegration.backendSupported ? 'text-status-success font-bold' : 'text-status-warning font-bold'}>
+ <span className={selectedIntegration.backendSupported ? 'text-status-success font-semibold' : 'text-status-warning font-semibold'}>
  {selectedIntegration.backendSupported ? 'Simulated' : 'Development Placeholder'}
  </span>
  </div>
  </div>
 
  {!selectedIntegration.backendSupported && (
- <div className="p-3 bg-risk-moderate/10 border border-risk-moderate/25 rounded-lg text-risk-moderate text-[11px]">
+ <div className="p-3 bg-risk-moderate/10 border border-risk-moderate/25 rounded-lg text-risk-moderate text-xs">
  <strong>Note:</strong> This connector is currently a development placeholder. Live ingestion endpoints for this service are not yet active in the current backend release.
  </div>
  )}
 
  <div className="space-y-1.5 pt-2">
- <label htmlFor="integrationWebhookInput" className="font-bold uppercase tracking-wider text-[10px] text-text-tertiary block">API Endpoint / Webhook URL</label>
+ <label htmlFor="integrationWebhookInput" className="font-semibold uppercase tracking-wider text-xs text-text-tertiary block">API Endpoint / Webhook URL</label>
  <input 
  id="integrationWebhookInput"
  type="text" 

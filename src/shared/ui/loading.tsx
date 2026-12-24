@@ -44,7 +44,7 @@ export function CardGridSkeleton({ count = 3 }: CardGridSkeletonProps) {
  return (
  <div role="status" aria-label="Loading cards" className="grid grid-cols-1 md:grid-cols-3 gap-4 animate-in fade-in duration-200">
  {Array.from({ length: count }).map((_, i) => (
- <div key={i} className="p-5 rounded-xl border border-border bg-surface space-y-3">
+ <div key={i} className="p-5 rounded-md border border-border bg-surface space-y-3">
  <SkeletonBox className="h-5 w-1/2" />
  <SkeletonBox className="h-8 w-3/4" />
  <SkeletonBox className="h-3 w-1/4" />
@@ -60,7 +60,7 @@ export interface ChartSkeletonProps {
 
 export function ChartSkeleton({ height = 'h-72' }: ChartSkeletonProps) {
  return (
- <div role="status" aria-label="Loading chart data" className={`p-6 rounded-xl border border-border bg-surface space-y-4 animate-in fade-in duration-200 ${height} flex flex-col justify-between`}>
+ <div role="status" aria-label="Loading chart data" className={`p-6 rounded-md border border-border bg-surface space-y-4 animate-in fade-in duration-200 ${height} flex flex-col justify-between`}>
  <div className="flex items-center justify-between">
  <SkeletonBox className="h-5 w-48" />
  <SkeletonBox className="h-4 w-24" />
@@ -72,7 +72,7 @@ export function ChartSkeleton({ height = 'h-72' }: ChartSkeletonProps) {
 
 export function ProgressBanner() {
  return (
- <div role="status" aria-label="Loading progress" className="w-full bg-info/10 border border-info/30 p-4 rounded-xl flex items-center gap-3 animate-pulse">
+ <div role="status" aria-label="Loading progress" className="w-full bg-info/10 border border-info/30 p-4 rounded-md flex items-center gap-3 animate-pulse">
  <div aria-hidden="true" className="w-5 h-5 rounded-full bg-info/40 shrink-0" />
  <div className="space-y-1.5 flex-1">
  <SkeletonBox className="h-3.5 w-1/3" />

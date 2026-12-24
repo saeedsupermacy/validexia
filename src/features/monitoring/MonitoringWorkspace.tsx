@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CalendarClock, Plus } from 'lucide-react';
-import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Eyebrow, StatusBadge } from '../../shared/ui/core';
+import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, SectionLabel, StatusBadge } from '../../shared/ui/core';
+import { MetricStrip } from '../../shared/ui/ledger';
 import { Input, Textarea } from '../../shared/ui/forms';
 import { Dialog } from '../../shared/ui/Dialog';
 import { showToast } from '../../shared/ui/toast';
@@ -99,19 +100,19 @@ export function MonitoringWorkspace() {
  <div className="space-y-6">
  <div className="flex flex-wrap items-start justify-between gap-4">
  <div>
- <Eyebrow>Risk Operations</Eyebrow>
+ <SectionLabel>Risk Operations</SectionLabel>
  <h2 className="text-2xl font-semibold text-text-primary mt-1">Monitoring</h2>
  <p className="text-sm text-text-secondary mt-1 max-w-2xl">{HONEST_NOTICE}</p>
  </div>
  <Button onClick={() => setCreateOpen(true)}><Plus size={14} className="mr-1.5" /> New monitoring record</Button>
  </div>
 
- <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
- <Card><CardContent className="py-4"><p className="text-xs text-text-secondary">Records shown</p><p className="text-2xl font-semibold">{records?.length ?? '—'}</p></CardContent></Card>
- <Card><CardContent className="py-4"><p className="text-xs text-text-secondary">Overdue reviews</p><p className="text-2xl font-semibold">{overdueCount}</p></CardContent></Card>
- <Card><CardContent className="py-4"><p className="text-xs text-text-secondary">Open risk events</p><p className="text-2xl font-semibold">{openEvents}</p></CardContent></Card>
- <Card><CardContent className="py-4"><p className="text-xs text-text-secondary">Your role</p><p className="text-2xl font-semibold capitalize">{tenant?.role ?? '—'}</p></CardContent></Card>
- </div>
+ <MetricStrip ariaLabel="Monitoring summary" items={[
+ { label: 'Records shown', value: records?.length ?? '—' },
+ { label: 'Overdue reviews', value: overdueCount, tone: overdueCount > 0 ? 'critical' : 'default' },
+ { label: 'Open risk events', value: openEvents, tone: openEvents > 0 ? 'warning' : 'default' },
+ { label: 'Your role', value: <span className="capitalize text-base">{tenant?.role ?? '—'}</span> },
+ ]} />
 
  <Card>
  <CardHeader><CardTitle>Portfolio</CardTitle></CardHeader>

@@ -1,7 +1,7 @@
 // src/features/documents/DocumentsWorkspace.tsx
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Download, FileText, Link2, Search, Unlink, Upload } from 'lucide-react';
-import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Eyebrow, StatusBadge } from '../../shared/ui/core';
+import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, SectionLabel, StatusBadge } from '../../shared/ui/core';
 import { Input } from '../../shared/ui/forms';
 import { Dialog } from '../../shared/ui/Dialog';
 import { showToast } from '../../shared/ui/toast';
@@ -133,7 +133,7 @@ export function DocumentsWorkspace() {
  <div>
  <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
  <div>
- <Eyebrow>Evidence</Eyebrow>
+ <SectionLabel>Evidence</SectionLabel>
  <h1 className="text-xl font-semibold text-text-primary tracking-tight m-0">Documents</h1>
  <p className="text-sm text-text-secondary mt-1 m-0 max-w-xl">
  Your tenant&apos;s document register: upload evidence files, download them, and link them
@@ -145,7 +145,7 @@ export function DocumentsWorkspace() {
  </div>
 
  {storage && (
- <div className="flex gap-3 rounded-xl border border-border bg-surface-hover/50 px-4 py-3 mb-6" role="note">
+ <div className="flex gap-3 rounded-md border border-border bg-surface-hover/50 px-4 py-3 mb-6" role="note">
  <AlertTriangle aria-hidden="true" size={18} strokeWidth={1.5} className="text-text-secondary shrink-0 mt-0.5" />
  <div className="text-sm">
  <p className="font-semibold text-text-primary m-0">
@@ -172,7 +172,7 @@ export function DocumentsWorkspace() {
 
  <Card className="shadow-sm mt-6">
  <CardHeader className="border-b border-border px-6 py-4">
- <CardTitle className="text-sm font-bold uppercase tracking-wider">
+ <CardTitle className="text-sm font-semibold uppercase tracking-wider">
  Documents{total > 0 ? ` (${total})` : ''}
  </CardTitle>
  </CardHeader>
@@ -210,7 +210,7 @@ export function DocumentsWorkspace() {
  </div>
 
  {loadError && (
- <div className="rounded-xl border border-border px-4 py-3 mb-4" role="alert">
+ <div className="rounded-md border border-border px-4 py-3 mb-4" role="alert">
  <p className="text-sm font-semibold text-text-primary m-0">Documents could not be loaded</p>
  <p className="text-sm text-text-secondary m-0 mt-1">{loadError}</p>
  <Button type="button" variant="secondary" size="sm" className="mt-3" onClick={() => reload(offset)}>
@@ -394,7 +394,7 @@ function UploadPanel({
  return (
  <Card className="shadow-sm">
  <CardHeader className="border-b border-border px-6 py-4">
- <CardTitle className="text-sm font-bold uppercase tracking-wider">Upload document</CardTitle>
+ <CardTitle className="text-sm font-semibold uppercase tracking-wider">Upload document</CardTitle>
  </CardHeader>
  <CardContent className="p-6">
  <div className="flex flex-wrap items-end gap-3">
@@ -559,7 +559,7 @@ function DocumentDetailDialog({
  <DownloadButton document={detail} disabled={storage !== null && !storage.configured} />
  </div>
 
- <h2 className="text-sm font-bold uppercase tracking-wider text-text-primary mt-6 mb-2">
+ <h2 className="text-sm font-semibold uppercase tracking-wider text-text-primary mt-6 mb-2">
  Evidence links ({detail.links.length})
  </h2>
  {detail.links.length === 0 && (
