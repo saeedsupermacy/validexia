@@ -4,7 +4,10 @@ import {
  type ApiAssessmentDetail,
  type ApiAssessmentPage,
  type ApiDecisionPage,
+ type ApiFollowUpEligibility,
+ type ApiLineagePage,
  type CreateAssessmentBody,
+ type CreateFollowUpBody,
  type DecisionType,
  type UpdateDraftBody,
 } from './api';
@@ -72,6 +75,20 @@ export const LIMITATION_LABELS: Record<string, string> = {
  INSUFFICIENT_EVIDENCE: 'Insufficient evidence',
 };
 
+export const FOLLOW_UP_TRIGGER_LABELS: Record<string, string> = {
+ NEW_EVIDENCE: 'New evidence',
+ CHANGED_OPERATIONAL_CONDITION: 'Changed operational condition',
+ NEW_MONITORING_OBSERVATION: 'New monitoring observation',
+ REMEDIATION_STATUS_CHANGE: 'Remediation status change',
+ PREVIOUSLY_UNAVAILABLE_SOURCE: 'Previously unavailable source now available',
+ CONTRADICTORY_EVIDENCE: 'Contradictory evidence',
+ CORRECTION_TO_PRIOR_ASSESSMENT: 'Correction to the prior assessment',
+ OTHER_DOCUMENTED_REASON: 'Other documented reason',
+};
+
+export const FOLLOW_UP_NOTICE =
+ 'Follow-up reassessment revisits the exact earlier submitted version with a recorded trigger and reason. It never rewrites the parent assessment, its versions, decisions, evidence, or approval; evidence is deliberately re-selected, never auto-copied; a pending follow-up never displaces the latest approved conclusion; and the trigger alone never means the outcome changed. Causal attribution remains NOT ESTABLISHED.';
+
 export const SOURCE_TYPE_LABELS: Record<string, string> = {
  DOCUMENT: 'Document',
  REMEDIATION_PLAN: 'Remediation plan',
@@ -84,6 +101,7 @@ export const SOURCE_TYPE_LABELS: Record<string, string> = {
 
 const STATUSES = Object.keys(STATUS_LABELS);
 const CONCLUSIONS = Object.keys(CONCLUSION_LABELS);
+const FOLLOW_UP_TRIGGERS = Object.keys(FOLLOW_UP_TRIGGER_LABELS);
 
 function asRecord(raw: unknown, what: string): Record<string, unknown> {
  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -103,6 +121,13 @@ function validateAssessment(raw: unknown): void {
  if (assessment.conclusion !== null && assessment.conclusion !== undefined
  && !CONCLUSIONS.includes(String(assessment.conclusion))) {
  throw new Error(`unknown conclusion ${String(assessment.conclusion)}`);
+ }
+ if (assessment.followUpTrigger !== null && assessment.followUpTrigger !== undefined
+ && !FOLLOW_UP_TRIGGERS.includes(String(assessment.followUpTrigger))) {
+ throw new Error(`unknown follow-up trigger ${String(assessment.followUpTrigger)}`);
+ }
+ if ((assessment.parentAssessmentId == null) !== (assessment.followUpTrigger == null)) {
+ throw new Error('follow-up lineage fields are inconsistent');
  }
 }
 
@@ -178,6 +203,36 @@ export async function decideAssessment(
 ): Promise<ApiAssessmentDetail> {
  await ensureTenantContext();
  return parseDetail(await outcomeAssessmentsApi.decide(id, submissionVersion, decisionType, reason));
+}
+
+export async function loadFollowUpEligibility(
+ id: string, signal?: AbortSignal,
+): Promise<ApiFollowUpEligibility> {
+ await ensureTenantContext(signal);
+ const raw = await outcomeAssessmentsApi.followUpEligibility(id, signal);
+ const eligibility = asRecord(raw, 'follow-up eligibility');
+ if (typeof eligibility.eligible !== 'boolean' || !Array.isArray(eligibility.reasons)) {
+ throw new Error('follow-up eligibility response is malformed');
+ }
+ return raw;
+}
+
+export async function createFollowUp(
+ parentId: string, body: CreateFollowUpBody,
+): Promise<ApiAssessmentDetail> {
+ await ensureTenantContext();
+ return parseDetail(await outcomeAssessmentsApi.createFollowUp(parentId, body));
+}
+
+export async function loadLineage(
+ id: string, signal?: AbortSignal,
+): Promise<ApiLineagePage> {
+ await ensureTenantContext(signal);
+ const raw = await outcomeAssessmentsApi.lineage(id, 100, 0, signal);
+ const page = asRecord(raw, 'assessment lineage');
+ if (!Array.isArray(page.items)) throw new Error('assessment lineage items is not a list');
+ page.items.forEach(validateAssessment);
+ return raw;
 }
 
 export function apiErrorMessage(error: unknown): string {

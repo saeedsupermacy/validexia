@@ -499,6 +499,88 @@ class OutcomeAssessmentFlowTest {
   }
 
   /** Row/state hash per operational table, for the no-operational-change proof. */
+  private String comparisonJson() {
+    return "{\"newInformation\":\"a second vendor letter arrived\","
+        + "\"changed\":\"MFA now covers contractors too\","
+        + "\"unchanged\":\"admin coverage unchanged\","
+        + "\"unknown\":\"whether contractors actually enrol\","
+        + "\"justification\":\"the new letter covers a population the parent did not\"}";
+  }
+
+  private String followUpContent(String documentId) {
+    String base = effectiveContent(documentId);
+    return base.substring(0, base.length() - 1) + ",\"comparison\":" + comparisonJson() + "}";
+  }
+
+  private JsonNode decide(
+      Fixture f, String subject, String assessmentId, int version, String type, String reason)
+      throws Exception {
+    return ok(
+        "POST",
+        "/api/v1/outcome-assessments/" + assessmentId + "/decisions",
+        subject,
+        f.tenantId(),
+        "{\"submissionVersion\":"
+            + version
+            + ",\"decisionType\":\""
+            + type
+            + "\",\"reason\":"
+            + (reason == null ? "null" : "\"" + reason + "\"")
+            + "}");
+  }
+
+  private JsonNode approvedParent(Fixture f, String documentId) throws Exception {
+    JsonNode detail =
+        createAssessment(
+            f,
+            f.member(),
+            "INSTRUCTION",
+            instructionScope(f.remediationInstructionId()),
+            effectiveContent(documentId));
+    String assessmentId = detail.get("assessment").get("id").asText();
+    linkEvidence(f, documentId, assessmentId);
+    detail =
+        ok("GET", "/api/v1/outcome-assessments/" + assessmentId, f.member(), f.tenantId(), null);
+    detail = submit(f, f.member(), detail);
+    return decide(f, f.adminB(), assessmentId, 1, "APPROVED", "Evidence supports it.");
+  }
+
+  private JsonNode createFollowUp(
+      Fixture f, String subject, String parentId, String trigger, String reason, String sources)
+      throws Exception {
+    return ok(
+        "POST",
+        "/api/v1/outcome-assessments/" + parentId + "/follow-ups",
+        subject,
+        f.tenantId(),
+        "{\"followUpTrigger\":\""
+            + trigger
+            + "\",\"followUpReason\":\""
+            + reason
+            + "\",\"followUpSourceRefs\":"
+            + sources
+            + ",\"content\":{}}");
+  }
+
+  private JsonNode updateFollowUpDraft(Fixture f, JsonNode detail, String content)
+      throws Exception {
+    JsonNode assessment = detail.get("assessment");
+    return ok(
+        "PATCH",
+        "/api/v1/outcome-assessments/" + assessment.get("id").asText(),
+        f.member(),
+        f.tenantId(),
+        "{\"expectedVersion\":"
+            + assessment.get("version").asInt()
+            + ",\"scopeType\":\""
+            + assessment.get("scopeType").asText()
+            + "\",\"scopeRefs\":"
+            + assessment.get("scopeRefs").toString()
+            + ",\"content\":"
+            + content
+            + "}");
+  }
+
   private Map<String, String> operationalSnapshot(UUID tenantId) {
     String[] tables = {
       "scenario_decision_packages",
@@ -1259,5 +1341,436 @@ class OutcomeAssessmentFlowTest {
             f.tenantId(),
             documentId);
     assertEquals(2, links);
+  }
+
+  @Test
+  void followUpReassessmentPreservesParentAndLabelsLineage() throws Exception {
+    Fixture f = fixture();
+    String documentId = uploadDocument(f, "letter.txt", "MFA enabled for admins");
+    String secondDocument = uploadDocument(f, "letter2.txt", "MFA extended to contractors");
+    JsonNode parent = approvedParent(f, documentId);
+    String parentId = parent.get("assessment").get("id").asText();
+
+    JsonNode eligibility =
+        ok(
+            "GET",
+            "/api/v1/outcome-assessments/" + parentId + "/follow-up-eligibility",
+            f.member(),
+            f.tenantId(),
+            null);
+    assertTrue(eligibility.get("eligible").asBoolean());
+    assertEquals(1, eligibility.get("parentSubmissionVersion").asInt());
+
+    // Evidence triggers must identify a source record.
+    assertStatus(
+        400,
+        "POST",
+        "/api/v1/outcome-assessments/" + parentId + "/follow-ups",
+        f.member(),
+        f.tenantId(),
+        "{\"followUpTrigger\":\"NEW_EVIDENCE\",\"followUpReason\":\"new letter\","
+            + "\"followUpSourceRefs\":[],\"content\":{}}");
+
+    JsonNode child =
+        createFollowUp(
+            f,
+            f.member(),
+            parentId,
+            "NEW_EVIDENCE",
+            "a second vendor letter covers contractors",
+            "[{\"type\":\"DOCUMENT\",\"id\":\"" + secondDocument + "\"}]");
+    String childId = child.get("assessment").get("id").asText();
+    assertEquals(parentId, child.get("assessment").get("parentAssessmentId").asText());
+    assertEquals(1, child.get("assessment").get("parentSubmissionVersion").asInt());
+    assertEquals("NEW_EVIDENCE", child.get("assessment").get("followUpTrigger").asText());
+    assertEquals("DRAFT", child.get("assessment").get("status").asText());
+    assertEquals("NOT_ESTABLISHED", child.get("assessment").get("causalAttribution").asText());
+    // Scope/context inherited exactly; evidence deliberately not auto-copied.
+    assertEquals(
+        parent.get("assessment").get("scopeRefs").toString(),
+        child.get("assessment").get("scopeRefs").toString());
+    assertEquals(0, child.get("evidence").size());
+    assertEquals(parentId, child.get("parent").get("parent").get("id").asText());
+    assertEquals("EFFECTIVE", child.get("parent").get("pinnedVersion").get("conclusion").asText());
+    assertEquals(
+        "APPROVED", child.get("parent").get("pinnedDecision").get("decisionType").asText());
+
+    // Parent is untouched by the follow-up's existence.
+    JsonNode parentAfter =
+        ok("GET", "/api/v1/outcome-assessments/" + parentId, f.member(), f.tenantId(), null);
+    assertEquals("APPROVED", parentAfter.get("assessment").get("status").asText());
+    assertEquals(1, parentAfter.get("versions").size());
+    assertEquals(1, parentAfter.get("decisions").size());
+    assertEquals(1, parentAfter.get("evidence").size());
+    assertEquals(1, parentAfter.get("assessment").get("followUpCount").asInt());
+
+    // Scope cannot drift from the parent.
+    assertStatus(
+        400,
+        "PATCH",
+        "/api/v1/outcome-assessments/" + childId,
+        f.member(),
+        f.tenantId(),
+        "{\"expectedVersion\":"
+            + child.get("assessment").get("version").asInt()
+            + ",\"scopeType\":\"INSTRUCTION\",\"scopeRefs\":"
+            + instructionScope(f.cadenceInstructionId())
+            + ",\"content\":{}}");
+
+    // Submission without the structured comparison is refused.
+    child = updateFollowUpDraft(f, child, effectiveContent(secondDocument));
+    linkEvidence(f, secondDocument, childId);
+    child = ok("GET", "/api/v1/outcome-assessments/" + childId, f.member(), f.tenantId(), null);
+    JsonNode refused =
+        assertStatus(
+            400,
+            "POST",
+            "/api/v1/outcome-assessments/" + childId + "/submit",
+            f.member(),
+            f.tenantId(),
+            "{\"expectedVersion\":" + child.get("assessment").get("version").asInt() + "}");
+    assertTrue(refused.toString().contains("comparison"), refused.toString());
+
+    // Deliberately retain the parent document and add the new one.
+    String bothNotes =
+        followUpContent(secondDocument)
+            .replace(
+                "[{\"documentId\":\"" + secondDocument + "\"",
+                "[{\"documentId\":\""
+                    + documentId
+                    + "\",\"source\":\"vendor letter\","
+                    + "\"why\":\"retained parent evidence\"},{\"documentId\":\""
+                    + secondDocument
+                    + "\"");
+    child = updateFollowUpDraft(f, child, bothNotes);
+    linkEvidence(f, documentId, childId);
+    child = ok("GET", "/api/v1/outcome-assessments/" + childId, f.member(), f.tenantId(), null);
+    assertEquals(1, child.get("evidenceComparison").get("retainedDocumentIds").size());
+    assertEquals(1, child.get("evidenceComparison").get("addedDocumentIds").size());
+    assertEquals(
+        secondDocument, child.get("evidenceComparison").get("addedDocumentIds").get(0).asText());
+    assertEquals(0, child.get("evidenceComparison").get("notRetainedDocumentIds").size());
+
+    child = submit(f, f.member(), child);
+    assertEquals("SUBMITTED", child.get("assessment").get("status").asText());
+
+    // Pending follow-up: latest approved is still the parent.
+    JsonNode lineage =
+        ok(
+            "GET",
+            "/api/v1/outcome-assessments/" + childId + "/lineage",
+            f.member(),
+            f.tenantId(),
+            null);
+    assertEquals(parentId, lineage.get("latestApprovedAssessmentId").asText());
+    assertEquals(childId, lineage.get("latestSubmittedAssessmentId").asText());
+    assertTrue(lineage.get("previousApprovedAssessmentId").isNull());
+    assertEquals(childId, lineage.get("pendingAssessmentIds").get(0).asText());
+    JsonNode review =
+        ok(
+            "GET",
+            "/api/v1/outcome-reviews/packages/" + f.packageId(),
+            f.member(),
+            f.tenantId(),
+            null);
+    assertEquals(
+        parentId, review.get("assessmentLineage").get("latestApprovedAssessmentId").asText());
+    assertEquals(
+        childId, review.get("assessmentLineage").get("pendingAssessmentIds").get(0).asText());
+
+    // Self-decision blocked; independent manager approves the follow-up.
+    assertStatus(
+        403,
+        "POST",
+        "/api/v1/outcome-assessments/" + childId + "/decisions",
+        f.member(),
+        f.tenantId(),
+        "{\"submissionVersion\":1,\"decisionType\":\"APPROVED\",\"reason\":null}");
+    child = decide(f, f.adminA(), childId, 1, "APPROVED", "Comparison and evidence support it.");
+    assertEquals("APPROVED", child.get("assessment").get("status").asText());
+
+    lineage =
+        ok(
+            "GET",
+            "/api/v1/outcome-assessments/" + parentId + "/lineage",
+            f.member(),
+            f.tenantId(),
+            null);
+    assertEquals(childId, lineage.get("latestApprovedAssessmentId").asText());
+    assertEquals(parentId, lineage.get("previousApprovedAssessmentId").asText());
+    assertEquals(0, lineage.get("pendingAssessmentIds").size());
+
+    // M3.20 shows lineage; derived semantics unchanged; parent approval preserved.
+    review =
+        ok(
+            "GET",
+            "/api/v1/outcome-reviews/packages/" + f.packageId(),
+            f.member(),
+            f.tenantId(),
+            null);
+    assertEquals(
+        childId, review.get("assessmentLineage").get("latestApprovedAssessmentId").asText());
+    assertEquals(
+        parentId, review.get("assessmentLineage").get("previousApprovedAssessmentId").asText());
+    boolean childSummarySeen = false;
+    for (JsonNode summary : review.get("assessments")) {
+      if (childId.equals(summary.get("id").asText())) {
+        childSummarySeen = true;
+        assertEquals(parentId, summary.get("parentAssessmentId").asText());
+        assertEquals("NEW_EVIDENCE", summary.get("followUpTrigger").asText());
+        assertEquals(1, summary.get("evidenceAddedCount").asInt());
+        assertEquals("EFFECTIVE", summary.get("approvedConclusion").asText());
+      }
+      if (parentId.equals(summary.get("id").asText())) {
+        assertEquals("EFFECTIVE", summary.get("approvedConclusion").asText());
+      }
+    }
+    assertTrue(childSummarySeen);
+  }
+
+  @Test
+  void followUpEligibilityAndRejectedChangesRequestedParents() throws Exception {
+    Fixture f = fixture();
+    String documentId = uploadDocument(f, "letter.txt", "MFA enabled");
+    // Draft parent: ineligible.
+    JsonNode draft =
+        createAssessment(
+            f,
+            f.member(),
+            "INSTRUCTION",
+            instructionScope(f.remediationInstructionId()),
+            effectiveContent(documentId));
+    String draftId = draft.get("assessment").get("id").asText();
+    JsonNode eligibility =
+        ok(
+            "GET",
+            "/api/v1/outcome-assessments/" + draftId + "/follow-up-eligibility",
+            f.member(),
+            f.tenantId(),
+            null);
+    assertFalse(eligibility.get("eligible").asBoolean());
+    assertTrue(eligibility.get("reasons").toString().contains("draft"), eligibility.toString());
+    assertStatus(
+        400,
+        "POST",
+        "/api/v1/outcome-assessments/" + draftId + "/follow-ups",
+        f.member(),
+        f.tenantId(),
+        "{\"followUpTrigger\":\"OTHER_DOCUMENTED_REASON\",\"followUpReason\":\"why\","
+            + "\"followUpSourceRefs\":[],\"content\":{}}");
+
+    // Submitted parent: ineligible until decided; withdrawn: never eligible.
+    linkEvidence(f, documentId, draftId);
+    draft = ok("GET", "/api/v1/outcome-assessments/" + draftId, f.member(), f.tenantId(), null);
+    draft = submit(f, f.member(), draft);
+    eligibility =
+        ok(
+            "GET",
+            "/api/v1/outcome-assessments/" + draftId + "/follow-up-eligibility",
+            f.member(),
+            f.tenantId(),
+            null);
+    assertFalse(eligibility.get("eligible").asBoolean());
+    assertTrue(
+        eligibility.get("reasons").toString().contains("awaiting independent review"),
+        eligibility.toString());
+    draft =
+        ok(
+            "POST",
+            "/api/v1/outcome-assessments/" + draftId + "/withdraw",
+            f.member(),
+            f.tenantId(),
+            "{\"expectedVersion\":" + draft.get("assessment").get("version").asInt() + "}");
+    eligibility =
+        ok(
+            "GET",
+            "/api/v1/outcome-assessments/" + draftId + "/follow-up-eligibility",
+            f.member(),
+            f.tenantId(),
+            null);
+    assertFalse(eligibility.get("eligible").asBoolean());
+    assertTrue(eligibility.get("reasons").toString().contains("withdrawn"), eligibility.toString());
+
+    // Rejected parent: eligible only with explicit meaning; chain continues.
+    JsonNode parent = approvedParent(f, documentId);
+    String parentId = parent.get("assessment").get("id").asText();
+    JsonNode child =
+        createFollowUp(
+            f,
+            f.member(),
+            parentId,
+            "CONTRADICTORY_EVIDENCE",
+            "a contradictory record appeared",
+            "[{\"type\":\"DOCUMENT\",\"id\":\"" + documentId + "\"}]");
+    String childId = child.get("assessment").get("id").asText();
+    child = updateFollowUpDraft(f, child, followUpContent(documentId));
+    linkEvidence(f, documentId, childId);
+    child = ok("GET", "/api/v1/outcome-assessments/" + childId, f.member(), f.tenantId(), null);
+    child = submit(f, f.member(), child);
+    child = decide(f, f.adminA(), childId, 1, "REJECTED", "Contradiction not established.");
+    assertEquals("REJECTED", child.get("assessment").get("status").asText());
+    eligibility =
+        ok(
+            "GET",
+            "/api/v1/outcome-assessments/" + childId + "/follow-up-eligibility",
+            f.member(),
+            f.tenantId(),
+            null);
+    assertTrue(eligibility.get("eligible").asBoolean());
+    assertTrue(eligibility.get("reasons").toString().contains("rejected"), eligibility.toString());
+    JsonNode grandchild =
+        createFollowUp(
+            f,
+            f.member2(),
+            childId,
+            "CORRECTION_TO_PRIOR_ASSESSMENT",
+            "the rejection showed the comparison was incomplete; correcting it explicitly",
+            "[]");
+    assertEquals(childId, grandchild.get("assessment").get("parentAssessmentId").asText());
+    JsonNode lineage =
+        ok(
+            "GET",
+            "/api/v1/outcome-assessments/"
+                + grandchild.get("assessment").get("id").asText()
+                + "/lineage",
+            f.member(),
+            f.tenantId(),
+            null);
+    assertEquals(3, lineage.get("total").asInt());
+    assertEquals(parentId, lineage.get("latestApprovedAssessmentId").asText());
+
+    // Changes-requested follow-up revises into a corrected version and is approved.
+    JsonNode second =
+        createFollowUp(
+            f,
+            f.member(),
+            parentId,
+            "CHANGED_OPERATIONAL_CONDITION",
+            "operational condition changed",
+            "[{\"type\":\"MANUAL_OBSERVATION\",\"label\":\"weekly review notes\"}]");
+    String secondId = second.get("assessment").get("id").asText();
+    second = updateFollowUpDraft(f, second, followUpContent(documentId));
+    linkEvidence(f, documentId, secondId);
+    second = ok("GET", "/api/v1/outcome-assessments/" + secondId, f.member(), f.tenantId(), null);
+    second = submit(f, f.member(), second);
+    second =
+        decide(f, f.adminA(), secondId, 1, "CHANGES_REQUESTED", "Clarify the unknown population.");
+    eligibility =
+        ok(
+            "GET",
+            "/api/v1/outcome-assessments/" + secondId + "/follow-up-eligibility",
+            f.member(),
+            f.tenantId(),
+            null);
+    assertTrue(eligibility.get("eligible").asBoolean());
+    assertTrue(
+        eligibility.get("reasons").toString().contains("changes were requested"),
+        eligibility.toString());
+    second =
+        ok(
+            "POST",
+            "/api/v1/outcome-assessments/" + secondId + "/revise",
+            f.member(),
+            f.tenantId(),
+            "{\"expectedVersion\":" + second.get("assessment").get("version").asInt() + "}");
+    assertEquals("DRAFT", second.get("assessment").get("status").asText());
+    second = submit(f, f.member(), second);
+    assertEquals(2, second.get("assessment").get("submissionVersion").asInt());
+    second = decide(f, f.adminA(), secondId, 2, "APPROVED", "Clarified.");
+    assertEquals("APPROVED", second.get("assessment").get("status").asText());
+    assertEquals(2, second.get("versions").size());
+    assertEquals(2, second.get("decisions").size());
+  }
+
+  @Test
+  void followUpCrossTenantAndInvalidRequestsAreRefused() throws Exception {
+    Fixture f = fixture();
+    Fixture other = fixture();
+    String documentId = uploadDocument(f, "letter.txt", "MFA enabled");
+    String foreignDocument = uploadDocument(other, "foreign.txt", "foreign");
+    JsonNode parent = approvedParent(f, documentId);
+    String parentId = parent.get("assessment").get("id").asText();
+
+    // Cross-tenant parent: 404 everywhere, indistinguishable from missing.
+    assertStatus(
+        404,
+        "POST",
+        "/api/v1/outcome-assessments/" + parentId + "/follow-ups",
+        other.member(),
+        other.tenantId(),
+        "{\"followUpTrigger\":\"OTHER_DOCUMENTED_REASON\",\"followUpReason\":\"why\","
+            + "\"followUpSourceRefs\":[],\"content\":{}}");
+    assertStatus(
+        404,
+        "GET",
+        "/api/v1/outcome-assessments/" + parentId + "/follow-up-eligibility",
+        other.member(),
+        other.tenantId(),
+        null);
+    assertStatus(
+        404,
+        "GET",
+        "/api/v1/outcome-assessments/" + parentId + "/lineage",
+        other.member(),
+        other.tenantId(),
+        null);
+
+    // Unknown trigger, missing reason, foreign source record.
+    assertStatus(
+        400,
+        "POST",
+        "/api/v1/outcome-assessments/" + parentId + "/follow-ups",
+        f.member(),
+        f.tenantId(),
+        "{\"followUpTrigger\":\"WHENEVER\",\"followUpReason\":\"why\","
+            + "\"followUpSourceRefs\":[],\"content\":{}}");
+    assertStatus(
+        400,
+        "POST",
+        "/api/v1/outcome-assessments/" + parentId + "/follow-ups",
+        f.member(),
+        f.tenantId(),
+        "{\"followUpTrigger\":\"OTHER_DOCUMENTED_REASON\",\"followUpReason\":\"  \","
+            + "\"followUpSourceRefs\":[],\"content\":{}}");
+    assertStatus(
+        400,
+        "POST",
+        "/api/v1/outcome-assessments/" + parentId + "/follow-ups",
+        f.member(),
+        f.tenantId(),
+        "{\"followUpTrigger\":\"NEW_EVIDENCE\",\"followUpReason\":\"new\","
+            + "\"followUpSourceRefs\":[{\"type\":\"DOCUMENT\",\"id\":\""
+            + foreignDocument
+            + "\"}],\"content\":{}}");
+
+    // A comparison on a non-follow-up assessment is refused.
+    assertStatus(
+        400,
+        "POST",
+        "/api/v1/outcome-assessments",
+        f.member(),
+        f.tenantId(),
+        "{\"packageId\":\""
+            + f.packageId()
+            + "\",\"executionPlanId\":\""
+            + f.planId()
+            + "\",\"scopeType\":\"INSTRUCTION\",\"scopeRefs\":"
+            + instructionScope(f.remediationInstructionId())
+            + ",\"content\":"
+            + followUpContent(documentId)
+            + "}");
+
+    // Read-only lineage viewing changes nothing.
+    Map<String, String> before = operationalSnapshot(f.tenantId());
+    JsonNode lineage =
+        ok(
+            "GET",
+            "/api/v1/outcome-assessments/" + parentId + "/lineage",
+            f.member2(),
+            f.tenantId(),
+            null);
+    assertEquals(1, lineage.get("total").asInt());
+    assertEquals(parentId, lineage.get("latestApprovedAssessmentId").asText());
+    assertEquals(before, operationalSnapshot(f.tenantId()));
   }
 }

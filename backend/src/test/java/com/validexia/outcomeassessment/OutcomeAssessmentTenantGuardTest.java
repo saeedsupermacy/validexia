@@ -289,6 +289,23 @@ class OutcomeAssessmentTenantGuardTest {
           seed.tenantId(),
           seed.assessmentId(),
           seed.adminId());
+      assertTenantRejected(
+          session,
+          "SELECT * FROM public.get_outcome_assessment_follow_up_eligibility(?, ?)",
+          seed.tenantId(),
+          seed.assessmentId());
+      assertTenantRejected(
+          session,
+          "SELECT public.create_outcome_assessment_follow_up(?, ?, 'NEW_EVIDENCE', 'reason',"
+              + " CAST('[]' AS jsonb), CAST('{}' AS jsonb), ?)",
+          seed.tenantId(),
+          seed.assessmentId(),
+          seed.memberId());
+      assertTenantRejected(
+          session,
+          "SELECT * FROM public.list_outcome_assessment_lineage(?, ?, 100, 0)",
+          seed.tenantId(),
+          seed.assessmentId());
     } finally {
       close(session);
     }
@@ -485,6 +502,117 @@ class OutcomeAssessmentTenantGuardTest {
             Integer.class,
             seed.assessmentId());
     assertEquals(2, versions, "the stale submitted version is preserved");
+  }
+
+  @Test
+  void followUpLineageIsGuardedInTheDatabase() throws Exception {
+    Seed seed = seed(true);
+    Seed other = seed(true);
+    JdbcTemplate session = appSession();
+    try {
+      // Approve the parent, then start a follow-up in the database.
+      setContext(session, seed.tenantId(), seed.adminId());
+      session.queryForObject(
+          "SELECT public.decide_outcome_assessment(?, ?, 1, 'APPROVED', 'reviewed', ?)",
+          UUID.class,
+          seed.tenantId(),
+          seed.assessmentId(),
+          seed.adminId());
+      setContext(session, seed.tenantId(), seed.memberId());
+      // Cross-tenant parent is indistinguishable from missing.
+      DataAccessException crossTenant =
+          assertThrows(
+              DataAccessException.class,
+              () ->
+                  probe(
+                      session,
+                      "SELECT public.create_outcome_assessment_follow_up(?, ?, 'NEW_EVIDENCE',"
+                          + " 'reason', CAST(? AS jsonb), CAST('{}' AS jsonb), ?)",
+                      seed.tenantId(),
+                      other.assessmentId(),
+                      "[{\"type\":\"DOCUMENT\",\"id\":\"" + seed.documentId() + "\"}]",
+                      seed.memberId()));
+      assertTrue(
+          crossTenant.getMessage().contains("not found in tenant"), crossTenant.getMessage());
+      UUID childId =
+          session.queryForObject(
+              "SELECT public.create_outcome_assessment_follow_up(?, ?, 'NEW_EVIDENCE', 'reason',"
+                  + " CAST(? AS jsonb), CAST(? AS jsonb), ?)",
+              UUID.class,
+              seed.tenantId(),
+              seed.assessmentId(),
+              "[{\"type\":\"DOCUMENT\",\"id\":\"" + seed.documentId() + "\"}]",
+              content(seed.documentId()),
+              seed.memberId());
+      // Evidence is never auto-copied from the parent.
+      Integer childEvidence =
+          admin.queryForObject(
+              "SELECT count(*) FROM public.document_evidence_links"
+                  + " WHERE target_type = 'OUTCOME_ASSESSMENT' AND target_id = ?"
+                  + " AND unlinked_at IS NULL",
+              Integer.class,
+              childId);
+      assertEquals(0, childEvidence);
+      // Lineage provenance is immutable: reparenting (including circular/self) is refused.
+      DataAccessException reparent =
+          assertThrows(
+              DataAccessException.class,
+              () ->
+                  admin.update(
+                      "UPDATE public.outcome_assessments SET parent_assessment_id = id"
+                          + " WHERE id = ?",
+                      childId));
+      assertTrue(reparent.getMessage().contains("immutable"), reparent.getMessage());
+      // Self-parentage is refused by check constraint even on direct insert.
+      UUID selfId = UUID.randomUUID();
+      admin.queryForObject(
+          "SELECT set_config('app.tenant_id', ?, false)", String.class, seed.tenantId().toString());
+      assertThrows(
+          DataAccessException.class,
+          () ->
+              admin.update(
+                  "INSERT INTO public.outcome_assessments (id, tenant_id, package_id,"
+                      + " approved_submission_version, approval_decision_id, execution_plan_id,"
+                      + " scope_type, scope_refs, assessor_user_id, parent_assessment_id,"
+                      + " parent_submission_version, follow_up_trigger, follow_up_reason)"
+                      + " SELECT ?, tenant_id, package_id, approved_submission_version,"
+                      + " approval_decision_id, execution_plan_id, scope_type, scope_refs,"
+                      + " assessor_user_id, ?, 1, 'NEW_EVIDENCE', 'self'"
+                      + " FROM public.outcome_assessments WHERE id = ?",
+                  selfId,
+                  selfId,
+                  childId));
+      admin.queryForObject("SELECT set_config('app.tenant_id', '', false)", String.class);
+      // Submission without the structured comparison is refused in the database.
+      session.queryForObject(
+          "SELECT public.link_document_evidence(?, ?, 'OUTCOME_ASSESSMENT', ?, ?)",
+          UUID.class,
+          seed.tenantId(),
+          seed.documentId(),
+          childId,
+          seed.memberId());
+      DataAccessException noComparison =
+          assertThrows(
+              DataAccessException.class,
+              () ->
+                  probe(
+                      session,
+                      "SELECT public.submit_outcome_assessment(?, ?, 1, ?)",
+                      seed.tenantId(),
+                      childId,
+                      seed.memberId()));
+      assertTrue(
+          noComparison.getMessage().contains("structured comparison"), noComparison.getMessage());
+      // The parent record is untouched by all of the above.
+      String parentStatus =
+          admin.queryForObject(
+              "SELECT status FROM public.outcome_assessments WHERE id = ?",
+              String.class,
+              seed.assessmentId());
+      assertEquals("APPROVED", parentStatus);
+    } finally {
+      close(session);
+    }
   }
 
   @Test

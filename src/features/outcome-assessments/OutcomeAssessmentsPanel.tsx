@@ -10,9 +10,13 @@ import type {
  ApiAssessment,
  ApiAssessmentContent,
  ApiAssessmentDetail,
+ ApiFollowUpEligibility,
+ ApiFollowUpSourceRef,
+ ApiLineagePage,
  ApiScopeRef,
  Conclusion,
  DecisionType,
+ FollowUpTrigger,
  ObservedClassification,
  ScopeType,
 } from './api';
@@ -20,6 +24,8 @@ import {
  ASSESSMENT_NOTICE,
  CONCLUSION_LABELS,
  DECISION_LABELS,
+ FOLLOW_UP_NOTICE,
+ FOLLOW_UP_TRIGGER_LABELS,
  LIMITATION_LABELS,
  OBSERVED_LABELS,
  SCOPE_LABELS,
@@ -27,9 +33,12 @@ import {
  STATUS_LABELS,
  apiErrorMessage,
  createAssessment,
+ createFollowUp,
  decideAssessment,
  loadAssessments,
  loadDetail,
+ loadFollowUpEligibility,
+ loadLineage,
  reviseAssessment,
  submitAssessment,
  updateDraft,
@@ -89,6 +98,12 @@ interface FormState {
  conclusion: string;
  conclusionExplanation: string;
  remainingGap: string;
+ isFollowUp: boolean;
+ comparisonNewInformation: string;
+ comparisonChanged: string;
+ comparisonUnchanged: string;
+ comparisonUnknown: string;
+ comparisonJustification: string;
 }
 
 const emptySource = (): SourceForm => ({
@@ -110,6 +125,12 @@ const emptyForm = (planId: string): FormState => ({
  conclusion: '',
  conclusionExplanation: '',
  remainingGap: '',
+ isFollowUp: false,
+ comparisonNewInformation: '',
+ comparisonChanged: '',
+ comparisonUnchanged: '',
+ comparisonUnknown: '',
+ comparisonJustification: '',
 });
 
 function sourceToForm(source: ApiAssessmentContent['baseline']): SourceForm {
@@ -142,6 +163,12 @@ function formFromDetail(detail: ApiAssessmentDetail): FormState {
  conclusion: c.conclusion ?? '',
  conclusionExplanation: c.conclusionExplanation ?? '',
  remainingGap: c.remainingGap ?? '',
+ isFollowUp: a.parentAssessmentId !== null,
+ comparisonNewInformation: c.comparison?.newInformation ?? '',
+ comparisonChanged: c.comparison?.changed ?? '',
+ comparisonUnchanged: c.comparison?.unchanged ?? '',
+ comparisonUnknown: c.comparison?.unknown ?? '',
+ comparisonJustification: c.comparison?.justification ?? '',
  };
 }
 
@@ -169,6 +196,13 @@ function contentFromForm(form: FormState): ApiAssessmentContent {
  conclusion: (form.conclusion || null) as Conclusion | null,
  conclusionExplanation: form.conclusionExplanation.trim() || null,
  remainingGap: form.remainingGap.trim() || null,
+ comparison: form.isFollowUp ? {
+ newInformation: form.comparisonNewInformation.trim() || null,
+ changed: form.comparisonChanged.trim() || null,
+ unchanged: form.comparisonUnchanged.trim() || null,
+ unknown: form.comparisonUnknown.trim() || null,
+ justification: form.comparisonJustification.trim() || null,
+ } : null,
  };
 }
 
@@ -264,6 +298,17 @@ export function OutcomeAssessmentsPanel({
  const [busy, setBusy] = useState(false);
  const [loading, setLoading] = useState(true);
  const [queueOnly, setQueueOnly] = useState(!packageId);
+ const [followUpContext, setFollowUpContext] = useState<{
+ id: string;
+ eligibility: ApiFollowUpEligibility | null;
+ lineage: ApiLineagePage | null;
+ } | null>(null);
+ const [followUpForm, setFollowUpForm] = useState<{
+ parent: ApiAssessment;
+ trigger: string;
+ reason: string;
+ sources: { type: string; id: string; label: string }[];
+ } | null>(null);
 
  const load = useCallback(async () => {
  try {
@@ -290,6 +335,25 @@ export function OutcomeAssessmentsPanel({
  });
  return () => { cancelled = true; };
  }, [packageId, queueOnly]);
+
+ const detailId = detail?.assessment.id;
+ const detailStatus = detail?.assessment.status;
+ const detailVersion = detail?.assessment.version;
+ useEffect(() => {
+ if (!detailId) return;
+ let cancelled = false;
+ Promise.all([
+ loadFollowUpEligibility(detailId).catch(() => null),
+ loadLineage(detailId).catch(() => null),
+ ]).then(([eligibility, lineage]) => {
+ if (!cancelled) setFollowUpContext({ id: detailId, eligibility, lineage });
+ });
+ return () => { cancelled = true; };
+ }, [detailId, detailStatus, detailVersion]);
+ const eligibility = followUpContext && followUpContext.id === detailId
+ ? followUpContext.eligibility : null;
+ const lineage = followUpContext && followUpContext.id === detailId
+ ? followUpContext.lineage : null;
 
  const run = async (work: () => Promise<ApiAssessmentDetail | null>) => {
  setBusy(true);
@@ -329,9 +393,34 @@ export function OutcomeAssessmentsPanel({
  .catch(() => setDocuments([]));
  };
 
+ const startFollowUp = (parent: ApiAssessment) => {
+ setFollowUpForm({ parent, trigger: '', reason: '', sources: [] });
+ setForm(null);
+ };
+
+ const submitFollowUp = async (): Promise<ApiAssessmentDetail> => {
+ if (!followUpForm) throw new Error('No follow-up form is open');
+ const sourceRefs: ApiFollowUpSourceRef[] = followUpForm.sources
+ .filter(source => source.id.trim() !== '' || source.label.trim() !== '')
+ .map(source => ({
+ type: source.type as ApiFollowUpSourceRef['type'],
+ id: source.type === 'MANUAL_OBSERVATION' ? null : source.id.trim() || null,
+ label: source.label.trim() || null,
+ }));
+ const created = await createFollowUp(followUpForm.parent.id, {
+ followUpTrigger: followUpForm.trigger as FollowUpTrigger,
+ followUpReason: followUpForm.reason.trim(),
+ followUpSourceRefs: sourceRefs,
+ content: {},
+ });
+ setFollowUpForm(null);
+ startEdit(created);
+ return created;
+ };
+
  /** Saves the draft, then syncs M3.12 evidence links to the selected documents. */
  const saveDraft = async (): Promise<ApiAssessmentDetail> => {
- if (!form || !packageId) throw new Error('No assessment form is open');
+ if (!form || (!packageId && !form.isFollowUp)) throw new Error('No assessment form is open');
  const content = contentFromForm(form);
  const scopeRefs = scopeRefsFromForm(form);
  let saved = detail && detail.assessment.status === 'DRAFT'
@@ -340,7 +429,7 @@ export function OutcomeAssessmentsPanel({
  scopeType: form.scopeType, scopeRefs, content,
  })
  : await createAssessment({
- packageId, executionPlanId: form.executionPlanId,
+ packageId: packageId as string, executionPlanId: form.executionPlanId,
  scopeType: form.scopeType, scopeRefs, content,
  });
  const selected = new Set(form.evidence.map(item => item.documentId));
@@ -436,6 +525,25 @@ export function OutcomeAssessmentsPanel({
  : ''}
  {' '}· evidence documents {item.evidenceCount} · causal attribution NOT ESTABLISHED
  </p>
+ {item.parentAssessmentId && (
+ <p className="text-xs text-text-secondary mt-1 mb-0">
+ Follow-up of assessment {item.parentAssessmentId.slice(0, 8)}… submission
+ #{item.parentSubmissionVersion} · trigger{' '}
+ {item.followUpTrigger ? FOLLOW_UP_TRIGGER_LABELS[item.followUpTrigger] : 'not recorded'}
+ {item.followUpReason ? ` — ${item.followUpReason}` : ''}
+ {item.content.comparison?.changed
+ ? ` · what changed: ${item.content.comparison.changed}` : ''}
+ {item.status === 'SUBMITTED'
+ ? ' · pending independent review — the earlier approved conclusion still stands'
+ : ''}
+ </p>
+ )}
+ {item.followUpCount > 0 && (
+ <p className="text-xs text-text-secondary mt-1 mb-0">
+ {item.followUpCount} follow-up reassessment(s) revisit this assessment; this record is
+ unchanged by them.
+ </p>
+ )}
  {(item.content.limitations ?? []).length > 0 && (
  <p className="text-xs text-text-secondary mt-1 mb-0">
  Limitations: {(item.content.limitations ?? []).map(code => LIMITATION_LABELS[code] ?? code).join(', ')}
@@ -452,17 +560,143 @@ export function OutcomeAssessmentsPanel({
  </Card>
  ))}
 
- {form && packageId && (
+ {followUpForm && (
  <Card>
  <div className="p-4">
  <h4 className="text-sm font-semibold text-text-primary m-0">
- {detail?.assessment.status === 'DRAFT' ? 'Edit draft assessment' : 'New outcome assessment'}
+ Start follow-up reassessment
+ </h4>
+ <p className="text-xs text-text-secondary mt-1 mb-0">{FOLLOW_UP_NOTICE}</p>
+ <p className="text-xs text-text-secondary mt-1 mb-0">
+ Parent: {followUpForm.parent.packageTitle} · assessment{' '}
+ {followUpForm.parent.id.slice(0, 8)}… submission #{followUpForm.parent.submissionVersion}
+ {' '}· {STATUS_LABELS[followUpForm.parent.status]}
+ {followUpForm.parent.conclusion
+ ? ` · conclusion ${CONCLUSION_LABELS[followUpForm.parent.conclusion]}` : ''}
+ {' '}· scope {SCOPE_LABELS[followUpForm.parent.scopeType]} (inherited exactly, with the
+ package, approved version, and execution plan). Evidence is not copied — you will select
+ it deliberately in the draft.
+ </p>
+ {eligibility && eligibility.reasons.length > 0 && (
+ <p className="text-xs text-text-secondary mt-1 mb-0">
+ {eligibility.reasons.join(' ')}
+ </p>
+ )}
+ <label className={labelCls}>Follow-up trigger (the trigger alone never means the outcome changed)
+ <select aria-label="Follow-up trigger" className={selectCls} value={followUpForm.trigger}
+ onChange={e => setFollowUpForm({ ...followUpForm, trigger: e.target.value })}>
+ <option value="">Select why this conclusion is being revisited</option>
+ {Object.entries(FOLLOW_UP_TRIGGER_LABELS).map(([key, label]) => (
+ <option key={key} value={key}>{label}</option>
+ ))}
+ </select></label>
+ <label className={labelCls}>Reason (required, bounded; for a rejected or changes-requested
+ parent, state explicitly what that decision means for this reassessment)
+ <textarea aria-label="Follow-up reason" className={textareaCls} rows={3}
+ value={followUpForm.reason}
+ onChange={e => setFollowUpForm({ ...followUpForm, reason: e.target.value })} />
+ </label>
+ <h5 className="text-xs font-semibold text-text-primary mt-4 mb-0">
+ Source records behind the trigger (identified by explicit id; required for new-evidence,
+ monitoring, previously-unavailable, and contradictory-evidence triggers)
+ </h5>
+ {followUpForm.sources.map((source, index) => (
+ <div key={index} className="mt-2">
+ <label className={labelCls}>Source type
+ <select aria-label={`Follow-up source ${index + 1} type`} className={selectCls}
+ value={source.type}
+ onChange={e => setFollowUpForm({
+ ...followUpForm,
+ sources: followUpForm.sources.map((item, i) => i === index
+ ? { ...item, type: e.target.value } : item),
+ })}>
+ {Object.entries(SOURCE_TYPE_LABELS).filter(([key]) => key !== 'NONE').map(([key, label]) => (
+ <option key={key} value={key}>{label}</option>
+ ))}
+ </select></label>
+ {source.type !== 'MANUAL_OBSERVATION' ? (
+ <label className={labelCls}>Source record id
+ <input aria-label={`Follow-up source ${index + 1} id`} className={inputCls}
+ value={source.id}
+ onChange={e => setFollowUpForm({
+ ...followUpForm,
+ sources: followUpForm.sources.map((item, i) => i === index
+ ? { ...item, id: e.target.value } : item),
+ })} />
+ </label>
+ ) : (
+ <label className={labelCls}>Manual observation label (user-reported)
+ <input aria-label={`Follow-up source ${index + 1} label`} className={inputCls}
+ value={source.label}
+ onChange={e => setFollowUpForm({
+ ...followUpForm,
+ sources: followUpForm.sources.map((item, i) => i === index
+ ? { ...item, label: e.target.value } : item),
+ })} />
+ </label>
+ )}
+ <Button type="button" variant="outline" size="sm" disabled={busy}
+ onClick={() => setFollowUpForm({
+ ...followUpForm,
+ sources: followUpForm.sources.filter((_, i) => i !== index),
+ })}>
+ Remove source
+ </Button>
+ </div>
+ ))}
+ <div className="flex flex-wrap gap-2 mt-3">
+ <Button type="button" variant="outline" size="sm" disabled={busy}
+ onClick={() => setFollowUpForm({
+ ...followUpForm,
+ sources: [...followUpForm.sources, { type: 'DOCUMENT', id: '', label: '' }],
+ })}>
+ Add source record
+ </Button>
+ <Button type="button" size="sm"
+ disabled={busy || followUpForm.trigger === '' || followUpForm.reason.trim() === ''}
+ onClick={() => void run(submitFollowUp)}>
+ Create follow-up draft
+ </Button>
+ <Button type="button" variant="outline" size="sm" disabled={busy}
+ onClick={() => setFollowUpForm(null)}>
+ Cancel
+ </Button>
+ </div>
+ <p className="text-xs text-text-secondary mt-2 mb-0">
+ The draft is saved on the server and stays recoverable from the list above until you
+ submit or withdraw it. Creating it changes nothing about the parent.
+ </p>
+ </div>
+ </Card>
+ )}
+
+ {form && (packageId || form.isFollowUp) && (
+ <Card>
+ <div className="p-4">
+ <h4 className="text-sm font-semibold text-text-primary m-0">
+ {form.isFollowUp
+ ? 'Follow-up reassessment draft'
+ : detail?.assessment.status === 'DRAFT' ? 'Edit draft assessment' : 'New outcome assessment'}
  </h4>
  <p className="text-xs text-text-secondary mt-1 mb-0">
  Bound to this package's exact approved version and the selected execution plan. Scope is
  explicit record ids only — nothing is matched by text. A failed or unexecuted instruction
  can be assessed, but never as a successful outcome.
  </p>
+ {form.isFollowUp && detail?.parent && (
+ <p className="text-xs text-text-secondary mt-2 mb-0">
+ Inherited parent context: package approved submission
+ #{detail.assessment.approvedSubmissionVersion} · plan{' '}
+ {detail.assessment.executionPlanId.slice(0, 8)}… · scope{' '}
+ {SCOPE_LABELS[detail.assessment.scopeType]} (
+ {detail.assessment.scopeRefs.map(ref => `${ref.type} ${ref.id.slice(0, 8)}…`).join(', ')})
+ {' '}· trigger {detail.assessment.followUpTrigger
+ ? FOLLOW_UP_TRIGGER_LABELS[detail.assessment.followUpTrigger] : 'not recorded'}
+ {' '}— {detail.assessment.followUpReason ?? 'no reason recorded'}. The parent conclusion
+ is not inherited: record your own observation and conclusion below.
+ </p>
+ )}
+ {!form.isFollowUp && (<>
  <label className={labelCls}>Execution plan
  <select aria-label="Execution plan" className={selectCls} value={form.executionPlanId}
  disabled={detail !== null && detail.assessment.status === 'DRAFT'}
@@ -506,6 +740,7 @@ export function OutcomeAssessmentsPanel({
  </label>
  ))}
  </div>
+ </>)}
  <label className={labelCls}>Observed outcome
  <select aria-label="Observed outcome" className={selectCls} value={form.observedClassification}
  onChange={e => setForm({ ...form, observedClassification: e.target.value })}>
@@ -623,6 +858,39 @@ export function OutcomeAssessmentsPanel({
  value={form.conclusionExplanation}
  onChange={e => setForm({ ...form, conclusionExplanation: e.target.value })} />
  </label>
+ {form.isFollowUp && (
+ <>
+ <h5 className="text-xs font-semibold text-text-primary mt-4 mb-0">
+ Structured comparison with the parent assessment (required before submission;
+ human-written, never auto-generated — newer is not automatically better)
+ </h5>
+ <label className={labelCls}>New information since the parent assessment
+ <textarea aria-label="Comparison new information" className={textareaCls} rows={2}
+ value={form.comparisonNewInformation}
+ onChange={e => setForm({ ...form, comparisonNewInformation: e.target.value })} />
+ </label>
+ <label className={labelCls}>What changed
+ <textarea aria-label="Comparison changed" className={textareaCls} rows={2}
+ value={form.comparisonChanged}
+ onChange={e => setForm({ ...form, comparisonChanged: e.target.value })} />
+ </label>
+ <label className={labelCls}>What is unchanged
+ <textarea aria-label="Comparison unchanged" className={textareaCls} rows={2}
+ value={form.comparisonUnchanged}
+ onChange={e => setForm({ ...form, comparisonUnchanged: e.target.value })} />
+ </label>
+ <label className={labelCls}>What remains unknown
+ <textarea aria-label="Comparison unknown" className={textareaCls} rows={2}
+ value={form.comparisonUnknown}
+ onChange={e => setForm({ ...form, comparisonUnknown: e.target.value })} />
+ </label>
+ <label className={labelCls}>Why this justifies revisiting the conclusion
+ <textarea aria-label="Comparison justification" className={textareaCls} rows={2}
+ value={form.comparisonJustification}
+ onChange={e => setForm({ ...form, comparisonJustification: e.target.value })} />
+ </label>
+ </>
+ )}
  <p className="text-xs text-text-secondary mt-2 mb-0">
  Causal attribution: <strong>NOT ESTABLISHED</strong> — a change after the decision is not
  established as caused by it.
@@ -699,6 +967,182 @@ export function OutcomeAssessmentsPanel({
  </p>
  );
  })}
+
+ {detail.parent && (
+ <div className="mt-4">
+ <h5 className="text-xs font-semibold text-text-primary m-0">
+ Follow-up comparison — previously assessed vs this reassessment
+ </h5>
+ <p className="text-xs text-text-secondary mt-1 mb-0">
+ Parent assessment {detail.parent.parent.id.slice(0, 8)}… submission
+ #{assessment.parentSubmissionVersion} by{' '}
+ {userLabel(detail.parent.pinnedVersion?.submittedByUserId
+ ?? detail.parent.parent.assessorUserId, tenant)} at{' '}
+ {formatInstant(detail.parent.pinnedVersion?.submittedAt ?? null)}
+ {detail.parent.pinnedDecision
+ ? ` · ${DECISION_LABELS[detail.parent.pinnedDecision.decisionType]} by ${userLabel(detail.parent.pinnedDecision.decidedByUserId, tenant)} at ${formatInstant(detail.parent.pinnedDecision.decidedAt)}${detail.parent.pinnedDecision.reason ? ` — ${detail.parent.pinnedDecision.reason}` : ''}`
+ : ' · parent decision unavailable'}
+ {' '}· trigger {assessment.followUpTrigger
+ ? FOLLOW_UP_TRIGGER_LABELS[assessment.followUpTrigger] : 'not recorded'}
+ {' '}— {assessment.followUpReason ?? 'no reason recorded'}
+ {assessment.followUpSourceRefs.length > 0
+ ? ` · sources ${assessment.followUpSourceRefs.map(ref => ref.type === 'MANUAL_OBSERVATION' ? `manual observation (${ref.label ?? 'unlabelled'})` : `${SOURCE_TYPE_LABELS[ref.type] ?? ref.type} ${(ref.id ?? '').slice(0, 8)}…`).join(', ')}`
+ : ' · no trigger source records identified'}
+ </p>
+ <table className="w-full text-xs mt-2" style={{ borderCollapse: 'collapse' }}>
+ <thead>
+ <tr>
+ <th className="text-left text-text-secondary" style={{ borderBottom: '1px solid var(--border, #ddd)', padding: '4px 8px 4px 0' }}>Aspect</th>
+ <th className="text-left text-text-secondary" style={{ borderBottom: '1px solid var(--border, #ddd)', padding: '4px 8px' }}>Previously assessed (parent submission #{assessment.parentSubmissionVersion})</th>
+ <th className="text-left text-text-secondary" style={{ borderBottom: '1px solid var(--border, #ddd)', padding: '4px 0 4px 8px' }}>This follow-up</th>
+ </tr>
+ </thead>
+ <tbody>
+ {([
+ ['Observation',
+ detail.parent.pinnedVersion
+ ? `${OBSERVED_LABELS[detail.parent.pinnedVersion.observedClassification]} — ${detail.parent.pinnedVersion.content.observedExplanation ?? 'no explanation recorded'}`
+ : 'unavailable',
+ assessment.observedClassification
+ ? `${OBSERVED_LABELS[assessment.observedClassification]} — ${assessment.content.observedExplanation ?? 'no explanation recorded'}`
+ : 'not recorded yet'],
+ ['Effectiveness conclusion',
+ detail.parent.pinnedVersion
+ ? `${CONCLUSION_LABELS[detail.parent.pinnedVersion.conclusion]} — ${detail.parent.pinnedVersion.content.conclusionExplanation ?? 'no explanation recorded'}${detail.parent.pinnedDecision?.decisionType === 'APPROVED' ? ' (approved conclusion)' : ` (not approved: ${detail.parent.pinnedDecision ? DECISION_LABELS[detail.parent.pinnedDecision.decisionType] : 'decision unavailable'})`}`
+ : 'unavailable',
+ assessment.conclusion
+ ? `${CONCLUSION_LABELS[assessment.conclusion]} — ${assessment.content.conclusionExplanation ?? 'no explanation recorded'}${assessment.status === 'APPROVED' ? ' (approved conclusion)' : ' (proposed, not approved)'}`
+ : 'not recorded yet'],
+ ['Baseline source',
+ detail.parent.pinnedVersion?.content.baseline?.available
+ ? `${detail.parent.pinnedVersion.content.baseline.description ?? ''} (observed ${detail.parent.pinnedVersion.content.baseline.observedDate ?? 'date not recorded'})`
+ : 'unavailable (explicit)',
+ assessment.content.baseline?.available
+ ? `${assessment.content.baseline.description ?? ''} (observed ${assessment.content.baseline.observedDate ?? 'date not recorded'})`
+ : 'unavailable (explicit)'],
+ ['Current source',
+ detail.parent.pinnedVersion?.content.current?.available
+ ? `${detail.parent.pinnedVersion.content.current.description ?? ''} (observed ${detail.parent.pinnedVersion.content.current.observedDate ?? 'date not recorded'})`
+ : 'unavailable (explicit)',
+ assessment.content.current?.available
+ ? `${assessment.content.current.description ?? ''} (observed ${assessment.content.current.observedDate ?? 'date not recorded'})`
+ : 'unavailable (explicit)'],
+ ['Evidence documents',
+ detail.parent.pinnedVersion
+ ? (detail.parent.pinnedVersion.evidenceRefs.map(ref => ref.fileName).join(', ') || 'none')
+ : 'unavailable',
+ detail.evidence.map(item => item.fileName).join(', ') || 'none selected yet'],
+ ['Limitations',
+ (detail.parent.pinnedVersion?.content.limitations ?? []).length > 0
+ ? (detail.parent.pinnedVersion?.content.limitations ?? []).map(code => LIMITATION_LABELS[code] ?? code).join(', ')
+ : 'none recorded',
+ (assessment.content.limitations ?? []).length > 0
+ ? (assessment.content.limitations ?? []).map(code => LIMITATION_LABELS[code] ?? code).join(', ')
+ : 'none recorded'],
+ ] as [string, string, string][]).map(([aspect, previous, current]) => (
+ <tr key={aspect}>
+ <td className="text-text-primary" style={{ borderBottom: '1px solid var(--border, #ddd)', padding: '4px 8px 4px 0', verticalAlign: 'top' }}>{aspect}</td>
+ <td className="text-text-secondary" style={{ borderBottom: '1px solid var(--border, #ddd)', padding: '4px 8px', verticalAlign: 'top' }}>{previous}</td>
+ <td className="text-text-secondary" style={{ borderBottom: '1px solid var(--border, #ddd)', padding: '4px 0 4px 8px', verticalAlign: 'top' }}>{current}</td>
+ </tr>
+ ))}
+ </tbody>
+ </table>
+ {detail.evidenceComparison && (
+ <p className="text-xs text-text-secondary mt-2 mb-0">
+ Evidence selection (deliberate, never auto-copied): retained{' '}
+ {detail.evidenceComparison.retainedDocumentIds.length} of{' '}
+ {detail.evidenceComparison.parentEvidenceDocumentIds.length} parent document(s), added{' '}
+ {detail.evidenceComparison.addedDocumentIds.length} new, not retained{' '}
+ {detail.evidenceComparison.notRetainedDocumentIds.length}.
+ </p>
+ )}
+ {assessment.content.comparison ? (
+ <div className="text-xs text-text-secondary mt-2">
+ <p className="m-0">New information: {assessment.content.comparison.newInformation ?? 'not recorded'}</p>
+ <p className="m-0 mt-1">Changed: {assessment.content.comparison.changed ?? 'not recorded'}
+ {' '}· Unchanged: {assessment.content.comparison.unchanged ?? 'not recorded'}
+ {' '}· Unknown: {assessment.content.comparison.unknown ?? 'not recorded'}</p>
+ <p className="m-0 mt-1">Why reassessment is justified:{' '}
+ {assessment.content.comparison.justification ?? 'not recorded'}</p>
+ </div>
+ ) : (
+ <p className="text-xs text-text-secondary mt-2 mb-0">
+ Structured comparison not recorded yet — it is required before this follow-up can be
+ submitted.
+ </p>
+ )}
+ </div>
+ )}
+
+ {lineage && lineage.items.length > 1 && (
+ <div className="mt-4">
+ <h5 className="text-xs font-semibold text-text-primary m-0">Assessment lineage</h5>
+ <p className="text-xs text-text-secondary mt-1 mb-0">
+ Chronological parent/child history. Latest submitted and latest approved are labelled
+ separately; a pending follow-up never displaces the latest approved conclusion.
+ </p>
+ {lineage.items.map(item => {
+ const depth = (() => {
+ let level = 0;
+ let cursor: ApiAssessment | undefined = item;
+ const byId = new Map(lineage.items.map(entry => [entry.id, entry]));
+ while (cursor?.parentAssessmentId && level < 20) {
+ cursor = byId.get(cursor.parentAssessmentId);
+ level += 1;
+ }
+ return level;
+ })();
+ const labels = [
+ lineage.latestApprovedAssessmentId === item.id ? 'latest approved' : null,
+ lineage.previousApprovedAssessmentId === item.id ? 'previous approved' : null,
+ lineage.latestSubmittedAssessmentId === item.id ? 'latest submitted' : null,
+ lineage.pendingAssessmentIds.includes(item.id) ? 'pending review' : null,
+ ].filter(Boolean);
+ return (
+ <p key={item.id} className="text-xs text-text-secondary mt-1 mb-0"
+ style={{ marginLeft: `${depth * 16}px` }}>
+ {depth > 0 ? '↳ ' : ''}{formatInstant(item.createdAt)} · {STATUS_LABELS[item.status]}
+ {item.conclusion
+ ? ` · ${item.status === 'APPROVED' ? 'approved' : 'proposed'} conclusion ${CONCLUSION_LABELS[item.conclusion]}`
+ : ' · no conclusion recorded'}
+ {' '}· assessor {userLabel(item.assessorUserId, tenant)}
+ {item.latestDecidedByUserId
+ ? ` · reviewer ${userLabel(item.latestDecidedByUserId, tenant)} at ${formatInstant(item.latestDecidedAt)}`
+ : ''}
+ {item.followUpTrigger
+ ? ` · follow-up trigger ${FOLLOW_UP_TRIGGER_LABELS[item.followUpTrigger]}`
+ : ''}
+ {' '}· evidence {item.evidenceCount} document(s)
+ {labels.length > 0 ? ` · ${labels.join(', ')}` : ''}
+ {' '}
+ <Button type="button" variant="outline" size="sm" disabled={busy}
+ onClick={() => openDetail(item.id)}>
+ Open
+ </Button>
+ </p>
+ );
+ })}
+ </div>
+ )}
+
+ {eligibility && (
+ <div className="mt-3">
+ {eligibility.eligible ? (
+ <Button type="button" variant="outline" size="sm" disabled={busy}
+ onClick={() => startFollowUp(assessment)}>
+ Start follow-up reassessment
+ </Button>
+ ) : (
+ <p className="text-xs text-text-secondary m-0">
+ Follow-up not available: {eligibility.reasons.join(' ')}
+ </p>
+ )}
+ {eligibility.eligible && eligibility.reasons.length > 0 && (
+ <p className="text-xs text-text-secondary mt-1 mb-0">{eligibility.reasons.join(' ')}</p>
+ )}
+ </div>
+ )}
 
  {isAssessor && assessment.status === 'DRAFT' && !form && (
  <div className="flex flex-wrap gap-2 mt-3">
@@ -782,6 +1226,9 @@ export function OutcomeAssessmentsPanel({
  Independent review of submission #{assessment.submissionVersion}
  </h5>
  <p className="text-xs text-text-secondary mt-1 mb-0">
+ {assessment.parentAssessmentId
+ ? `Follow-up of assessment ${assessment.parentAssessmentId.slice(0, 8)}… submission #${assessment.parentSubmissionVersion} (trigger ${assessment.followUpTrigger ? FOLLOW_UP_TRIGGER_LABELS[assessment.followUpTrigger] : 'not recorded'}; what changed: ${assessment.content.comparison?.changed ?? 'not recorded'}). Approving it never rewrites the parent decision. `
+ : ''}
  Submitted by {userLabel(assessment.submittedByUserId, tenant)} at{' '}
  {formatInstant(assessment.submittedAt)} · proposed conclusion{' '}
  {assessment.conclusion ? CONCLUSION_LABELS[assessment.conclusion] : 'not recorded'}

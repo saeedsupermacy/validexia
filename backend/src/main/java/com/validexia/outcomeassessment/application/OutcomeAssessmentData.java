@@ -16,6 +16,14 @@ import tools.jackson.databind.JsonNode;
  * scores, percentages, or probabilities anywhere in this shape, and an approved conclusion is a
  * human conclusion — it changes no operational record.
  *
+ * <p>M3.23 follow-up reassessment: a follow-up is an ordinary assessment whose {@code
+ * parentAssessmentId} + {@code parentSubmissionVersion} pin the exact earlier submitted version it
+ * revisits, with a controlled {@code followUpTrigger}, a bounded {@code followUpReason}, and
+ * identified {@code followUpSourceRefs}. The parent record, versions, decisions, evidence, and
+ * approval are never rewritten by a follow-up; parent evidence is never auto-copied (retained vs
+ * added is derived). The structured {@code comparison} content (new information, changed /
+ * unchanged / unknown, justification) is human-written and required before a follow-up submits.
+ *
  * <p>The structured {@code content} shape (validated server-side, bounded, unknown keys refused):
  * {@code observedClassification} + {@code observedExplanation}; {@code baseline} and {@code
  * current} each {@code {available, description, sourceType, sourceId, sourceLabel, observedDate}}
@@ -44,6 +52,13 @@ public final class OutcomeAssessmentData {
       String status,
       UUID assessorUserId,
       @Nullable UUID supersedesAssessmentId,
+      @Nullable UUID parentAssessmentId,
+      @Nullable Integer parentSubmissionVersion,
+      @Nullable String parentStatus,
+      @Nullable String followUpTrigger,
+      @Nullable String followUpReason,
+      JsonNode followUpSourceRefs,
+      long followUpCount,
       JsonNode content,
       @Nullable String observedClassification,
       @Nullable String conclusion,
@@ -54,6 +69,7 @@ public final class OutcomeAssessmentData {
       @Nullable UUID withdrawnByUserId,
       @Nullable Instant withdrawnAt,
       long evidenceCount,
+      List<UUID> evidenceDocumentIds,
       @Nullable String latestDecisionType,
       @Nullable UUID latestDecidedByUserId,
       @Nullable Instant latestDecidedAt,
@@ -104,13 +120,64 @@ public final class OutcomeAssessmentData {
       Instant linkedAt) {}
 
   /**
-   * Assessment detail: the assessment, every submitted version, every decision, active evidence.
+   * The exact parent context a follow-up revisits: the parent assessment as it stands now, the
+   * pinned submitted version, and the independent decision on that version. Read-only; a later
+   * follow-up never changes any of it.
+   */
+  public record ParentContext(
+      Assessment parent,
+      @Nullable AssessmentVersion pinnedVersion,
+      @Nullable Decision pinnedDecision) {}
+
+  /**
+   * Evidence selection compared with the parent's pinned version, derived from the two link sets:
+   * documents deliberately retained, newly added, and parent documents not retained. Nothing is
+   * auto-copied or duplicated; an empty retained list means the assessor selected fresh evidence.
+   */
+  public record EvidenceComparison(
+      List<UUID> parentEvidenceDocumentIds,
+      List<UUID> currentEvidenceDocumentIds,
+      List<UUID> retainedDocumentIds,
+      List<UUID> addedDocumentIds,
+      List<UUID> notRetainedDocumentIds) {}
+
+  /**
+   * Assessment detail: the assessment, every submitted version, every decision, active evidence,
+   * and for a follow-up the pinned parent context plus the derived evidence comparison.
    */
   public record Detail(
       Assessment assessment,
       List<AssessmentVersion> versions,
       List<Decision> decisions,
-      List<Evidence> evidence) {}
+      List<Evidence> evidence,
+      @Nullable ParentContext parent,
+      @Nullable EvidenceComparison evidenceComparison) {}
+
+  /**
+   * Whether a follow-up may start from one assessment, with the specific explanations either way
+   * (rejected / changes-requested parents are eligible only with explicit meaning recorded).
+   */
+  public record FollowUpEligibility(
+      boolean eligible,
+      List<String> reasons,
+      @Nullable String parentStatus,
+      @Nullable Integer parentSubmissionVersion,
+      @Nullable String latestDecisionType) {}
+
+  /**
+   * One bounded page of a parent/child lineage tree, chronological, with the distinct
+   * latest-submitted vs latest-approved labels: a pending follow-up is never the latest approved
+   * conclusion and never invalidates the earlier approval.
+   */
+  public record LineagePage(
+      List<Assessment> items,
+      long total,
+      int limit,
+      int offset,
+      @Nullable UUID latestSubmittedAssessmentId,
+      @Nullable UUID latestApprovedAssessmentId,
+      @Nullable UUID previousApprovedAssessmentId,
+      List<UUID> pendingAssessmentIds) {}
 
   /** List filters; every field optional. */
   public record ListQuery(

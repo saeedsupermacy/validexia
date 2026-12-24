@@ -6,6 +6,7 @@ import com.validexia.monitoring.application.MonitoringData;
 import com.validexia.monitoring.application.MonitoringService;
 import com.validexia.outcomeassessment.application.OutcomeAssessmentData;
 import com.validexia.outcomeassessment.application.OutcomeAssessmentService;
+import com.validexia.outcomesreview.application.OutcomesReviewData.AssessmentLineage;
 import com.validexia.outcomesreview.application.OutcomesReviewData.AssessmentSummary;
 import com.validexia.outcomesreview.application.OutcomesReviewData.Capability;
 import com.validexia.outcomesreview.application.OutcomesReviewData.ComparisonRef;
@@ -251,6 +252,7 @@ public class OutcomesReviewService {
         review.outstanding(),
         review.effectiveness(),
         review.assessments(),
+        review.assessmentLineage(),
         review.coverage(),
         review.limitations(),
         review.generatedAt());
@@ -613,8 +615,16 @@ public class OutcomesReviewService {
     OutcomeAssessmentData.Page assessmentPage =
         outcomeAssessments.list(
             tenantId, userId, new OutcomeAssessmentData.ListQuery(packageId, null, null, 100, 0));
+    java.util.Map<UUID, OutcomeAssessmentData.Assessment> assessmentsById =
+        assessmentPage.items().stream()
+            .collect(
+                java.util.stream.Collectors.toMap(
+                    OutcomeAssessmentData.Assessment::id, item -> item));
     List<AssessmentSummary> assessments =
-        assessmentPage.items().stream().map(OutcomesReviewService::assessmentSummary).toList();
+        assessmentPage.items().stream()
+            .map(item -> assessmentSummary(item, assessmentsById))
+            .toList();
+    AssessmentLineage assessmentLineage = assessmentLineage(assessmentPage.items());
     if (assessmentPage.total() > assessments.size()) {
       limitations.add(
           "Only the first "
@@ -750,13 +760,51 @@ public class OutcomesReviewService {
             outstanding,
             effectiveness,
             assessments,
+            assessmentLineage,
             coverage,
             limitations,
             Instant.now()),
         instructionTotal);
   }
 
-  private static AssessmentSummary assessmentSummary(OutcomeAssessmentData.Assessment assessment) {
+  /**
+   * Latest-submitted vs latest-approved vs previous-approved vs pending, derived from the same
+   * bounded assessment read and labelled distinctly; nothing here mutates any assessment.
+   */
+  private static AssessmentLineage assessmentLineage(List<OutcomeAssessmentData.Assessment> items) {
+    UUID latestSubmitted =
+        items.stream()
+            .filter(item -> item.submittedAt() != null && !"WITHDRAWN".equals(item.status()))
+            .max(java.util.Comparator.comparing(OutcomeAssessmentData.Assessment::submittedAt))
+            .map(OutcomeAssessmentData.Assessment::id)
+            .orElse(null);
+    List<OutcomeAssessmentData.Assessment> approved =
+        items.stream()
+            .filter(item -> "APPROVED".equals(item.status()) && item.latestDecidedAt() != null)
+            .sorted(
+                java.util.Comparator.comparing(OutcomeAssessmentData.Assessment::latestDecidedAt))
+            .toList();
+    return new AssessmentLineage(
+        latestSubmitted,
+        approved.isEmpty() ? null : approved.get(approved.size() - 1).id(),
+        approved.size() < 2 ? null : approved.get(approved.size() - 2).id(),
+        items.stream()
+            .filter(item -> "SUBMITTED".equals(item.status()))
+            .map(OutcomeAssessmentData.Assessment::id)
+            .toList(),
+        items.stream()
+            .filter(item -> "REJECTED".equals(item.status()) || "WITHDRAWN".equals(item.status()))
+            .map(OutcomeAssessmentData.Assessment::id)
+            .toList(),
+        "Latest submitted and latest approved are distinct: a pending follow-up never displaces"
+            + " the latest approved conclusion, a draft or withdrawn assessment is never an"
+            + " approved conclusion, and a follow-up's existence never invalidates an earlier"
+            + " approval. Causal attribution remains NOT_ESTABLISHED.");
+  }
+
+  private static AssessmentSummary assessmentSummary(
+      OutcomeAssessmentData.Assessment assessment,
+      java.util.Map<UUID, OutcomeAssessmentData.Assessment> assessmentsById) {
     List<String> limitations = new ArrayList<>();
     JsonNode limitationNode = assessment.content().get("limitations");
     if (limitationNode != null && limitationNode.isArray()) {
@@ -781,11 +829,32 @@ public class OutcomesReviewService {
         assessment.latestDecidedAt(),
         assessment.latestDecisionType(),
         assessment.evidenceCount(),
+        assessment.parentAssessmentId(),
+        assessment.parentSubmissionVersion(),
+        assessment.followUpTrigger(),
+        assessment.followUpReason(),
+        evidenceAddedCount(assessment, assessmentsById),
         limitations,
         noteNode == null || noteNode.isNull() ? null : noteNode.asText(),
         assessment.causalAttribution(),
         assessment.createdAt(),
         assessment.updatedAt());
+  }
+
+  /** Derived evidence additions vs the parent in this read; null when the parent is outside it. */
+  private static @org.jspecify.annotations.Nullable Long evidenceAddedCount(
+      OutcomeAssessmentData.Assessment assessment,
+      java.util.Map<UUID, OutcomeAssessmentData.Assessment> assessmentsById) {
+    if (assessment.parentAssessmentId() == null) {
+      return null;
+    }
+    OutcomeAssessmentData.Assessment parent = assessmentsById.get(assessment.parentAssessmentId());
+    if (parent == null) {
+      return null;
+    }
+    return assessment.evidenceDocumentIds().stream()
+        .filter(id -> !parent.evidenceDocumentIds().contains(id))
+        .count();
   }
 
   private static List<String> staticLimitations() {
@@ -808,7 +877,11 @@ public class OutcomesReviewService {
         "Human outcome assessments (M3.21) are shown separately from these derived outcomes: an"
             + " approved effectiveness conclusion is an independent reviewer's human conclusion,"
             + " not an execution result, and it changes no operational record. Causal"
-            + " attribution remains NOT_ESTABLISHED.");
+            + " attribution remains NOT_ESTABLISHED.",
+        "Follow-up reassessments (M3.23) link to the exact earlier submitted version they"
+            + " revisit and never rewrite it: the latest approved conclusion stands until a"
+            + " follow-up is itself independently approved, and a pending follow-up is labelled"
+            + " pending, never as an approved conclusion.");
   }
 
   // -- Decision context ---------------------------------------------------------
