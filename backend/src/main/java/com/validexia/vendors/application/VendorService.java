@@ -130,9 +130,10 @@ public class VendorService {
   }
 
   /**
-   * Records one inherent-risk input assessment (M3.28) and its audit event in one transaction.
-   * Returns the assessment id, or null when the vendor is not in the tenant. The assessor is the
-   * verified principal (userId); no client-supplied actor is ever accepted.
+   * Records one inherent-risk input assessment (M3.28, typed value M3.29) and its audit event in
+   * one transaction. Returns the assessment id, or null when the vendor is not in the tenant. The
+   * assessor is the verified principal (userId); no client-supplied actor is ever accepted. The
+   * audit detail carries the typed value verbatim — no score or interpretation.
    */
   public @Nullable UUID recordRiskInput(
       UUID tenantId,
@@ -140,6 +141,7 @@ public class VendorService {
       UUID vendorId,
       String dimension,
       String assessmentState,
+      @Nullable String dimensionValue,
       String rationale,
       @Nullable String sourceDescription) {
     return inTransaction(
@@ -153,6 +155,7 @@ public class VendorService {
                   vendorId,
                   dimension,
                   assessmentState,
+                  dimensionValue,
                   rationale,
                   sourceDescription);
           if (id != null) {
@@ -166,7 +169,9 @@ public class VendorService {
                     + dimension
                     + "\",\"assessmentState\":\""
                     + assessmentState
-                    + "\",\"assessmentId\":\""
+                    + "\",\"dimensionValue\":"
+                    + (dimensionValue == null ? "null" : "\"" + dimensionValue + "\"")
+                    + ",\"assessmentId\":\""
                     + id
                     + "\"}");
           }

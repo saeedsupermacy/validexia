@@ -7,6 +7,7 @@ import com.validexia.vendors.application.VendorService;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -34,11 +35,26 @@ public class VendorController {
 
   private static final Set<String> CRITICALITIES = Set.of("Tier 1", "Tier 2", "Tier 3");
 
-  /** Inherent-risk input dimensions (M3.28). No value taxonomy is approved yet. */
+  /** Inherent-risk input dimensions (M3.28). */
   private static final List<String> RISK_INPUT_DIMENSIONS =
       List.of("DATA_ACCESSED", "BUSINESS_IMPACT", "SUBSTITUTABILITY");
 
   private static final Set<String> RISK_INPUT_STATES = Set.of("ASSESSED", "UNKNOWN");
+
+  /**
+   * Founder-approved qualitative values per dimension (M3.29). Qualitative only — no numeric
+   * mapping or weight exists. The database enforces the same mapping independently.
+   */
+  private static final Map<String, Set<String>> RISK_INPUT_VALUES =
+      Map.of(
+          "DATA_ACCESSED", Set.of("NONE", "INTERNAL", "CONFIDENTIAL", "REGULATED"),
+          "BUSINESS_IMPACT", Set.of("LOW", "MODERATE", "HIGH", "SEVERE"),
+          "SUBSTITUTABILITY",
+              Set.of(
+                  "READILY_SUBSTITUTABLE",
+                  "SUBSTITUTABLE_WITH_EFFORT",
+                  "DIFFICULT",
+                  "NO_ALTERNATIVE"));
 
   public record VendorCreateRequest(
       String name,
@@ -105,13 +121,20 @@ public class VendorController {
   public record RiskInputRequest(
       String dimension,
       String assessmentState,
+      @Nullable String value,
       String rationale,
       @Nullable String sourceDescription) {}
 
-  /** One dimension's current state; NOT_ASSESSED means no record exists (never a default). */
+  /**
+   * One dimension's current state; NOT_ASSESSED means no record exists (never a default). value is
+   * the typed qualitative value or null; valueStatus is RECORDED, UNKNOWN, VALUE_NOT_RECORDED
+   * (historical M3.28 ASSESSED row without a typed value) or NOT_ASSESSED.
+   */
   public record RiskInputDimensionView(
       String dimension,
       String state,
+      @Nullable String value,
+      String valueStatus,
       @Nullable String rationale,
       @Nullable String sourceDescription,
       @Nullable UUID assessedByUserId,
@@ -120,7 +143,8 @@ public class VendorController {
 
   /**
    * Typed input completeness only — NOT_ASSESSED / INCOMPLETE / COMPLETE describe whether the three
-   * dimensions have explicit records. This is not a score, band, or confidence.
+   * dimensions have explicit typed records. COMPLETE does not mean low risk, verified, or score
+   * calculable. This is not a score, band, or confidence.
    */
   public record RiskInputsView(
       UUID vendorId, String inputStatus, List<RiskInputDimensionView> dimensions) {}
@@ -303,6 +327,18 @@ public class VendorController {
         || !RISK_INPUT_STATES.contains(request.assessmentState())) {
       throw ApiException.validation("assessmentState must be ASSESSED or UNKNOWN");
     }
+    if (request.assessmentState().equals("ASSESSED")) {
+      if (request.value() == null
+          || !RISK_INPUT_VALUES.get(request.dimension()).contains(request.value())) {
+        throw ApiException.validation(
+            "value is required for ASSESSED and must be valid for "
+                + request.dimension()
+                + ": "
+                + String.join(", ", RISK_INPUT_VALUES.get(request.dimension())));
+      }
+    } else if (request.value() != null) {
+      throw ApiException.validation("value must be null when assessmentState is UNKNOWN");
+    }
     if (request.rationale() == null
         || request.rationale().isBlank()
         || request.rationale().trim().length() > 4000) {
@@ -322,6 +358,7 @@ public class VendorController {
               vendorId,
               request.dimension(),
               request.assessmentState(),
+              request.value(),
               request.rationale(),
               request.sourceDescription());
     } catch (DataIntegrityViolationException e) {
@@ -343,12 +380,20 @@ public class VendorController {
                       history.stream().filter(r -> r.dimension().equals(dimension)).toList();
                   if (rows.isEmpty()) {
                     return new RiskInputDimensionView(
-                        dimension, "NOT_ASSESSED", null, null, null, null, 0);
+                        dimension, "NOT_ASSESSED", null, "NOT_ASSESSED", null, null, null, null, 0);
                   }
                   VendorData.RiskInputAssessment latest = rows.get(0);
+                  String valueStatus =
+                      latest.dimensionValue() != null
+                          ? "RECORDED"
+                          : latest.assessmentState().equals("UNKNOWN")
+                              ? "UNKNOWN"
+                              : "VALUE_NOT_RECORDED";
                   return new RiskInputDimensionView(
                       dimension,
                       latest.assessmentState(),
+                      latest.dimensionValue(),
+                      valueStatus,
                       latest.rationale(),
                       latest.sourceDescription(),
                       latest.assessedByUserId(),
@@ -359,7 +404,7 @@ public class VendorController {
     String status;
     if (history.isEmpty()) {
       status = "NOT_ASSESSED";
-    } else if (dimensions.stream().allMatch(d -> d.state().equals("ASSESSED"))) {
+    } else if (dimensions.stream().allMatch(d -> d.valueStatus().equals("RECORDED"))) {
       status = "COMPLETE";
     } else {
       status = "INCOMPLETE";
