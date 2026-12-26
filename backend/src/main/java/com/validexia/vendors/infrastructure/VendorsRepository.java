@@ -227,8 +227,9 @@ public class VendorsRepository {
   }
 
   /**
-   * Records one append-only risk input assessment (M3.28). Returns the new row id, or null when the
-   * vendor is not in the calling tenant (safe not-found).
+   * Records one append-only risk input assessment (M3.28, typed value M3.29). Returns the new row
+   * id, or null when the vendor is not in the calling tenant (safe not-found). The database
+   * independently enforces the dimension/value mapping and state/value rule.
    */
   public @Nullable UUID recordRiskInput(
       UUID tenantId,
@@ -236,6 +237,7 @@ public class VendorsRepository {
       UUID vendorId,
       String dimension,
       String assessmentState,
+      @Nullable String dimensionValue,
       String rationale,
       @Nullable String sourceDescription) {
     return inTenant(
@@ -243,12 +245,13 @@ public class VendorsRepository {
         userId,
         () ->
             jdbc.queryForObject(
-                "SELECT public.record_vendor_risk_input(?, ?, ?, ?, ?, ?, ?)",
+                "SELECT public.record_vendor_risk_input(?, ?, ?, ?, ?, ?, ?, ?)",
                 UUID.class,
                 tenantId,
                 vendorId,
                 dimension,
                 assessmentState,
+                dimensionValue,
                 rationale,
                 sourceDescription,
                 userId));
@@ -268,6 +271,7 @@ public class VendorsRepository {
                         rs.getObject("id", UUID.class),
                         rs.getString("dimension"),
                         rs.getString("assessment_state"),
+                        rs.getString("dimension_value"),
                         rs.getString("rationale"),
                         rs.getString("source_description"),
                         rs.getObject("assessed_by_user_id", UUID.class),

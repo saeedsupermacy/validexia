@@ -83,3 +83,12 @@ Evidence and the decision gate: `docs/scoring/M3.27-scoring-input-inventory.md`,
 `docs/scoring/M3.27-founder-decisions.md`,
 `docs/scoring/M3.27-scoring-architecture-proposal.md`.
 No scoring implementation may proceed until the founder decisions recorded there are made.
+
+## M3.29 note (2026-12-26)
+
+Typed qualitative inherent-risk inputs now exist (V34, founder-approved scales:
+data NONE/INTERNAL/CONFIDENTIAL/REGULATED, impact LOW/MODERATE/HIGH/SEVERE,
+substitutability READILY_SUBSTITUTABLE/SUBSTITUTABLE_WITH_EFFORT/DIFFICULT/
+NO_ALTERNATIVE — see `docs/scoring/M3.29-typed-risk-dimension-values.md`).
+**Scoring remains unimplemented:** no formula, weight, numeric mapping, or score
+endpoint has been approved or built. This contract's history above is unchanged.

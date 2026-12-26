@@ -81,8 +81,8 @@ class VendorsTenantGuardTest {
       "SELECT * FROM public.list_vendor_dependent_systems(?, ?)";
 
   private static final String RECORD_RISK_INPUT_SQL =
-      "SELECT public.record_vendor_risk_input(?, ?, 'DATA_ACCESSED', 'ASSESSED', 'rationale',"
-          + " null, ?)";
+      "SELECT public.record_vendor_risk_input(?, ?, 'DATA_ACCESSED', 'ASSESSED', 'NONE',"
+          + " 'rationale', null, ?)";
 
   private static final String LIST_RISK_INPUTS_SQL =
       "SELECT * FROM public.list_vendor_risk_inputs(?, ?)";

@@ -132,6 +132,7 @@ class VendorRiskInputFlowTest {
         .andExpect(jsonPath("$.inputStatus").value("NOT_ASSESSED"))
         .andExpect(jsonPath("$.dimensions.length()").value(3))
         .andExpect(jsonPath("$.dimensions[0].state").value("NOT_ASSESSED"))
+        .andExpect(jsonPath("$.dimensions[0].valueStatus").value("NOT_ASSESSED"))
         .andExpect(jsonPath("$.score").doesNotExist())
         .andExpect(jsonPath("$.confidence").doesNotExist());
 
@@ -160,7 +161,7 @@ class VendorRiskInputFlowTest {
                 token,
                 tenantId,
                 vendorId,
-                "{\"dimension\":\"DATA_ACCESSED\",\"assessmentState\":\"ASSESSED\",\"rationale\":\" \"}")
+                "{\"dimension\":\"DATA_ACCESSED\",\"assessmentState\":\"ASSESSED\",\"value\":\"NONE\",\"rationale\":\" \"}")
             .getResponse()
             .getStatus());
 
@@ -171,7 +172,7 @@ class VendorRiskInputFlowTest {
             tenantId,
             vendorId,
             "{\"dimension\":\"DATA_ACCESSED\",\"assessmentState\":\"ASSESSED\","
-                + "\"rationale\":\"Processes customer PII in EU region\","
+                + "\"value\":\"CONFIDENTIAL\",\"rationale\":\"Processes customer PII in EU region\","
                 + "\"sourceDescription\":\"DPA dated 2026-01-01\","
                 + "\"assessedByUserId\":\""
                 + UUID.randomUUID()
@@ -182,6 +183,8 @@ class VendorRiskInputFlowTest {
     JsonNode view = json.readTree(recorded.getResponse().getContentAsString());
     assertEquals("INCOMPLETE", view.path("inputStatus").asText());
     assertEquals("ASSESSED", view.path("dimensions").get(0).path("state").asText());
+    assertEquals("CONFIDENTIAL", view.path("dimensions").get(0).path("value").asText());
+    assertEquals("RECORDED", view.path("dimensions").get(0).path("valueStatus").asText());
     assertEquals(
         userId.toString(),
         view.path("dimensions").get(0).path("assessedByUserId").asText(),
@@ -200,7 +203,7 @@ class VendorRiskInputFlowTest {
         tenantId,
         vendorId,
         "{\"dimension\":\"BUSINESS_IMPACT\",\"assessmentState\":\"ASSESSED\","
-            + "\"rationale\":\"Supports core billing path\"}");
+            + "\"value\":\"HIGH\",\"rationale\":\"Supports core billing path\"}");
     mvc.perform(
             get("/api/v1/vendors/" + vendorId + "/risk-inputs")
                 .header("Authorization", "Bearer " + token)
@@ -215,7 +218,7 @@ class VendorRiskInputFlowTest {
             tenantId,
             vendorId,
             "{\"dimension\":\"SUBSTITUTABILITY\",\"assessmentState\":\"ASSESSED\","
-                + "\"rationale\":\"Two qualified alternatives identified in exit review\"}");
+                + "\"value\":\"SUBSTITUTABLE_WITH_EFFORT\",\"rationale\":\"Two qualified alternatives identified in exit review\"}");
     JsonNode complete = json.readTree(updated.getResponse().getContentAsString());
     assertEquals("COMPLETE", complete.path("inputStatus").asText());
     assertEquals(2, complete.path("dimensions").get(2).path("historyCount").asInt());
@@ -263,8 +266,178 @@ class VendorRiskInputFlowTest {
                 otherTenant,
                 vendorId,
                 "{\"dimension\":\"DATA_ACCESSED\",\"assessmentState\":\"ASSESSED\","
-                    + "\"rationale\":\"foreign\"}")
+                    + "\"value\":\"NONE\",\"rationale\":\"foreign\"}")
             .getResponse()
             .getStatus());
+  }
+
+  @Test
+  void typedValuesHistoricalUntypedAndCompleteness() throws Exception {
+    String subject = "risk-input-typed-" + UUID.randomUUID();
+    String token = token(subject);
+    UUID tenantId = tenantWithMember(subject);
+    UUID userId = directory.findUser(subject).orElseThrow().userId();
+    JsonNode vendor =
+        createVendor(
+            token,
+            tenantId,
+            "{\"name\":\"Typed\",\"code\":\"VND-RI-T\",\"tieringComplete\":false}");
+    UUID vendorId = UUID.fromString(vendor.path("id").asText());
+
+    // All 12 founder-approved values persist and return; NONE is explicit, not UNKNOWN.
+    String[][] values = {
+      {"DATA_ACCESSED", "NONE"},
+      {"DATA_ACCESSED", "INTERNAL"},
+      {"DATA_ACCESSED", "CONFIDENTIAL"},
+      {"DATA_ACCESSED", "REGULATED"},
+      {"BUSINESS_IMPACT", "LOW"},
+      {"BUSINESS_IMPACT", "MODERATE"},
+      {"BUSINESS_IMPACT", "HIGH"},
+      {"BUSINESS_IMPACT", "SEVERE"},
+      {"SUBSTITUTABILITY", "READILY_SUBSTITUTABLE"},
+      {"SUBSTITUTABILITY", "SUBSTITUTABLE_WITH_EFFORT"},
+      {"SUBSTITUTABILITY", "DIFFICULT"},
+      {"SUBSTITUTABILITY", "NO_ALTERNATIVE"}
+    };
+    for (String[] pair : values) {
+      MvcResult result =
+          postInput(
+              token,
+              tenantId,
+              vendorId,
+              "{\"dimension\":\""
+                  + pair[0]
+                  + "\",\"assessmentState\":\"ASSESSED\",\"value\":\""
+                  + pair[1]
+                  + "\",\"rationale\":\"judgment recorded\"}");
+      assertEquals(200, result.getResponse().getStatus(), pair[0] + "=" + pair[1]);
+    }
+    mvc.perform(
+            get("/api/v1/vendors/" + vendorId + "/risk-inputs")
+                .header("Authorization", "Bearer " + token)
+                .header("X-Tenant-Id", tenantId))
+        .andExpect(jsonPath("$.inputStatus").value("COMPLETE"))
+        .andExpect(jsonPath("$.dimensions[0].value").value("REGULATED"))
+        .andExpect(jsonPath("$.dimensions[1].value").value("SEVERE"))
+        .andExpect(jsonPath("$.dimensions[2].value").value("NO_ALTERNATIVE"))
+        .andExpect(jsonPath("$.dimensions[0].valueStatus").value("RECORDED"));
+
+    // Invalid combinations rejected at the API: unknown value, wrong dimension,
+    // missing ASSESSED value, non-null UNKNOWN value.
+    String[] invalid = {
+      "{\"dimension\":\"DATA_ACCESSED\",\"assessmentState\":\"ASSESSED\","
+          + "\"value\":\"SECRET\",\"rationale\":\"x\"}",
+      "{\"dimension\":\"DATA_ACCESSED\",\"assessmentState\":\"ASSESSED\","
+          + "\"value\":\"SEVERE\",\"rationale\":\"x\"}",
+      "{\"dimension\":\"DATA_ACCESSED\",\"assessmentState\":\"ASSESSED\",\"rationale\":\"x\"}",
+      "{\"dimension\":\"DATA_ACCESSED\",\"assessmentState\":\"UNKNOWN\","
+          + "\"value\":\"NONE\",\"rationale\":\"x\"}"
+    };
+    for (String body : invalid) {
+      assertEquals(400, postInput(token, tenantId, vendorId, body).getResponse().getStatus(), body);
+    }
+
+    // Database independently rejects invalid combos on direct insert (admin path):
+    // cross-dimension value via CHECK, ASSESSED without value and UNKNOWN with
+    // value via the value guard trigger.
+    String insert =
+        "INSERT INTO public.vendor_risk_input_assessments (tenant_id, vendor_id, dimension,"
+            + " assessment_state, dimension_value, rationale, assessed_by_user_id)"
+            + " VALUES (?, ?, ?, ?, ?, 'direct', ?)";
+    assertThrows(
+        DataAccessException.class,
+        () ->
+            admin.update(
+                insert, tenantId, vendorId, "DATA_ACCESSED", "ASSESSED", "SEVERE", userId));
+    assertThrows(
+        DataAccessException.class,
+        () -> admin.update(insert, tenantId, vendorId, "DATA_ACCESSED", "ASSESSED", null, userId));
+    assertThrows(
+        DataAccessException.class,
+        () -> admin.update(insert, tenantId, vendorId, "DATA_ACCESSED", "UNKNOWN", "NONE", userId));
+
+    // Later UNKNOWN makes inputs INCOMPLETE again; typed restore completes.
+    postInput(
+        token,
+        tenantId,
+        vendorId,
+        "{\"dimension\":\"BUSINESS_IMPACT\",\"assessmentState\":\"UNKNOWN\","
+            + "\"rationale\":\"impact review reopened\"}");
+    mvc.perform(
+            get("/api/v1/vendors/" + vendorId + "/risk-inputs")
+                .header("Authorization", "Bearer " + token)
+                .header("X-Tenant-Id", tenantId))
+        .andExpect(jsonPath("$.inputStatus").value("INCOMPLETE"))
+        .andExpect(jsonPath("$.dimensions[1].valueStatus").value("UNKNOWN"));
+    postInput(
+        token,
+        tenantId,
+        vendorId,
+        "{\"dimension\":\"BUSINESS_IMPACT\",\"assessmentState\":\"ASSESSED\","
+            + "\"value\":\"LOW\",\"rationale\":\"impact re-judged\"}");
+    mvc.perform(
+            get("/api/v1/vendors/" + vendorId + "/risk-inputs")
+                .header("Authorization", "Bearer " + token)
+                .header("X-Tenant-Id", tenantId))
+        .andExpect(jsonPath("$.inputStatus").value("COMPLETE"));
+
+    // Historical M3.28 untyped ASSESSED row: preserved, VALUE_NOT_RECORDED
+    // (not UNKNOWN), blocks COMPLETE, new typed record appends over it.
+    JsonNode legacy =
+        createVendor(
+            token,
+            tenantId,
+            "{\"name\":\"Legacy\",\"code\":\"VND-RI-L\",\"tieringComplete\":false}");
+    UUID legacyId = UUID.fromString(legacy.path("id").asText());
+    admin.execute(
+        "ALTER TABLE public.vendor_risk_input_assessments"
+            + " DISABLE TRIGGER vendor_risk_input_assessments_value_guard");
+    try {
+      admin.update(insert, tenantId, legacyId, "DATA_ACCESSED", "ASSESSED", null, userId);
+    } finally {
+      admin.execute(
+          "ALTER TABLE public.vendor_risk_input_assessments"
+              + " ENABLE TRIGGER vendor_risk_input_assessments_value_guard");
+    }
+    postInput(
+        token,
+        tenantId,
+        legacyId,
+        "{\"dimension\":\"BUSINESS_IMPACT\",\"assessmentState\":\"ASSESSED\","
+            + "\"value\":\"MODERATE\",\"rationale\":\"judged\"}");
+    postInput(
+        token,
+        tenantId,
+        legacyId,
+        "{\"dimension\":\"SUBSTITUTABILITY\",\"assessmentState\":\"ASSESSED\","
+            + "\"value\":\"DIFFICULT\",\"rationale\":\"judged\"}");
+    mvc.perform(
+            get("/api/v1/vendors/" + legacyId + "/risk-inputs")
+                .header("Authorization", "Bearer " + token)
+                .header("X-Tenant-Id", tenantId))
+        .andExpect(jsonPath("$.inputStatus").value("INCOMPLETE"))
+        .andExpect(jsonPath("$.dimensions[0].state").value("ASSESSED"))
+        .andExpect(jsonPath("$.dimensions[0].valueStatus").value("VALUE_NOT_RECORDED"))
+        .andExpect(jsonPath("$.dimensions[0].historyCount").value(1));
+    postInput(
+        token,
+        tenantId,
+        legacyId,
+        "{\"dimension\":\"DATA_ACCESSED\",\"assessmentState\":\"ASSESSED\","
+            + "\"value\":\"INTERNAL\",\"rationale\":\"typed now\"}");
+    mvc.perform(
+            get("/api/v1/vendors/" + legacyId + "/risk-inputs")
+                .header("Authorization", "Bearer " + token)
+                .header("X-Tenant-Id", tenantId))
+        .andExpect(jsonPath("$.inputStatus").value("COMPLETE"))
+        .andExpect(jsonPath("$.dimensions[0].value").value("INTERNAL"))
+        .andExpect(jsonPath("$.dimensions[0].historyCount").value(2));
+    Integer legacyRows =
+        admin.queryForObject(
+            "SELECT count(*) FROM public.vendor_risk_input_assessments"
+                + " WHERE vendor_id = ? AND dimension_value IS NULL",
+            Integer.class,
+            legacyId);
+    assertEquals(1, legacyRows, "historical untyped row preserved, never backfilled");
   }
 }

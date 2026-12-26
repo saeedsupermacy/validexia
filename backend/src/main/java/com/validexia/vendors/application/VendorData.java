@@ -39,15 +39,17 @@ public record VendorData(
   public record DependentSystemRecord(UUID vendorId, String name) {}
 
   /**
-   * One append-only inherent-risk input assessment (M3.28). Dimension is DATA_ACCESSED,
-   * BUSINESS_IMPACT or SUBSTITUTABILITY; state is ASSESSED or UNKNOWN. There is deliberately no
-   * value/score field: no taxonomy for these dimensions is founder-approved yet, so the recorded
-   * fact is the human assessment, its rationale, source and provenance.
+   * One append-only inherent-risk input assessment (M3.28, typed values M3.29). Dimension is
+   * DATA_ACCESSED, BUSINESS_IMPACT or SUBSTITUTABILITY; state is ASSESSED or UNKNOWN.
+   * dimensionValue is the founder-approved qualitative value for the dimension, or null for UNKNOWN
+   * records and for historical M3.28 ASSESSED rows recorded before typed values existed (legacy
+   * untyped, never backfilled). It is not a score and carries no numeric mapping.
    */
   public record RiskInputAssessment(
       UUID id,
       String dimension,
       String assessmentState,
+      @Nullable String dimensionValue,
       String rationale,
       @Nullable String sourceDescription,
       UUID assessedByUserId,
