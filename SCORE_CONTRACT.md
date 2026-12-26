@@ -92,3 +92,13 @@ substitutability READILY_SUBSTITUTABLE/SUBSTITUTABLE_WITH_EFFORT/DIFFICULT/
 NO_ALTERNATIVE — see `docs/scoring/M3.29-typed-risk-dimension-values.md`).
 **Scoring remains unimplemented:** no formula, weight, numeric mapping, or score
 endpoint has been approved or built. This contract's history above is unchanged.
+
+## M3.30 note (2026-12-26)
+
+Risk input assessments can now bind to existing evidence citations (V35):
+the stored quotation is re-verified against the stored page text before
+linking, with tenant-safe, auditable link history — see
+`docs/scoring/M3.30-risk-input-evidence-binding.md`. A link establishes
+association only, not correctness, sufficiency, currency, or confidence.
+**Scoring remains unimplemented:** no formula, weight, numeric mapping,
+confidence value, or score endpoint has been approved or built.

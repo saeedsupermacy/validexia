@@ -280,6 +280,107 @@ public class VendorsRepository {
                 vendorId));
   }
 
+  /**
+   * Resolves one evidence citation for verification (M3.30): stored quotation/hash and stored page
+   * text/hash, tenant-scoped. Empty when the assessment is not in the tenant/vendor or the evidence
+   * record is not in the tenant (safe not-found).
+   */
+  public Optional<VendorData.ResolvedRiskInputEvidence> resolveRiskInputEvidence(
+      UUID tenantId, UUID userId, UUID vendorId, UUID assessmentId, UUID evidenceRecordId) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            jdbc
+                .query(
+                    "SELECT * FROM public.resolve_vendor_risk_input_evidence(?, ?, ?, ?)",
+                    (rs, row) ->
+                        new VendorData.ResolvedRiskInputEvidence(
+                            rs.getObject("evidence_record_id", UUID.class),
+                            rs.getObject("document_id", UUID.class),
+                            rs.getObject("document_vendor_id", UUID.class),
+                            rs.getString("document_processing_status"),
+                            rs.getObject("page_id", UUID.class),
+                            (Integer) rs.getObject("page_number"),
+                            rs.getString("quote_text"),
+                            rs.getString("quote_sha256"),
+                            rs.getString("page_text"),
+                            rs.getString("page_text_sha256")),
+                    tenantId,
+                    vendorId,
+                    assessmentId,
+                    evidenceRecordId)
+                .stream()
+                .findFirst());
+  }
+
+  /**
+   * Links a verified citation to an assessment (M3.30). Returns the link id, or null for safe
+   * not-found. The database re-enforces actor binding, active membership, Ready document, vendor
+   * consistency, and one active link per pair.
+   */
+  public @Nullable UUID linkRiskInputEvidence(
+      UUID tenantId, UUID userId, UUID vendorId, UUID assessmentId, UUID evidenceRecordId) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            jdbc.queryForObject(
+                "SELECT public.link_vendor_risk_input_evidence(?, ?, ?, ?, ?)",
+                UUID.class,
+                tenantId,
+                vendorId,
+                assessmentId,
+                evidenceRecordId,
+                userId));
+  }
+
+  /**
+   * Soft-unlinks one evidence association (M3.30), preserving the row as history. Returns UNLINKED,
+   * ALREADY_UNLINKED, or NOT_FOUND (safe not-found).
+   */
+  public String unlinkRiskInputEvidence(
+      UUID tenantId, UUID userId, UUID vendorId, UUID assessmentId, UUID linkId) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            jdbc.queryForObject(
+                "SELECT public.unlink_vendor_risk_input_evidence(?, ?, ?, ?, ?)",
+                String.class,
+                tenantId,
+                vendorId,
+                assessmentId,
+                linkId,
+                userId));
+  }
+
+  /** Full link history (active and unlinked) for one assessment, oldest first (M3.30). */
+  public List<VendorData.RiskInputEvidenceLink> listRiskInputEvidence(
+      UUID tenantId, UUID userId, UUID vendorId, UUID assessmentId) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            jdbc.query(
+                "SELECT * FROM public.list_vendor_risk_input_evidence(?, ?, ?)",
+                (rs, row) ->
+                    new VendorData.RiskInputEvidenceLink(
+                        rs.getObject("id", UUID.class),
+                        rs.getObject("risk_input_assessment_id", UUID.class),
+                        rs.getObject("evidence_record_id", UUID.class),
+                        rs.getObject("document_id", UUID.class),
+                        (Integer) rs.getObject("page_number"),
+                        rs.getString("quote_text"),
+                        rs.getObject("linked_by_user_id", UUID.class),
+                        toInstant(rs.getObject("created_at", OffsetDateTime.class)),
+                        rs.getObject("unlinked_by_user_id", UUID.class),
+                        toNullableInstant(rs.getObject("unlinked_at", OffsetDateTime.class))),
+                tenantId,
+                vendorId,
+                assessmentId));
+  }
+
   private static VendorData mapVendor(ResultSet rs, int row) throws SQLException {
     return new VendorData(
         rs.getObject("id", UUID.class),
@@ -314,5 +415,9 @@ public class VendorsRepository {
 
   private static Instant toInstant(@Nullable OffsetDateTime value) {
     return value == null ? Instant.EPOCH : value.toInstant();
+  }
+
+  private static @Nullable Instant toNullableInstant(@Nullable OffsetDateTime value) {
+    return value == null ? null : value.toInstant();
   }
 }

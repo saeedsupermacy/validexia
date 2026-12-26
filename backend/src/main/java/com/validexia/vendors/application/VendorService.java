@@ -1,6 +1,8 @@
 package com.validexia.vendors.application;
 
+import com.validexia.assessments.application.CitationVerifier;
 import com.validexia.audit.AuditService;
+import com.validexia.platform.errors.ApiException;
 import com.validexia.platform.tenancy.TenantContext;
 import com.validexia.vendors.infrastructure.VendorsRepository;
 import java.time.LocalDate;
@@ -9,6 +11,10 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
+import org.postgresql.util.PSQLException;
+import org.postgresql.util.ServerErrorMessage;
+import org.springframework.dao.DataAccessException;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -183,6 +189,247 @@ public class VendorService {
   public List<VendorData.RiskInputAssessment> listRiskInputs(
       UUID tenantId, UUID userId, UUID vendorId) {
     return vendors.listRiskInputs(tenantId, userId, vendorId);
+  }
+
+  /**
+   * Binds one existing evidence citation to one risk input assessment (M3.30). The citation is
+   * resolved from stored records and re-verified with the existing deterministic {@link
+   * CitationVerifier} against the stored page text — the caller supplies only the evidence record
+   * id, never a quotation, page text, or verification result. Resolve, verify, link, and audit
+   * append run in one transaction; an unverifiable citation is rejected and nothing is written. A
+   * verified quotation proves only that it matches the stored page text — not that the document is
+   * authentic, current, authoritative, or sufficient, and the link changes neither the assessment
+   * nor input completeness.
+   */
+  public VendorData.RiskInputEvidenceLink linkRiskInputEvidence(
+      UUID tenantId, UUID userId, UUID vendorId, UUID assessmentId, UUID evidenceRecordId) {
+    UUID linkId;
+    try {
+      linkId =
+          inTransaction(
+              tenantId,
+              userId,
+              () -> {
+                VendorData.ResolvedRiskInputEvidence resolved =
+                    vendors
+                        .resolveRiskInputEvidence(
+                            tenantId, userId, vendorId, assessmentId, evidenceRecordId)
+                        .orElseThrow(
+                            () ->
+                                new ApiException(
+                                    HttpStatus.NOT_FOUND,
+                                    "risk_input_evidence_not_found",
+                                    "No risk input assessment "
+                                        + assessmentId
+                                        + " with evidence "
+                                        + evidenceRecordId
+                                        + " for vendor "
+                                        + vendorId));
+                verifyCitation(resolved, vendorId);
+                UUID id =
+                    vendors.linkRiskInputEvidence(
+                        tenantId, userId, vendorId, assessmentId, evidenceRecordId);
+                if (id == null) {
+                  throw new ApiException(
+                      HttpStatus.NOT_FOUND,
+                      "risk_input_evidence_not_found",
+                      "No risk input assessment " + assessmentId + " for vendor " + vendorId);
+                }
+                audit.appendForTenant(
+                    tenantId,
+                    userId,
+                    "VENDOR_RISK_INPUT_EVIDENCE_LINKED",
+                    "vendor",
+                    vendorId.toString(),
+                    "{\"linkId\":\""
+                        + id
+                        + "\",\"riskInputAssessmentId\":\""
+                        + assessmentId
+                        + "\",\"evidenceRecordId\":\""
+                        + evidenceRecordId
+                        + "\",\"documentId\":\""
+                        + resolved.documentId()
+                        + "\",\"pageNumber\":"
+                        + resolved.pageNumber()
+                        + "}");
+                return id;
+              });
+    } catch (DataAccessException e) {
+      throw translateEvidenceFailure(e);
+    }
+    return vendors.listRiskInputEvidence(tenantId, userId, vendorId, assessmentId).stream()
+        .filter(link -> link.id().equals(linkId))
+        .findFirst()
+        .orElseThrow(() -> new IllegalStateException("Evidence link vanished after creation"));
+  }
+
+  /**
+   * Soft-unlinks one evidence association (M3.30): the row is preserved as history, the evidence
+   * record and document are untouched, and a repeat unlink is rejected. Returns the preserved link
+   * row with its unlink actor/timestamp.
+   */
+  public VendorData.RiskInputEvidenceLink unlinkRiskInputEvidence(
+      UUID tenantId, UUID userId, UUID vendorId, UUID assessmentId, UUID linkId) {
+    try {
+      inTransaction(
+          tenantId,
+          userId,
+          () -> {
+            VendorData.RiskInputEvidenceLink existing =
+                vendors.listRiskInputEvidence(tenantId, userId, vendorId, assessmentId).stream()
+                    .filter(link -> link.id().equals(linkId))
+                    .findFirst()
+                    .orElseThrow(
+                        () ->
+                            new ApiException(
+                                HttpStatus.NOT_FOUND,
+                                "risk_input_evidence_link_not_found",
+                                "No evidence link " + linkId));
+            String outcome =
+                vendors.unlinkRiskInputEvidence(tenantId, userId, vendorId, assessmentId, linkId);
+            if ("NOT_FOUND".equals(outcome)) {
+              throw new ApiException(
+                  HttpStatus.NOT_FOUND,
+                  "risk_input_evidence_link_not_found",
+                  "No evidence link " + linkId);
+            }
+            if ("ALREADY_UNLINKED".equals(outcome)) {
+              throw ApiException.validation("evidence link " + linkId + " is already unlinked");
+            }
+            audit.appendForTenant(
+                tenantId,
+                userId,
+                "VENDOR_RISK_INPUT_EVIDENCE_UNLINKED",
+                "vendor",
+                vendorId.toString(),
+                "{\"linkId\":\""
+                    + linkId
+                    + "\",\"riskInputAssessmentId\":\""
+                    + assessmentId
+                    + "\",\"evidenceRecordId\":\""
+                    + existing.evidenceRecordId()
+                    + "\",\"documentId\":\""
+                    + existing.documentId()
+                    + "\",\"pageNumber\":"
+                    + existing.pageNumber()
+                    + "}");
+            return null;
+          });
+    } catch (DataAccessException e) {
+      throw translateEvidenceFailure(e);
+    }
+    return vendors.listRiskInputEvidence(tenantId, userId, vendorId, assessmentId).stream()
+        .filter(link -> link.id().equals(linkId))
+        .findFirst()
+        .orElseThrow(() -> new IllegalStateException("Evidence link vanished after unlink"));
+  }
+
+  /**
+   * Evidence links for one assessment (M3.30): active only unless {@code includeUnlinked} asks for
+   * the preserved history. Safe 404 when the assessment is not in the tenant/vendor.
+   */
+  public List<VendorData.RiskInputEvidenceLink> listRiskInputEvidence(
+      UUID tenantId, UUID userId, UUID vendorId, UUID assessmentId, boolean includeUnlinked) {
+    requireRiskInputAssessment(tenantId, userId, vendorId, assessmentId);
+    return vendors.listRiskInputEvidence(tenantId, userId, vendorId, assessmentId).stream()
+        .filter(link -> includeUnlinked || link.unlinkedAt() == null)
+        .toList();
+  }
+
+  private void requireRiskInputAssessment(
+      UUID tenantId, UUID userId, UUID vendorId, UUID assessmentId) {
+    boolean exists =
+        vendors.listRiskInputs(tenantId, userId, vendorId).stream()
+            .anyMatch(row -> row.id().equals(assessmentId));
+    if (!exists) {
+      throw new ApiException(
+          HttpStatus.NOT_FOUND,
+          "risk_input_assessment_not_found",
+          "No risk input assessment " + assessmentId + " for vendor " + vendorId);
+    }
+  }
+
+  /**
+   * Maps link/unlink database failures onto accurate API errors (same convention as the documents
+   * evidence links): duplicate active link is a conflict, actor/membership failures are forbidden,
+   * platform evidence-rule failures are validation. Never a bare 500 for input.
+   */
+  private static ApiException translateEvidenceFailure(DataAccessException failure) {
+    PSQLException pg = findPostgresError(failure);
+    if (pg != null) {
+      ServerErrorMessage serverError = pg.getServerErrorMessage();
+      if (serverError != null) {
+        if ("vendor_risk_input_evidence_links_active_link_key"
+            .equals(serverError.getConstraint())) {
+          return new ApiException(
+              HttpStatus.CONFLICT,
+              "EVIDENCE_ALREADY_LINKED",
+              "evidence is already linked to this assessment");
+        }
+        String message = serverError.getMessage() == null ? "" : serverError.getMessage();
+        if (message.contains("already linked")) {
+          return new ApiException(HttpStatus.CONFLICT, "EVIDENCE_ALREADY_LINKED", message);
+        }
+        if (message.contains("actor context mismatch")
+            || message.contains("not an active member")) {
+          return ApiException.forbidden("FORBIDDEN", message);
+        }
+        if (message.contains("document is not Ready") || message.contains("different vendor")) {
+          return ApiException.validation(message);
+        }
+      }
+    }
+    return ApiException.validation("the request violates a data constraint");
+  }
+
+  private static @Nullable PSQLException findPostgresError(Throwable failure) {
+    Throwable current = failure;
+    while (current != null) {
+      if (current instanceof PSQLException pg) {
+        return pg;
+      }
+      current = current.getCause();
+    }
+    return null;
+  }
+
+  /**
+   * The M3.30 verification gate. Every failure is a validation rejection — failed verification is
+   * never downgraded into accepted evidence, and no verification result is invented for documents
+   * without extractable page text.
+   */
+  private static void verifyCitation(VendorData.ResolvedRiskInputEvidence resolved, UUID vendorId) {
+    if (!"Ready".equals(resolved.documentProcessingStatus())) {
+      throw ApiException.validation(
+          "evidence document "
+              + resolved.documentId()
+              + " is not Ready; its text was never"
+              + " extracted");
+    }
+    if (resolved.documentVendorId() != null && !resolved.documentVendorId().equals(vendorId)) {
+      throw ApiException.validation("evidence document belongs to a different vendor");
+    }
+    if (resolved.pageNumber() == null || resolved.pageNumber() <= 0) {
+      throw ApiException.validation("evidence citation has no page reference to verify against");
+    }
+    if (resolved.pageText() == null || resolved.pageTextSha256() == null) {
+      throw ApiException.validation(
+          "cited page " + resolved.pageNumber() + " has no stored page text to verify against");
+    }
+    CitationVerifier.Result result =
+        CitationVerifier.verify(
+            new CitationVerifier.Citation(resolved.pageNumber(), resolved.quoteText()),
+            List.of(
+                new CitationVerifier.StoredPage(
+                    resolved.pageNumber(), resolved.pageText(), resolved.pageTextSha256())));
+    if (!result.verified()) {
+      throw ApiException.validation("evidence citation could not be verified: " + result.failure());
+    }
+    if (result.computedQuoteSha256() == null
+        || !result.computedQuoteSha256().equalsIgnoreCase(resolved.quoteSha256())) {
+      throw ApiException.validation(
+          "stored evidence quotation hash does not match the stored quotation");
+    }
   }
 
   private <T> T inTransaction(UUID tenantId, UUID userId, Supplier<T> work) {
