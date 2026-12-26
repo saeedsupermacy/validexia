@@ -441,6 +441,424 @@ public class VendorService {
     }
   }
 
+  /**
+   * Registers one named control against a vendor (M3.32) with its audit event in one transaction.
+   * Returns the control, or null when the vendor is not in the tenant. Registration records that
+   * the control was identified — not that it is implemented or effective.
+   */
+  public VendorData.@Nullable VendorControl registerVendorControl(
+      UUID tenantId, UUID userId, UUID vendorId, String domain, String name, String description) {
+    UUID id;
+    try {
+      id =
+          inTransaction(
+              tenantId,
+              userId,
+              () -> {
+                UUID controlId =
+                    vendors.registerVendorControl(
+                        tenantId, userId, vendorId, domain, name, description);
+                if (controlId != null) {
+                  audit.appendForTenant(
+                      tenantId,
+                      userId,
+                      "VENDOR_CONTROL_REGISTERED",
+                      "vendor",
+                      vendorId.toString(),
+                      "{\"controlId\":\"" + controlId + "\",\"domain\":\"" + domain + "\"}");
+                }
+                return controlId;
+              });
+    } catch (DataAccessException e) {
+      throw translateControlFailure(e);
+    }
+    if (id == null) {
+      return null;
+    }
+    return requireControl(tenantId, userId, vendorId, id);
+  }
+
+  /** Controls for one vendor with latest-assessment summaries (M3.32); no vendor aggregate. */
+  public List<VendorData.VendorControl> listVendorControls(
+      UUID tenantId, UUID userId, UUID vendorId) {
+    return vendors.listVendorControls(tenantId, userId, vendorId);
+  }
+
+  /** One control in the tenant/vendor, or safe 404 (M3.32). */
+  public VendorData.VendorControl requireControl(
+      UUID tenantId, UUID userId, UUID vendorId, UUID controlId) {
+    return vendors.listVendorControls(tenantId, userId, vendorId).stream()
+        .filter(control -> control.id().equals(controlId))
+        .findFirst()
+        .orElseThrow(
+            () ->
+                new ApiException(
+                    HttpStatus.NOT_FOUND,
+                    "vendor_control_not_found",
+                    "No control " + controlId + " for vendor " + vendorId));
+  }
+
+  /**
+   * Records one append-only control assessment (M3.32) and its audit event in one transaction. The
+   * new assessment starts PENDING_VERIFICATION; implementation and effectiveness remain separate
+   * explicit judgments and no score is derived.
+   */
+  public VendorData.VendorControlAssessment recordVendorControlAssessment(
+      UUID tenantId,
+      UUID userId,
+      UUID vendorId,
+      UUID controlId,
+      String implementationStatus,
+      String implementationRationale,
+      String effectivenessStatus,
+      String effectivenessRationale,
+      @Nullable String sourceDescription,
+      LocalDate validFrom,
+      LocalDate validUntil,
+      @Nullable UUID supersedesAssessmentId) {
+    UUID id;
+    try {
+      id =
+          inTransaction(
+              tenantId,
+              userId,
+              () -> {
+                UUID assessmentId =
+                    vendors.recordVendorControlAssessment(
+                        tenantId,
+                        userId,
+                        vendorId,
+                        controlId,
+                        implementationStatus,
+                        implementationRationale,
+                        effectivenessStatus,
+                        effectivenessRationale,
+                        sourceDescription,
+                        validFrom,
+                        validUntil,
+                        supersedesAssessmentId);
+                if (assessmentId == null) {
+                  throw controlNotFound(vendorId, controlId);
+                }
+                audit.appendForTenant(
+                    tenantId,
+                    userId,
+                    "VENDOR_CONTROL_ASSESSMENT_RECORDED",
+                    "vendor",
+                    vendorId.toString(),
+                    "{\"controlId\":\""
+                        + controlId
+                        + "\",\"assessmentId\":\""
+                        + assessmentId
+                        + "\",\"implementationStatus\":\""
+                        + implementationStatus
+                        + "\",\"effectivenessStatus\":\""
+                        + effectivenessStatus
+                        + "\",\"validFrom\":\""
+                        + validFrom
+                        + "\",\"validUntil\":\""
+                        + validUntil
+                        + "\",\"supersedesAssessmentId\":"
+                        + (supersedesAssessmentId == null
+                            ? "null"
+                            : "\"" + supersedesAssessmentId + "\"")
+                        + "}");
+                return assessmentId;
+              });
+    } catch (DataAccessException e) {
+      throw translateControlFailure(e);
+    }
+    return requireAssessment(tenantId, userId, vendorId, controlId, id);
+  }
+
+  /** Full assessment history for one control, newest first (M3.32). Safe 404 outside tenant. */
+  public List<VendorData.VendorControlAssessment> listVendorControlAssessments(
+      UUID tenantId, UUID userId, UUID vendorId, UUID controlId) {
+    requireControl(tenantId, userId, vendorId, controlId);
+    return vendors.listVendorControlAssessments(tenantId, userId, vendorId, controlId);
+  }
+
+  private VendorData.VendorControlAssessment requireAssessment(
+      UUID tenantId, UUID userId, UUID vendorId, UUID controlId, UUID assessmentId) {
+    return vendors.listVendorControlAssessments(tenantId, userId, vendorId, controlId).stream()
+        .filter(assessment -> assessment.id().equals(assessmentId))
+        .findFirst()
+        .orElseThrow(
+            () ->
+                new ApiException(
+                    HttpStatus.NOT_FOUND,
+                    "vendor_control_assessment_not_found",
+                    "No assessment " + assessmentId + " for control " + controlId));
+  }
+
+  /**
+   * Records the one terminal verification decision (M3.32) and its audit event in one transaction.
+   * The verifier is the verified principal and must differ from the assessor — enforced in the
+   * database function, not only here. VERIFIED means a second member reviewed the assessment and
+   * its basis; it is not a technical test or certification.
+   */
+  public VendorData.VendorControlAssessment verifyVendorControlAssessment(
+      UUID tenantId,
+      UUID userId,
+      UUID vendorId,
+      UUID controlId,
+      UUID assessmentId,
+      String decision,
+      String rationale) {
+    try {
+      inTransaction(
+          tenantId,
+          userId,
+          () -> {
+            UUID verificationId =
+                vendors.verifyVendorControlAssessment(
+                    tenantId, userId, vendorId, controlId, assessmentId, decision, rationale);
+            if (verificationId == null) {
+              throw new ApiException(
+                  HttpStatus.NOT_FOUND,
+                  "vendor_control_assessment_not_found",
+                  "No assessment " + assessmentId + " for control " + controlId);
+            }
+            audit.appendForTenant(
+                tenantId,
+                userId,
+                "VERIFIED".equals(decision)
+                    ? "VENDOR_CONTROL_ASSESSMENT_VERIFIED"
+                    : "VENDOR_CONTROL_ASSESSMENT_REJECTED",
+                "vendor",
+                vendorId.toString(),
+                "{\"controlId\":\""
+                    + controlId
+                    + "\",\"assessmentId\":\""
+                    + assessmentId
+                    + "\",\"verificationId\":\""
+                    + verificationId
+                    + "\",\"decision\":\""
+                    + decision
+                    + "\"}");
+            return null;
+          });
+    } catch (DataAccessException e) {
+      throw translateControlFailure(e);
+    }
+    return requireAssessment(tenantId, userId, vendorId, controlId, assessmentId);
+  }
+
+  /**
+   * Binds one existing, citation-verified evidence record to a control assessment (M3.32), only
+   * while verification is pending. Same gate as M3.30: resolve from stored records, re-verify with
+   * {@link CitationVerifier}, link, and audit in one transaction. Linking changes neither status
+   * nor rationale and establishes no confidence or effectiveness.
+   */
+  public VendorData.VendorControlEvidenceLink linkVendorControlEvidence(
+      UUID tenantId,
+      UUID userId,
+      UUID vendorId,
+      UUID controlId,
+      UUID assessmentId,
+      UUID evidenceRecordId) {
+    UUID linkId;
+    try {
+      linkId =
+          inTransaction(
+              tenantId,
+              userId,
+              () -> {
+                VendorData.ResolvedRiskInputEvidence resolved =
+                    vendors
+                        .resolveVendorControlEvidence(
+                            tenantId, userId, vendorId, controlId, assessmentId, evidenceRecordId)
+                        .orElseThrow(
+                            () ->
+                                new ApiException(
+                                    HttpStatus.NOT_FOUND,
+                                    "vendor_control_evidence_not_found",
+                                    "No assessment "
+                                        + assessmentId
+                                        + " with evidence "
+                                        + evidenceRecordId
+                                        + " for control "
+                                        + controlId));
+                verifyCitation(resolved, vendorId);
+                UUID id =
+                    vendors.linkVendorControlEvidence(
+                        tenantId, userId, vendorId, controlId, assessmentId, evidenceRecordId);
+                if (id == null) {
+                  throw new ApiException(
+                      HttpStatus.NOT_FOUND,
+                      "vendor_control_evidence_not_found",
+                      "No assessment " + assessmentId + " for control " + controlId);
+                }
+                audit.appendForTenant(
+                    tenantId,
+                    userId,
+                    "VENDOR_CONTROL_EVIDENCE_LINKED",
+                    "vendor",
+                    vendorId.toString(),
+                    "{\"linkId\":\""
+                        + id
+                        + "\",\"controlId\":\""
+                        + controlId
+                        + "\",\"assessmentId\":\""
+                        + assessmentId
+                        + "\",\"evidenceRecordId\":\""
+                        + evidenceRecordId
+                        + "\",\"documentId\":\""
+                        + resolved.documentId()
+                        + "\",\"pageNumber\":"
+                        + resolved.pageNumber()
+                        + "}");
+                return id;
+              });
+    } catch (DataAccessException e) {
+      throw translateControlFailure(e);
+    }
+    return vendors
+        .listVendorControlEvidence(tenantId, userId, vendorId, controlId, assessmentId)
+        .stream()
+        .filter(link -> link.id().equals(linkId))
+        .findFirst()
+        .orElseThrow(() -> new IllegalStateException("Evidence link vanished after creation"));
+  }
+
+  /**
+   * Soft-unlinks one evidence association while verification is pending (M3.32); the row is
+   * preserved as history and a repeat unlink is rejected.
+   */
+  public VendorData.VendorControlEvidenceLink unlinkVendorControlEvidence(
+      UUID tenantId, UUID userId, UUID vendorId, UUID controlId, UUID assessmentId, UUID linkId) {
+    try {
+      inTransaction(
+          tenantId,
+          userId,
+          () -> {
+            VendorData.VendorControlEvidenceLink existing =
+                vendors
+                    .listVendorControlEvidence(tenantId, userId, vendorId, controlId, assessmentId)
+                    .stream()
+                    .filter(link -> link.id().equals(linkId))
+                    .findFirst()
+                    .orElseThrow(
+                        () ->
+                            new ApiException(
+                                HttpStatus.NOT_FOUND,
+                                "vendor_control_evidence_link_not_found",
+                                "No evidence link " + linkId));
+            String outcome =
+                vendors.unlinkVendorControlEvidence(
+                    tenantId, userId, vendorId, controlId, assessmentId, linkId);
+            if ("NOT_FOUND".equals(outcome)) {
+              throw new ApiException(
+                  HttpStatus.NOT_FOUND,
+                  "vendor_control_evidence_link_not_found",
+                  "No evidence link " + linkId);
+            }
+            if ("ALREADY_UNLINKED".equals(outcome)) {
+              throw ApiException.validation("evidence link " + linkId + " is already unlinked");
+            }
+            audit.appendForTenant(
+                tenantId,
+                userId,
+                "VENDOR_CONTROL_EVIDENCE_UNLINKED",
+                "vendor",
+                vendorId.toString(),
+                "{\"linkId\":\""
+                    + linkId
+                    + "\",\"controlId\":\""
+                    + controlId
+                    + "\",\"assessmentId\":\""
+                    + assessmentId
+                    + "\",\"evidenceRecordId\":\""
+                    + existing.evidenceRecordId()
+                    + "\",\"documentId\":\""
+                    + existing.documentId()
+                    + "\",\"pageNumber\":"
+                    + existing.pageNumber()
+                    + "}");
+            return null;
+          });
+    } catch (DataAccessException e) {
+      throw translateControlFailure(e);
+    }
+    return vendors
+        .listVendorControlEvidence(tenantId, userId, vendorId, controlId, assessmentId)
+        .stream()
+        .filter(link -> link.id().equals(linkId))
+        .findFirst()
+        .orElseThrow(() -> new IllegalStateException("Evidence link vanished after unlink"));
+  }
+
+  /**
+   * Evidence links for one control assessment (M3.32): active only unless {@code includeUnlinked}
+   * asks for the preserved history. Safe 404 outside the tenant/vendor/control.
+   */
+  public List<VendorData.VendorControlEvidenceLink> listVendorControlEvidence(
+      UUID tenantId,
+      UUID userId,
+      UUID vendorId,
+      UUID controlId,
+      UUID assessmentId,
+      boolean includeUnlinked) {
+    requireAssessment(tenantId, userId, vendorId, controlId, assessmentId);
+    return vendors
+        .listVendorControlEvidence(tenantId, userId, vendorId, controlId, assessmentId)
+        .stream()
+        .filter(link -> includeUnlinked || link.unlinkedAt() == null)
+        .toList();
+  }
+
+  private static ApiException controlNotFound(UUID vendorId, UUID controlId) {
+    return new ApiException(
+        HttpStatus.NOT_FOUND,
+        "vendor_control_not_found",
+        "No control " + controlId + " for vendor " + vendorId);
+  }
+
+  /**
+   * Maps control-assurance database failures onto accurate API errors: duplicate active evidence
+   * link, already-decided assessment, stale supersession head, and evidence changes after a
+   * decision are conflicts; self-verification is validation; actor/membership failures are
+   * forbidden; platform evidence-rule failures are validation. Never a bare 500 for input.
+   */
+  private static ApiException translateControlFailure(DataAccessException failure) {
+    PSQLException pg = findPostgresError(failure);
+    if (pg != null) {
+      ServerErrorMessage serverError = pg.getServerErrorMessage();
+      if (serverError != null) {
+        if ("vendor_control_evidence_links_active_link_key".equals(serverError.getConstraint())) {
+          return new ApiException(
+              HttpStatus.CONFLICT,
+              "EVIDENCE_ALREADY_LINKED",
+              "evidence is already linked to this assessment");
+        }
+        String message = serverError.getMessage() == null ? "" : serverError.getMessage();
+        if (message.contains("already linked")) {
+          return new ApiException(HttpStatus.CONFLICT, "EVIDENCE_ALREADY_LINKED", message);
+        }
+        if (message.contains("already decided")) {
+          return new ApiException(HttpStatus.CONFLICT, "ASSESSMENT_ALREADY_DECIDED", message);
+        }
+        if (message.contains("supersedes must name the current head")) {
+          return new ApiException(HttpStatus.CONFLICT, "SUPERSESSION_CONFLICT", message);
+        }
+        if (message.contains("evidence can only change while verification is pending")) {
+          return new ApiException(HttpStatus.CONFLICT, "ASSESSMENT_ALREADY_DECIDED", message);
+        }
+        if (message.contains("verifier must differ from assessor")) {
+          return ApiException.validation(message);
+        }
+        if (message.contains("actor context mismatch")
+            || message.contains("not an active member")) {
+          return ApiException.forbidden("FORBIDDEN", message);
+        }
+        if (message.contains("document is not Ready") || message.contains("different vendor")) {
+          return ApiException.validation(message);
+        }
+      }
+    }
+    return ApiException.validation("the request violates a data constraint");
+  }
+
   public List<VendorData.DependentSystemRecord> listAllDependentSystems(
       UUID tenantId, UUID userId) {
     return vendors.listAllDependentSystems(tenantId, userId);

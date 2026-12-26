@@ -381,6 +381,272 @@ public class VendorsRepository {
                 assessmentId));
   }
 
+  /**
+   * Registers one named control against a vendor (M3.32). Returns the control id, or null when the
+   * vendor is not in the calling tenant (safe not-found). The creator is the verified principal;
+   * the database binds the actor to the trusted context and requires active membership.
+   */
+  public @Nullable UUID registerVendorControl(
+      UUID tenantId, UUID userId, UUID vendorId, String domain, String name, String description) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            jdbc.queryForObject(
+                "SELECT public.register_vendor_control(?, ?, ?, ?, ?, ?)",
+                UUID.class,
+                tenantId,
+                vendorId,
+                domain,
+                name,
+                description,
+                userId));
+  }
+
+  /** Controls for one vendor with latest-assessment summaries (M3.32); no vendor aggregate. */
+  public List<VendorData.VendorControl> listVendorControls(
+      UUID tenantId, UUID userId, UUID vendorId) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            jdbc.query(
+                "SELECT * FROM public.list_vendor_controls(?, ?)",
+                (rs, row) ->
+                    new VendorData.VendorControl(
+                        rs.getObject("id", UUID.class),
+                        rs.getObject("vendor_id", UUID.class),
+                        rs.getString("domain"),
+                        rs.getString("name"),
+                        rs.getString("description"),
+                        rs.getObject("created_by_user_id", UUID.class),
+                        toInstant(rs.getObject("created_at", OffsetDateTime.class)),
+                        rs.getLong("assessment_count"),
+                        rs.getObject("latest_assessment_id", UUID.class),
+                        rs.getString("latest_implementation_status"),
+                        rs.getString("latest_effectiveness_status"),
+                        rs.getObject("latest_valid_from", LocalDate.class),
+                        rs.getObject("latest_valid_until", LocalDate.class),
+                        rs.getObject("latest_assessed_by_user_id", UUID.class),
+                        toNullableInstant(rs.getObject("latest_assessed_at", OffsetDateTime.class)),
+                        rs.getString("latest_verification_decision"),
+                        rs.getString("latest_derived_state")),
+                tenantId,
+                vendorId));
+  }
+
+  /**
+   * Records one append-only control assessment (M3.32). {@code supersedesAssessmentId} must name
+   * the current chain head (null only for the first assessment); the database locks the control row
+   * so concurrent successors cannot branch the chain. Returns the assessment id, or null for safe
+   * not-found.
+   */
+  public @Nullable UUID recordVendorControlAssessment(
+      UUID tenantId,
+      UUID userId,
+      UUID vendorId,
+      UUID controlId,
+      String implementationStatus,
+      String implementationRationale,
+      String effectivenessStatus,
+      String effectivenessRationale,
+      @Nullable String sourceDescription,
+      LocalDate validFrom,
+      LocalDate validUntil,
+      @Nullable UUID supersedesAssessmentId) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            jdbc.queryForObject(
+                "SELECT public.record_vendor_control_assessment(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                UUID.class,
+                tenantId,
+                vendorId,
+                controlId,
+                implementationStatus,
+                implementationRationale,
+                effectivenessStatus,
+                effectivenessRationale,
+                sourceDescription,
+                validFrom,
+                validUntil,
+                supersedesAssessmentId,
+                userId));
+  }
+
+  /** Full assessment history for one control, newest first, with derived states (M3.32). */
+  public List<VendorData.VendorControlAssessment> listVendorControlAssessments(
+      UUID tenantId, UUID userId, UUID vendorId, UUID controlId) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            jdbc.query(
+                "SELECT * FROM public.list_vendor_control_assessments(?, ?, ?)",
+                (rs, row) ->
+                    new VendorData.VendorControlAssessment(
+                        rs.getObject("id", UUID.class),
+                        rs.getObject("control_id", UUID.class),
+                        rs.getString("implementation_status"),
+                        rs.getString("implementation_rationale"),
+                        rs.getString("effectiveness_status"),
+                        rs.getString("effectiveness_rationale"),
+                        rs.getString("source_description"),
+                        rs.getObject("valid_from", LocalDate.class),
+                        rs.getObject("valid_until", LocalDate.class),
+                        rs.getObject("assessed_by_user_id", UUID.class),
+                        toInstant(rs.getObject("created_at", OffsetDateTime.class)),
+                        rs.getObject("supersedes_assessment_id", UUID.class),
+                        rs.getString("verification_decision"),
+                        rs.getString("verification_rationale"),
+                        rs.getObject("verified_by_user_id", UUID.class),
+                        toNullableInstant(rs.getObject("verified_at", OffsetDateTime.class)),
+                        rs.getString("derived_state")),
+                tenantId,
+                vendorId,
+                controlId));
+  }
+
+  /**
+   * Records the one terminal verification decision (M3.32). The database enforces verifier !=
+   * assessor and one decision per assessment. Returns the verification id, or null for safe
+   * not-found.
+   */
+  public @Nullable UUID verifyVendorControlAssessment(
+      UUID tenantId,
+      UUID userId,
+      UUID vendorId,
+      UUID controlId,
+      UUID assessmentId,
+      String decision,
+      String rationale) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            jdbc.queryForObject(
+                "SELECT public.verify_vendor_control_assessment(?, ?, ?, ?, ?, ?, ?)",
+                UUID.class,
+                tenantId,
+                vendorId,
+                controlId,
+                assessmentId,
+                decision,
+                rationale,
+                userId));
+  }
+
+  /** Resolves one evidence citation for verification (M3.32, M3.30 pattern). */
+  public Optional<VendorData.ResolvedRiskInputEvidence> resolveVendorControlEvidence(
+      UUID tenantId,
+      UUID userId,
+      UUID vendorId,
+      UUID controlId,
+      UUID assessmentId,
+      UUID evidenceRecordId) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            jdbc
+                .query(
+                    "SELECT * FROM public.resolve_vendor_control_evidence(?, ?, ?, ?, ?)",
+                    (rs, row) ->
+                        new VendorData.ResolvedRiskInputEvidence(
+                            rs.getObject("evidence_record_id", UUID.class),
+                            rs.getObject("document_id", UUID.class),
+                            rs.getObject("document_vendor_id", UUID.class),
+                            rs.getString("document_processing_status"),
+                            rs.getObject("page_id", UUID.class),
+                            (Integer) rs.getObject("page_number"),
+                            rs.getString("quote_text"),
+                            rs.getString("quote_sha256"),
+                            rs.getString("page_text"),
+                            rs.getString("page_text_sha256")),
+                    tenantId,
+                    vendorId,
+                    controlId,
+                    assessmentId,
+                    evidenceRecordId)
+                .stream()
+                .findFirst());
+  }
+
+  /**
+   * Links a verified citation while verification is pending (M3.32). Returns the link id, or null
+   * for safe not-found.
+   */
+  public @Nullable UUID linkVendorControlEvidence(
+      UUID tenantId,
+      UUID userId,
+      UUID vendorId,
+      UUID controlId,
+      UUID assessmentId,
+      UUID evidenceRecordId) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            jdbc.queryForObject(
+                "SELECT public.link_vendor_control_evidence(?, ?, ?, ?, ?, ?)",
+                UUID.class,
+                tenantId,
+                vendorId,
+                controlId,
+                assessmentId,
+                evidenceRecordId,
+                userId));
+  }
+
+  /**
+   * Soft-unlinks one evidence association while verification is pending (M3.32). Returns UNLINKED,
+   * ALREADY_UNLINKED, or NOT_FOUND.
+   */
+  public String unlinkVendorControlEvidence(
+      UUID tenantId, UUID userId, UUID vendorId, UUID controlId, UUID assessmentId, UUID linkId) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            jdbc.queryForObject(
+                "SELECT public.unlink_vendor_control_evidence(?, ?, ?, ?, ?, ?)",
+                String.class,
+                tenantId,
+                vendorId,
+                controlId,
+                assessmentId,
+                linkId,
+                userId));
+  }
+
+  /** Full evidence link history (active and unlinked) for one assessment (M3.32). */
+  public List<VendorData.VendorControlEvidenceLink> listVendorControlEvidence(
+      UUID tenantId, UUID userId, UUID vendorId, UUID controlId, UUID assessmentId) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            jdbc.query(
+                "SELECT * FROM public.list_vendor_control_evidence(?, ?, ?, ?)",
+                (rs, row) ->
+                    new VendorData.VendorControlEvidenceLink(
+                        rs.getObject("id", UUID.class),
+                        rs.getObject("assessment_id", UUID.class),
+                        rs.getObject("evidence_record_id", UUID.class),
+                        rs.getObject("document_id", UUID.class),
+                        (Integer) rs.getObject("page_number"),
+                        rs.getString("quote_text"),
+                        rs.getObject("linked_by_user_id", UUID.class),
+                        toInstant(rs.getObject("created_at", OffsetDateTime.class)),
+                        rs.getObject("unlinked_by_user_id", UUID.class),
+                        toNullableInstant(rs.getObject("unlinked_at", OffsetDateTime.class))),
+                tenantId,
+                vendorId,
+                controlId,
+                assessmentId));
+  }
+
   private static VendorData mapVendor(ResultSet rs, int row) throws SQLException {
     return new VendorData(
         rs.getObject("id", UUID.class),
