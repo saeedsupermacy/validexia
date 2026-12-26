@@ -15,12 +15,14 @@ import org.postgresql.util.PSQLException;
 import org.postgresql.util.ServerErrorMessage;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -126,12 +128,15 @@ public class VendorController {
       @Nullable String sourceDescription) {}
 
   /**
-   * One dimension's current state; NOT_ASSESSED means no record exists (never a default). value is
-   * the typed qualitative value or null; valueStatus is RECORDED, UNKNOWN, VALUE_NOT_RECORDED
-   * (historical M3.28 ASSESSED row without a typed value) or NOT_ASSESSED.
+   * One dimension's current state; NOT_ASSESSED means no record exists (never a default).
+   * assessmentId identifies the latest assessment record (null when NOT_ASSESSED) so evidence can
+   * be bound to that exact record (M3.30). value is the typed qualitative value or null;
+   * valueStatus is RECORDED, UNKNOWN, VALUE_NOT_RECORDED (historical M3.28 ASSESSED row without a
+   * typed value) or NOT_ASSESSED.
    */
   public record RiskInputDimensionView(
       String dimension,
+      @Nullable UUID assessmentId,
       String state,
       @Nullable String value,
       String valueStatus,
@@ -151,6 +156,32 @@ public class VendorController {
 
   public record DependentSystemView(
       UUID id, String name, @Nullable String dataHandled, @Nullable String residency) {}
+
+  /**
+   * Bind one existing evidence citation to a risk input assessment (M3.30). The caller names only
+   * the evidence record; the server resolves the document, page, and quotation from stored records
+   * and re-verifies the quotation before linking. Any quotation/page/actor/tenant fields a client
+   * sends are not part of this contract and are ignored.
+   */
+  public record RiskInputEvidenceLinkRequest(@Nullable UUID evidenceRecordId) {}
+
+  /**
+   * One evidence association for a risk input assessment (M3.30). state is ACTIVE or UNLINKED
+   * (preserved history). Metadata only — never storage keys, paths, or document bytes. A link does
+   * not establish correctness, sufficiency, currency, or confidence.
+   */
+  public record RiskInputEvidenceLinkView(
+      UUID id,
+      UUID riskInputAssessmentId,
+      UUID evidenceRecordId,
+      UUID documentId,
+      @Nullable Integer pageNumber,
+      String quoteText,
+      UUID linkedByUserId,
+      Instant linkedAt,
+      String state,
+      @Nullable UUID unlinkedByUserId,
+      @Nullable Instant unlinkedAt) {}
 
   private final VendorService vendors;
 
@@ -370,6 +401,77 @@ public class VendorController {
     return riskInputsView(vendorId, vendors.listRiskInputs(tenantId, context.userId(), vendorId));
   }
 
+  /**
+   * Active evidence links for one risk input assessment (M3.30); {@code includeUnlinked=true}
+   * returns the preserved link history as well. Safe 404 outside the caller's tenant.
+   */
+  @GetMapping("/{vendorId}/risk-inputs/{assessmentId}/evidence")
+  public List<RiskInputEvidenceLinkView> listRiskInputEvidence(
+      @PathVariable UUID vendorId,
+      @PathVariable UUID assessmentId,
+      @RequestParam(defaultValue = "false") boolean includeUnlinked) {
+    RequestContext.Context context = RequestContext.require();
+    UUID tenantId = requireTenant(context);
+    requireVendor(tenantId, context.userId(), vendorId);
+    return vendors
+        .listRiskInputEvidence(tenantId, context.userId(), vendorId, assessmentId, includeUnlinked)
+        .stream()
+        .map(VendorController::toEvidenceLinkView)
+        .toList();
+  }
+
+  /**
+   * Links one existing, citation-verified evidence record to a risk input assessment (M3.30).
+   * Linking records the association only; it never changes the assessment, its typed value, or
+   * input completeness, and establishes no confidence.
+   */
+  @PostMapping("/{vendorId}/risk-inputs/{assessmentId}/evidence")
+  public RiskInputEvidenceLinkView linkRiskInputEvidence(
+      @PathVariable UUID vendorId,
+      @PathVariable UUID assessmentId,
+      @RequestBody RiskInputEvidenceLinkRequest request) {
+    RequestContext.Context context = RequestContext.require();
+    UUID tenantId = requireTenant(context);
+    if (request.evidenceRecordId() == null) {
+      throw ApiException.validation("evidenceRecordId is required");
+    }
+    requireVendor(tenantId, context.userId(), vendorId);
+    return toEvidenceLinkView(
+        vendors.linkRiskInputEvidence(
+            tenantId, context.userId(), vendorId, assessmentId, request.evidenceRecordId()));
+  }
+
+  /**
+   * Soft-unlinks one evidence association (M3.30); the link row is preserved as history and the
+   * evidence record/document are untouched. A repeat unlink is rejected.
+   */
+  @DeleteMapping("/{vendorId}/risk-inputs/{assessmentId}/evidence/{linkId}")
+  public RiskInputEvidenceLinkView unlinkRiskInputEvidence(
+      @PathVariable UUID vendorId, @PathVariable UUID assessmentId, @PathVariable UUID linkId) {
+    RequestContext.Context context = RequestContext.require();
+    UUID tenantId = requireTenant(context);
+    requireVendor(tenantId, context.userId(), vendorId);
+    return toEvidenceLinkView(
+        vendors.unlinkRiskInputEvidence(
+            tenantId, context.userId(), vendorId, assessmentId, linkId));
+  }
+
+  private static RiskInputEvidenceLinkView toEvidenceLinkView(
+      VendorData.RiskInputEvidenceLink link) {
+    return new RiskInputEvidenceLinkView(
+        link.id(),
+        link.riskInputAssessmentId(),
+        link.evidenceRecordId(),
+        link.documentId(),
+        link.pageNumber(),
+        link.quoteText(),
+        link.linkedByUserId(),
+        link.createdAt(),
+        link.unlinkedAt() == null ? "ACTIVE" : "UNLINKED",
+        link.unlinkedByUserId(),
+        link.unlinkedAt());
+  }
+
   private static RiskInputsView riskInputsView(
       UUID vendorId, List<VendorData.RiskInputAssessment> history) {
     List<RiskInputDimensionView> dimensions =
@@ -380,7 +482,16 @@ public class VendorController {
                       history.stream().filter(r -> r.dimension().equals(dimension)).toList();
                   if (rows.isEmpty()) {
                     return new RiskInputDimensionView(
-                        dimension, "NOT_ASSESSED", null, "NOT_ASSESSED", null, null, null, null, 0);
+                        dimension,
+                        null,
+                        "NOT_ASSESSED",
+                        null,
+                        "NOT_ASSESSED",
+                        null,
+                        null,
+                        null,
+                        null,
+                        0);
                   }
                   VendorData.RiskInputAssessment latest = rows.get(0);
                   String valueStatus =
@@ -391,6 +502,7 @@ public class VendorController {
                               : "VALUE_NOT_RECORDED";
                   return new RiskInputDimensionView(
                       dimension,
+                      latest.id(),
                       latest.assessmentState(),
                       latest.dimensionValue(),
                       valueStatus,
