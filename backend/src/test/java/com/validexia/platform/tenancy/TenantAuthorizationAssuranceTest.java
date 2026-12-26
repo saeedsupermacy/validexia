@@ -74,6 +74,7 @@ class TenantAuthorizationAssuranceTest {
           "outcome_assessment_history_append_only_guard",
           "outcome_assessments_guard",
           "sync_user_profile",
+          "vendor_control_append_only_guard",
           "vendor_risk_input_append_only_guard",
           "vendor_risk_input_value_guard");
 
@@ -353,6 +354,7 @@ class TenantAuthorizationAssuranceTest {
             "scenario_execution_history_append_only_guard",
             "scenario_execution_instructions_guard",
             "scenario_execution_plans_guard",
+            "vendor_control_append_only_guard",
             "vendor_risk_input_append_only_guard",
             "vendor_risk_input_value_guard"),
         notAppExecutable,

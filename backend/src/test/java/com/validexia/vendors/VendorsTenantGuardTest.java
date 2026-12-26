@@ -99,6 +99,34 @@ class VendorsTenantGuardTest {
   private static final String LIST_RISK_EVIDENCE_SQL =
       "SELECT * FROM public.list_vendor_risk_input_evidence(?, ?, ?)";
 
+  private static final String REGISTER_CONTROL_SQL =
+      "SELECT public.register_vendor_control(?, ?, 'IDENTITY_ACCESS_MANAGEMENT', 'MFA',"
+          + " 'desc', ?)";
+
+  private static final String LIST_CONTROLS_SQL = "SELECT * FROM public.list_vendor_controls(?, ?)";
+
+  private static final String RECORD_CONTROL_ASSESSMENT_SQL =
+      "SELECT public.record_vendor_control_assessment(?, ?, ?, 'IMPLEMENTED', 'x',"
+          + " 'EFFECTIVE', 'y', null, DATE '2026-01-01', DATE '2026-12-31', null, ?)";
+
+  private static final String LIST_CONTROL_ASSESSMENTS_SQL =
+      "SELECT * FROM public.list_vendor_control_assessments(?, ?, ?)";
+
+  private static final String VERIFY_CONTROL_SQL =
+      "SELECT public.verify_vendor_control_assessment(?, ?, ?, ?, 'VERIFIED', 'ok', ?)";
+
+  private static final String RESOLVE_CONTROL_EVIDENCE_SQL =
+      "SELECT * FROM public.resolve_vendor_control_evidence(?, ?, ?, ?, ?)";
+
+  private static final String LINK_CONTROL_EVIDENCE_SQL =
+      "SELECT public.link_vendor_control_evidence(?, ?, ?, ?, ?, ?)";
+
+  private static final String UNLINK_CONTROL_EVIDENCE_SQL =
+      "SELECT public.unlink_vendor_control_evidence(?, ?, ?, ?, ?, ?)";
+
+  private static final String LIST_CONTROL_EVIDENCE_SQL =
+      "SELECT * FROM public.list_vendor_control_evidence(?, ?, ?, ?)";
+
   @Test
   void createAndReadSucceedUnderTheMatchingContext() throws Exception {
     UUID tenant = seedTenant("ok-");
@@ -162,6 +190,58 @@ class VendorsTenantGuardTest {
           UUID.randomUUID());
       assertRejected(
           noContext, LIST_RISK_EVIDENCE_SQL, tenant, UUID.randomUUID(), UUID.randomUUID());
+      assertRejected(noContext, REGISTER_CONTROL_SQL, tenant, UUID.randomUUID(), UUID.randomUUID());
+      assertRejected(noContext, LIST_CONTROLS_SQL, tenant, UUID.randomUUID());
+      assertRejected(
+          noContext,
+          RECORD_CONTROL_ASSESSMENT_SQL,
+          tenant,
+          UUID.randomUUID(),
+          UUID.randomUUID(),
+          UUID.randomUUID());
+      assertRejected(
+          noContext, LIST_CONTROL_ASSESSMENTS_SQL, tenant, UUID.randomUUID(), UUID.randomUUID());
+      assertRejected(
+          noContext,
+          VERIFY_CONTROL_SQL,
+          tenant,
+          UUID.randomUUID(),
+          UUID.randomUUID(),
+          UUID.randomUUID(),
+          UUID.randomUUID());
+      assertRejected(
+          noContext,
+          RESOLVE_CONTROL_EVIDENCE_SQL,
+          tenant,
+          UUID.randomUUID(),
+          UUID.randomUUID(),
+          UUID.randomUUID(),
+          UUID.randomUUID());
+      assertRejected(
+          noContext,
+          LINK_CONTROL_EVIDENCE_SQL,
+          tenant,
+          UUID.randomUUID(),
+          UUID.randomUUID(),
+          UUID.randomUUID(),
+          UUID.randomUUID(),
+          UUID.randomUUID());
+      assertRejected(
+          noContext,
+          UNLINK_CONTROL_EVIDENCE_SQL,
+          tenant,
+          UUID.randomUUID(),
+          UUID.randomUUID(),
+          UUID.randomUUID(),
+          UUID.randomUUID(),
+          UUID.randomUUID());
+      assertRejected(
+          noContext,
+          LIST_CONTROL_EVIDENCE_SQL,
+          tenant,
+          UUID.randomUUID(),
+          UUID.randomUUID(),
+          UUID.randomUUID());
     } finally {
       close(noContext);
     }
@@ -213,6 +293,58 @@ class VendorsTenantGuardTest {
           UUID.randomUUID(),
           UUID.randomUUID());
       assertRejected(foreign, LIST_RISK_EVIDENCE_SQL, tenant, UUID.randomUUID(), UUID.randomUUID());
+      assertRejected(foreign, REGISTER_CONTROL_SQL, tenant, UUID.randomUUID(), UUID.randomUUID());
+      assertRejected(foreign, LIST_CONTROLS_SQL, tenant, UUID.randomUUID());
+      assertRejected(
+          foreign,
+          RECORD_CONTROL_ASSESSMENT_SQL,
+          tenant,
+          UUID.randomUUID(),
+          UUID.randomUUID(),
+          UUID.randomUUID());
+      assertRejected(
+          foreign, LIST_CONTROL_ASSESSMENTS_SQL, tenant, UUID.randomUUID(), UUID.randomUUID());
+      assertRejected(
+          foreign,
+          VERIFY_CONTROL_SQL,
+          tenant,
+          UUID.randomUUID(),
+          UUID.randomUUID(),
+          UUID.randomUUID(),
+          UUID.randomUUID());
+      assertRejected(
+          foreign,
+          RESOLVE_CONTROL_EVIDENCE_SQL,
+          tenant,
+          UUID.randomUUID(),
+          UUID.randomUUID(),
+          UUID.randomUUID(),
+          UUID.randomUUID());
+      assertRejected(
+          foreign,
+          LINK_CONTROL_EVIDENCE_SQL,
+          tenant,
+          UUID.randomUUID(),
+          UUID.randomUUID(),
+          UUID.randomUUID(),
+          UUID.randomUUID(),
+          UUID.randomUUID());
+      assertRejected(
+          foreign,
+          UNLINK_CONTROL_EVIDENCE_SQL,
+          tenant,
+          UUID.randomUUID(),
+          UUID.randomUUID(),
+          UUID.randomUUID(),
+          UUID.randomUUID(),
+          UUID.randomUUID());
+      assertRejected(
+          foreign,
+          LIST_CONTROL_EVIDENCE_SQL,
+          tenant,
+          UUID.randomUUID(),
+          UUID.randomUUID(),
+          UUID.randomUUID());
     } finally {
       close(foreign);
     }

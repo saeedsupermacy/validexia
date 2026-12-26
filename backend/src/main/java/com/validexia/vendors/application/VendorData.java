@@ -91,6 +91,78 @@ public record VendorData(
       @Nullable String pageText,
       @Nullable String pageTextSha256) {}
 
+  /**
+   * One named control registered against a vendor (M3.32), with its latest (chain-head) assessment
+   * summary. Latest fields are null when no assessment exists — that means nothing was recorded,
+   * never that the vendor has no controls. derivedState is PENDING_VERIFICATION, REJECTED,
+   * NOT_YET_VALID, EXPIRED, or CURRENT for the head (SUPERSEDED cannot apply to the head); CURRENT
+   * says nothing about implementation or effectiveness, which stay separate statuses. No vendor
+   * aggregate or score exists.
+   */
+  public record VendorControl(
+      UUID id,
+      UUID vendorId,
+      String domain,
+      String name,
+      String description,
+      UUID createdByUserId,
+      Instant createdAt,
+      long assessmentCount,
+      @Nullable UUID latestAssessmentId,
+      @Nullable String latestImplementationStatus,
+      @Nullable String latestEffectivenessStatus,
+      @Nullable LocalDate latestValidFrom,
+      @Nullable LocalDate latestValidUntil,
+      @Nullable UUID latestAssessedByUserId,
+      @Nullable Instant latestAssessedAt,
+      @Nullable String latestVerificationDecision,
+      @Nullable String latestDerivedState) {}
+
+  /**
+   * One append-only control assessment (M3.32): implementation and effectiveness are separate
+   * explicit judgments with separate rationales and a validity window of at most 12 months.
+   * verification fields are null while PENDING_VERIFICATION; the terminal decision (VERIFIED or
+   * REJECTED) is by a different member than the assessor. VERIFIED means a second member reviewed
+   * the assessment and its basis — not a technical test, certification, or proof the control works.
+   * derivedState adds NOT_YET_VALID / EXPIRED / SUPERSEDED / CURRENT, computed at read time;
+   * history is never rewritten and there is no automatic renewal.
+   */
+  public record VendorControlAssessment(
+      UUID id,
+      UUID controlId,
+      String implementationStatus,
+      String implementationRationale,
+      String effectivenessStatus,
+      String effectivenessRationale,
+      @Nullable String sourceDescription,
+      LocalDate validFrom,
+      LocalDate validUntil,
+      UUID assessedByUserId,
+      Instant createdAt,
+      @Nullable UUID supersedesAssessmentId,
+      @Nullable String verificationDecision,
+      @Nullable String verificationRationale,
+      @Nullable UUID verifiedByUserId,
+      @Nullable Instant verifiedAt,
+      String derivedState) {}
+
+  /**
+   * One evidence association for a control assessment (M3.32), bound only while verification was
+   * pending. A verified quotation proves only that it matches the stored page text — not
+   * authenticity, issuer, currency, sufficiency, or effectiveness.
+   */
+  public record VendorControlEvidenceLink(
+      UUID id,
+      UUID assessmentId,
+      UUID evidenceRecordId,
+      UUID documentId,
+      @Nullable Integer pageNumber,
+      String quoteText,
+      UUID linkedByUserId,
+      Instant createdAt,
+      @Nullable UUID unlinkedByUserId,
+      @Nullable Instant unlinkedAt) {}
+
   /** A dependent system as supplied by a caller (no id yet). */
   public record DependentSystemInput(
       String name, @Nullable String dataHandled, @Nullable String residency) {}
