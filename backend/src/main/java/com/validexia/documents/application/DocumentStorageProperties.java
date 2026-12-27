@@ -49,13 +49,17 @@ public record DocumentStorageProperties(
   public static final String ADAPTER_LOCAL = "local";
   public static final String ADAPTER_S3 = "s3";
 
-  /** Pre-M3.41 constructor: local adapter, no object-storage configuration. */
-  public DocumentStorageProperties(
+  /**
+   * Local-adapter configuration with no object-storage settings. A factory, not a secondary
+   * constructor: Spring instantiates configuration-properties records reflectively and a second
+   * constructor breaks that (M3.41 CI catch).
+   */
+  public static DocumentStorageProperties local(
       boolean storageEnabled,
       @Nullable String storageBasePath,
       long maxFileSizeBytes,
       int maxPageCount) {
-    this(
+    return new DocumentStorageProperties(
         storageEnabled,
         storageBasePath,
         maxFileSizeBytes,

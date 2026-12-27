@@ -45,7 +45,7 @@ class DocumentStorageServiceTest {
 
   private DocumentStorageService service(Path base, long maxFileSizeBytes) {
     return new DocumentStorageService(
-        new DocumentStorageProperties(true, base.toString(), maxFileSizeBytes, 2_000));
+        DocumentStorageProperties.local(true, base.toString(), maxFileSizeBytes, 2_000));
   }
 
   private UploadCommand upload(String fileName, String contentType, byte[] content) {
@@ -107,11 +107,11 @@ class DocumentStorageServiceTest {
   @Test
   void unconfiguredStorageRejectsStoreAndReadExplicitly(@TempDir Path base) {
     DocumentStorageService disabled =
-        new DocumentStorageService(new DocumentStorageProperties(false, base.toString(), 0, 0));
+        new DocumentStorageService(DocumentStorageProperties.local(false, base.toString(), 0, 0));
     DocumentStorageService noRoot =
-        new DocumentStorageService(new DocumentStorageProperties(true, null, 0, 0));
+        new DocumentStorageService(DocumentStorageProperties.local(true, null, 0, 0));
     DocumentStorageService blankRoot =
-        new DocumentStorageService(new DocumentStorageProperties(true, "  ", 0, 0));
+        new DocumentStorageService(DocumentStorageProperties.local(true, "  ", 0, 0));
     for (DocumentStorageService service :
         new DocumentStorageService[] {disabled, noRoot, blankRoot}) {
       assertFalse(service.configured());

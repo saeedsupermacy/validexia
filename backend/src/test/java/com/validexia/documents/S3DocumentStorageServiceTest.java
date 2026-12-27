@@ -217,7 +217,7 @@ class S3DocumentStorageServiceTest {
   void bothAdaptersSatisfyTheSameContract(@TempDir Path base) {
     DocumentStoragePort local =
         new DocumentStorageService(
-            new DocumentStorageProperties(true, base.toString(), 20_000_000, 2_000));
+            DocumentStorageProperties.local(true, base.toString(), 20_000_000, 2_000));
     for (DocumentStoragePort adapter : new DocumentStoragePort[] {local, service()}) {
       assertTrue(adapter.configured(), adapter.mode());
       String key = adapter.store(tenantId, documentId, textUpload("contract\n"));
