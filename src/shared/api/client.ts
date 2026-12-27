@@ -1,5 +1,6 @@
 import { API_BASE_URL, API_TIMEOUT } from './config';
 import { normalizeApiError } from './errorHandler';
+import { CLERK_ENABLED, getClerkToken } from '../auth/clerkConfig';
 
 interface RequestOptions extends RequestInit {
  params?: Record<string, string | number>;
@@ -9,7 +10,16 @@ interface RequestOptions extends RequestInit {
 }
 
 class HttpClient {
- private getAuthHeader(): Record<string, string> {
+ private async getAuthHeader(): Promise<Record<string, string>> {
+ // With Clerk configured (M3.38), every request carries a fresh session
+ // token from Clerk's getToken (refresh near expiry handled by the SDK);
+ // signed out means no header and an honest backend 401. Without Clerk
+ // the demo behaves exactly as before (legacy stored token, normally
+ // absent).
+ if (CLERK_ENABLED) {
+ const token = await getClerkToken();
+ return token ? { Authorization: `Bearer ${token}` } : {};
+ }
  const token = localStorage.getItem('validexia_auth_token');
  return token ? { Authorization: `Bearer ${token}` } : {};
  }
@@ -56,17 +66,18 @@ class HttpClient {
  }
 
  const isFormData = typeof FormData !== 'undefined' && fetchOptions.body instanceof FormData;
+
+ let attempt = 0;
+ while (true) {
+ // Headers are rebuilt per attempt so a retry carries a fresh Clerk token.
  const headers: Record<string, string> = {
  // FormData must set its own multipart Content-Type (with boundary).
  ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
  'Accept': 'application/json',
- ...this.getAuthHeader(),
+ ...(await this.getAuthHeader()),
  ...this.getTenantHeader(),
  ...(fetchOptions.headers as Record<string, string>),
  };
-
- let attempt = 0;
- while (true) {
  const controller = new AbortController();
  const timer = setTimeout(() => controller.abort(), timeout);
  // Respect caller's signal: abort our controller if they abort theirs
@@ -150,7 +161,7 @@ class HttpClient {
  ...fetchOptions,
  method: 'GET',
  headers: {
- ...this.getAuthHeader(),
+ ...(await this.getAuthHeader()),
  ...this.getTenantHeader(),
  ...(fetchOptions.headers as Record<string, string>),
  },

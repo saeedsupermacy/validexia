@@ -10,6 +10,7 @@ import { CommandPalette } from "../../shared/ui/CommandPalette";
 import { Dialog } from "../../shared/ui/Dialog";
 import { navigateTo, type ViewKey } from "../../shared/navigation";
 import { buildNotifications, getReadIds, markNotificationRead, markAllNotificationsRead, type AppNotification } from "../../shared/notifications";
+import { AuthControlsSlot } from "../../shared/auth/AuthControlsSlot";
 
 interface AppShellProps {
  children: React.ReactNode;
@@ -408,6 +409,7 @@ const toggleTheme = () => {
  )}
  </div>
  <div aria-hidden="true" className="w-px h-4 bg-border mx-1 hidden sm:block" />
+ <AuthControlsSlot />
  <div className="relative flex items-center pl-1">
  <button 
  type="button"
