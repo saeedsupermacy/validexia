@@ -2,6 +2,7 @@ package com.validexia.identity.api;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -53,7 +54,37 @@ class SessionFlowTest {
 
   @Test
   void healthIsPublic() throws Exception {
-    mvc.perform(get("/api/v1/health")).andExpect(status().isOk());
+    mvc.perform(get("/api/v1/health"))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Cache-Control", "no-store"))
+        .andExpect(jsonPath("$.status").value("UP"))
+        .andExpect(jsonPath("$.version").doesNotExist());
+  }
+
+  @Test
+  void livenessAndReadinessProbesArePublic() throws Exception {
+    mvc.perform(get("/api/v1/health/live"))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Cache-Control", "no-store"))
+        .andExpect(jsonPath("$.status").value("UP"));
+    // Test database is up, Clerk config is present, storage is disabled, and Flyway runs
+    // externally in tests (no bean) so migrations honestly report UNKNOWN, not a failure.
+    mvc.perform(get("/api/v1/health/ready"))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Cache-Control", "no-store"))
+        .andExpect(jsonPath("$.status").value("UP"))
+        .andExpect(jsonPath("$.components.database").value("UP"))
+        .andExpect(jsonPath("$.components.migrations").value("UNKNOWN"))
+        .andExpect(jsonPath("$.components.auth").value("UP"))
+        .andExpect(jsonPath("$.components.storage").value("DISABLED"));
+  }
+
+  @Test
+  void onlyExactHealthPathsAreExemptFromAuthentication() throws Exception {
+    mvc.perform(get("/api/v1/health/extra"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+    mvc.perform(get("/api/v1/health/live/extra")).andExpect(status().isUnauthorized());
   }
 
   @Test
