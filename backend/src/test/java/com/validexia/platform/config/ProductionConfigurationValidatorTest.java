@@ -229,4 +229,57 @@ class ProductionConfigurationValidatorTest {
     assertThrows(
         IllegalStateException.class, () -> validator.postProcessEnvironment(production, null));
   }
+
+  @Test
+  void objectStorageSelectedInProductionRequiresHttpsEndpointBucketAndCredentials() {
+    MockEnvironment missing = validProduction();
+    missing.setProperty("validexia.documents.storage-enabled", "true");
+    missing.setProperty("validexia.documents.storage-adapter", "s3");
+    String message =
+        assertThrows(
+                IllegalStateException.class,
+                () -> ProductionConfigurationValidator.validate(missing))
+            .getMessage();
+    assertTrue(message.contains("VALIDEXIA_DOCUMENTS_OBJECT_ENDPOINT"));
+    assertTrue(message.contains("VALIDEXIA_DOCUMENTS_OBJECT_BUCKET"));
+    assertTrue(message.contains("VALIDEXIA_DOCUMENTS_OBJECT_ACCESS_KEY"));
+    assertTrue(message.contains("VALIDEXIA_DOCUMENTS_OBJECT_SECRET_KEY"));
+    // Selecting s3 must not demand the local root: no silent local fallback in production.
+    assertFalse(message.contains("VALIDEXIA_DOCUMENTS_STORAGE_BASE_PATH"));
+
+    MockEnvironment httpEndpoint = validProduction();
+    httpEndpoint.setProperty("validexia.documents.storage-enabled", "true");
+    httpEndpoint.setProperty("validexia.documents.storage-adapter", "s3");
+    httpEndpoint.setProperty(
+        "validexia.documents.object-endpoint", "http://account.r2.cloudflarestorage.com");
+    httpEndpoint.setProperty("validexia.documents.object-bucket", "validexia-documents");
+    httpEndpoint.setProperty("validexia.documents.object-access-key", "a".repeat(24));
+    httpEndpoint.setProperty("validexia.documents.object-secret-key", "b".repeat(40));
+    assertTrue(
+        assertThrows(
+                IllegalStateException.class,
+                () -> ProductionConfigurationValidator.validate(httpEndpoint))
+            .getMessage()
+            .contains("VALIDEXIA_DOCUMENTS_OBJECT_ENDPOINT"));
+
+    MockEnvironment complete = validProduction();
+    complete.setProperty("validexia.documents.storage-enabled", "true");
+    complete.setProperty("validexia.documents.storage-adapter", "s3");
+    complete.setProperty(
+        "validexia.documents.object-endpoint", "https://account.r2.cloudflarestorage.com");
+    complete.setProperty("validexia.documents.object-bucket", "validexia-documents");
+    complete.setProperty("validexia.documents.object-access-key", "a".repeat(24));
+    complete.setProperty("validexia.documents.object-secret-key", "b".repeat(40));
+    assertDoesNotThrow(() -> ProductionConfigurationValidator.validate(complete));
+
+    MockEnvironment unknownAdapter = validProduction();
+    unknownAdapter.setProperty("validexia.documents.storage-enabled", "true");
+    unknownAdapter.setProperty("validexia.documents.storage-adapter", "gcs");
+    assertTrue(
+        assertThrows(
+                IllegalStateException.class,
+                () -> ProductionConfigurationValidator.validate(unknownAdapter))
+            .getMessage()
+            .contains("VALIDEXIA_DOCUMENTS_STORAGE_ADAPTER"));
+  }
 }
