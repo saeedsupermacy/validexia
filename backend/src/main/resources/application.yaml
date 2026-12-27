@@ -79,6 +79,16 @@ validexia:
     # storage is not durable or backed up — see GET /api/v1/documents/storage-status.
     storage-enabled: ${VALIDEXIA_DOCUMENTS_STORAGE_ENABLED:false}
     storage-base-path: ${VALIDEXIA_DOCUMENTS_STORAGE_BASE_PATH:}
+    # M3.41 adapter selection: "local" (default, development filesystem above) or "s3"
+    # (S3-compatible object storage, R2-targeted). Selecting s3 without the object settings
+    # below fails closed — it never falls back to local disk. Credentials come from the
+    # environment only; live R2 activation is a founder step (docs/deployment/M3.41-*).
+    storage-adapter: ${VALIDEXIA_DOCUMENTS_STORAGE_ADAPTER:local}
+    object-endpoint: ${VALIDEXIA_DOCUMENTS_OBJECT_ENDPOINT:}
+    object-bucket: ${VALIDEXIA_DOCUMENTS_OBJECT_BUCKET:}
+    object-region: ${VALIDEXIA_DOCUMENTS_OBJECT_REGION:auto}
+    object-access-key: ${VALIDEXIA_DOCUMENTS_OBJECT_ACCESS_KEY:}
+    object-secret-key: ${VALIDEXIA_DOCUMENTS_OBJECT_SECRET_KEY:}
     # Upload ceiling in bytes. Spring's servlet multipart ceiling must be at least this large.
     max-file-size-bytes: ${VALIDEXIA_DOCUMENTS_MAX_FILE_SIZE_BYTES:20971520}
     # Extraction ceiling in pages. A small PDF can declare a very large page tree, so the byte

@@ -151,6 +151,46 @@ class ReadinessServiceTest {
   }
 
   @Test
+  void objectStorageReadinessIsConfigurationPresenceOnly() throws Exception {
+    MockEnvironment configured = new MockEnvironment();
+    configured.setProperty("validexia.documents.storage-enabled", "true");
+    configured.setProperty("validexia.documents.storage-adapter", "s3");
+    configured.setProperty(
+        "validexia.documents.object-endpoint", "https://secret-account.r2.example");
+    configured.setProperty("validexia.documents.object-bucket", "secret-bucket");
+    configured.setProperty("validexia.documents.object-access-key", "fixture-access");
+    configured.setProperty("validexia.documents.object-secret-key", "fixture-secret");
+    ReadinessService.Readiness ready =
+        service(workingDataSource(), configuredClerk(), configured, null).check();
+    assertEquals("UP", ready.components().get("storage"));
+    assertFalse(ready.components().toString().contains("secret-account"));
+    assertFalse(ready.components().toString().contains("secret-bucket"));
+    assertFalse(ready.components().toString().contains("fixture-secret"));
+
+    MockEnvironment missingCredentials = new MockEnvironment();
+    missingCredentials.setProperty("validexia.documents.storage-enabled", "true");
+    missingCredentials.setProperty("validexia.documents.storage-adapter", "s3");
+    missingCredentials.setProperty(
+        "validexia.documents.object-endpoint", "https://account.r2.example");
+    assertEquals(
+        "DOWN",
+        service(workingDataSource(), configuredClerk(), missingCredentials, null)
+            .check()
+            .components()
+            .get("storage"));
+
+    MockEnvironment unknownAdapter = new MockEnvironment();
+    unknownAdapter.setProperty("validexia.documents.storage-enabled", "true");
+    unknownAdapter.setProperty("validexia.documents.storage-adapter", "gcs");
+    assertEquals(
+        "DOWN",
+        service(workingDataSource(), configuredClerk(), unknownAdapter, null)
+            .check()
+            .components()
+            .get("storage"));
+  }
+
+  @Test
   void migrationStateIsCheckedWhenFlywayBeanExists() throws Exception {
     Flyway flyway = mock(Flyway.class);
     MigrationInfoService info = mock(MigrationInfoService.class);

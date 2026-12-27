@@ -52,7 +52,7 @@ public record DocumentData(
 
   /**
    * The API shape of a document: metadata and checksum, never the storage key or any path. {@code
-   * storageMode} is always {@code LOCAL_DEVELOPMENT} in this slice — the only adapter that exists.
+   * storageMode} names the selected adapter ({@code LOCAL_DEVELOPMENT} or {@code OBJECT_STORAGE}).
    */
   public record View(
       UUID id,

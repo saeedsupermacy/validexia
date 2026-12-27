@@ -353,7 +353,39 @@ public class ProductionConfigurationValidator implements EnvironmentPostProcesso
   private static void requireConditionalFeatures(Environment environment, List<String> violations) {
     Boolean storageEnabled =
         environment.getProperty("validexia.documents.storage-enabled", Boolean.class, false);
-    if (Boolean.TRUE.equals(storageEnabled)) {
+    String storageAdapter =
+        value(environment, "validexia.documents.storage-adapter").toLowerCase(Locale.ROOT);
+    if (!storageAdapter.isEmpty()
+        && !storageAdapter.equals("local")
+        && !storageAdapter.equals("s3")) {
+      violations.add("VALIDEXIA_DOCUMENTS_STORAGE_ADAPTER: must be local or s3");
+    }
+    if (Boolean.TRUE.equals(storageEnabled) && storageAdapter.equals("s3")) {
+      // M3.41: object storage selected in production requires the full env-gated configuration
+      // with an https endpoint. Names/reasons only; credential values are never included and
+      // no provider call is made at startup.
+      requireHttpsUrl(
+          environment,
+          "validexia.documents.object-endpoint",
+          "VALIDEXIA_DOCUMENTS_OBJECT_ENDPOINT",
+          violations,
+          false);
+      requirePresent(
+          environment,
+          "validexia.documents.object-bucket",
+          "VALIDEXIA_DOCUMENTS_OBJECT_BUCKET",
+          violations);
+      requirePresent(
+          environment,
+          "validexia.documents.object-access-key",
+          "VALIDEXIA_DOCUMENTS_OBJECT_ACCESS_KEY",
+          violations);
+      requirePresent(
+          environment,
+          "validexia.documents.object-secret-key",
+          "VALIDEXIA_DOCUMENTS_OBJECT_SECRET_KEY",
+          violations);
+    } else if (Boolean.TRUE.equals(storageEnabled)) {
       requirePresent(
           environment,
           "validexia.documents.storage-base-path",

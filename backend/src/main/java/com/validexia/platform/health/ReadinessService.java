@@ -203,7 +203,8 @@ public class ReadinessService {
   /**
    * Document storage follows the M3.34 rule: explicitly disabled storage is a legitimate
    * configuration (uploads reject with an explicit error; metadata stays readable) and does not
-   * fail readiness. Enabled storage must have a configured, existing, writable root —
+   * fail readiness. Enabled local storage must have a configured, existing, writable root; enabled
+   * object storage (M3.41) must have its endpoint/bucket/credentials configured —
    * enabled-but-unconfigured is exactly the silent-degradation case readiness exists to catch. The
    * path itself is never returned.
    */
@@ -212,6 +213,20 @@ public class ReadinessService {
         environment.getProperty("validexia.documents.storage-enabled", Boolean.class, false);
     if (!enabled) {
       return DISABLED;
+    }
+    String adapter = environment.getProperty("validexia.documents.storage-adapter", "");
+    if ("s3".equalsIgnoreCase(adapter.trim())) {
+      // M3.41: configuration presence only — a probe never calls the storage provider, and
+      // endpoint/bucket/credential values are never returned.
+      boolean configured =
+          isPresent(environment.getProperty("validexia.documents.object-endpoint"))
+              && isPresent(environment.getProperty("validexia.documents.object-bucket"))
+              && isPresent(environment.getProperty("validexia.documents.object-access-key"))
+              && isPresent(environment.getProperty("validexia.documents.object-secret-key"));
+      return configured ? UP : DOWN;
+    }
+    if (!adapter.isBlank() && !"local".equalsIgnoreCase(adapter.trim())) {
+      return DOWN;
     }
     String basePath = environment.getProperty("validexia.documents.storage-base-path");
     if (!isPresent(basePath)) {

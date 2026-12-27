@@ -11,7 +11,6 @@ import com.validexia.documents.application.DocumentData.PageResult;
 import com.validexia.documents.application.DocumentData.StorageStatus;
 import com.validexia.documents.application.DocumentData.UploadCommand;
 import com.validexia.documents.application.DocumentData.View;
-import com.validexia.documents.infrastructure.DocumentStorageService;
 import com.validexia.documents.infrastructure.DocumentsRepository;
 import com.validexia.documents.infrastructure.PdfPageExtractor;
 import com.validexia.platform.errors.ApiException;
@@ -40,14 +39,14 @@ import org.springframework.transaction.support.TransactionTemplate;
  * repository or the storage adapter directly (architecture rule: controllers do not use data
  * access).
  *
- * <p>Upload sequence (M3.12): authorize (tenant context) → require configured local development
- * storage → validate type/size/signature before anything persists → temp-write, verify, atomic move
- * to an opaque key → persist metadata → extract PDF pages → mark {@code Ready}. Text-family
- * documents (plain text, Markdown, CSV) have no pages: {@code pageCount} stays 0 and they are
- * {@code Ready} once stored. A PDF that cannot be extracted is kept with status {@code Failed} —
- * the bytes and the failure are both audit-relevant — and the caller gets a 422. Only a failure to
- * register metadata removes the stored bytes, because at that point no row references them; if that
- * cleanup also fails the caller gets a safe operational error with no paths or keys.
+ * <p>Upload sequence (M3.12): authorize (tenant context) → require the configured storage adapter →
+ * validate type/size/signature before anything persists → temp-write, verify, atomic move to an
+ * opaque key → persist metadata → extract PDF pages → mark {@code Ready}. Text-family documents
+ * (plain text, Markdown, CSV) have no pages: {@code pageCount} stays 0 and they are {@code Ready}
+ * once stored. A PDF that cannot be extracted is kept with status {@code Failed} — the bytes and
+ * the failure are both audit-relevant — and the caller gets a 422. Only a failure to register
+ * metadata removes the stored bytes, because at that point no row references them; if that cleanup
+ * also fails the caller gets a safe operational error with no paths or keys.
  *
  * <p>Evidence links (V24) attach a document to a vendor, arrangement, assessment, or fourth party.
  * Linking never confirms, approves, or otherwise changes the target record; unlinking preserves the
@@ -72,7 +71,7 @@ public class DocumentService {
           "OUTCOME_ASSESSMENT");
 
   private final DocumentsRepository documents;
-  private final DocumentStorageService storage;
+  private final DocumentStoragePort storage;
   private final PdfPageExtractor extractor;
   private final DocumentStorageProperties properties;
   private final AuditService audit;
@@ -80,7 +79,7 @@ public class DocumentService {
 
   public DocumentService(
       DocumentsRepository documents,
-      DocumentStorageService storage,
+      DocumentStoragePort storage,
       PdfPageExtractor extractor,
       DocumentStorageProperties properties,
       AuditService audit,
@@ -97,12 +96,12 @@ public class DocumentService {
   public StorageStatus storageStatus() {
     return new StorageStatus(
         storage.configured(),
-        DocumentStorageService.MODE,
-        DocumentStorageService.WARNING,
+        storage.mode(),
+        storage.warning(),
         properties.maxFileSizeBytes(),
         properties.maxPageCount(),
-        DocumentStorageService.SUPPORTED_MEDIA_TYPES,
-        DocumentStorageService.SUPPORTED_EXTENSIONS);
+        DocumentStoragePort.SUPPORTED_MEDIA_TYPES,
+        DocumentStoragePort.SUPPORTED_EXTENSIONS);
   }
 
   public View upload(UUID tenantId, UUID userId, @Nullable UUID vendorId, UploadCommand upload) {
@@ -115,7 +114,7 @@ public class DocumentService {
     String displayName;
     try {
       mediaType = storage.validate(upload);
-      displayName = DocumentStorageService.displayFileName(upload.fileName());
+      displayName = DocumentStoragePort.displayFileName(upload.fileName());
     } catch (DocumentUploadException e) {
       throw ApiException.validation(messageOr(e, "the file was rejected"));
     }
@@ -213,14 +212,13 @@ public class DocumentService {
   }
 
   public View view(DocumentData document) {
-    return View.of(document, DocumentStorageService.MODE);
+    return View.of(document, storage.mode());
   }
 
   /** Detail with the active evidence-link summary. */
   public Detail detail(UUID tenantId, UUID userId, UUID documentId) {
     DocumentData document = requireDocument(tenantId, userId, documentId);
-    return Detail.of(
-        document, DocumentStorageService.MODE, activeLinks(tenantId, userId, documentId));
+    return Detail.of(document, storage.mode(), activeLinks(tenantId, userId, documentId));
   }
 
   /** Bounded, filtered list. The query's limit/offset are clamped by the controller. */
