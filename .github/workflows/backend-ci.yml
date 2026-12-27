@@ -49,3 +49,66 @@ jobs:
           name: backend-test-reports
           path: backend/build/reports/tests/
           if-no-files-found: ignore
+
+  # M3.37: prove the deployment image still builds on every backend change.
+  # Build + inspect + healthcheck-probe smoke ONLY: no registry login, no
+  # push, no deployment, no secrets. The app itself is not booted here — it
+  # needs a database and Flyway migrations, so a no-DB boot smoke would fail
+  # honestly rather than prove anything; the probe is smoked against a stub
+  # liveness server instead (see docs/deployment/M3.37-docker-ci-image.md).
+  docker-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build backend image (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          file: backend/Dockerfile
+          push: false
+          load: true
+          tags: validexia-backend:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Inspect image contract (non-root, entrypoint, healthcheck)
+        run: |
+          set -euo pipefail
+          user="$(docker image inspect -f '{{.Config.User}}' validexia-backend:ci)"
+          echo "image user: ${user}"
+          test "${user}" = "validexia"
+          entrypoint="$(docker image inspect -f '{{json .Config.Entrypoint}}' validexia-backend:ci)"
+          echo "entrypoint: ${entrypoint}"
+          case "${entrypoint}" in *MaxRAMPercentage*) ;; *) echo "missing JVM container opts"; exit 1;; esac
+          healthcheck="$(docker image inspect -f '{{json .Config.Healthcheck.Test}}' validexia-backend:ci)"
+          echo "healthcheck: ${healthcheck}"
+          case "${healthcheck}" in *HealthCheck*) ;; *) echo "missing HEALTHCHECK probe"; exit 1;; esac
+
+      - name: Healthcheck probe smoke (stub liveness server)
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' &
+          from http.server import BaseHTTPRequestHandler, HTTPServer
+          class H(BaseHTTPRequestHandler):
+              def do_GET(self):
+                  self.send_response(200); self.end_headers(); self.wfile.write(b'{"status":"UP"}')
+              def log_message(self, *args): pass
+          HTTPServer(("127.0.0.1", 18099), H).serve_forever()
+          PY
+          stub_pid=$!
+          trap 'kill ${stub_pid}' EXIT
+          for i in $(seq 1 20); do curl -sf http://127.0.0.1:18099/api/v1/health/live >/dev/null && break; sleep 0.5; done
+          # Positive: probe in the image sees HTTP 200 on the PORT it is given.
+          docker run --rm --network host -e PORT=18099 \
+            --entrypoint java validexia-backend:ci -cp /app HealthCheck
+          echo "probe positive: ok"
+          # Negative: nothing listening -> probe must exit non-zero.
+          if docker run --rm --network host -e PORT=18098 \
+            --entrypoint java validexia-backend:ci -cp /app HealthCheck; then
+            echo "probe negative: FAILED (exit 0 with no server)"; exit 1
+          fi
+          echo "probe negative: ok"

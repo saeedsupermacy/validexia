@@ -1,6 +1,10 @@
 spring:
   application:
     name: validexia-backend
+  lifecycle:
+    # M3.37: upper bound for the graceful-shutdown drain (server.shutdown=graceful below).
+    # Platforms typically allow ~30s between SIGTERM and SIGKILL; keep the drain inside it.
+    timeout-per-shutdown-phase: 25s
   servlet:
     multipart:
       # The documents slice accepts PDFs up to validexia.documents.max-file-size-bytes (20 MB by
@@ -37,7 +41,13 @@ spring:
     locations: classpath:db/migration
 
 server:
-  port: 8080
+  # M3.37: honour the platform-injected PORT (Fly/Render/Railway convention). Precedence:
+  # SERVER_PORT (relaxed binding, if an operator sets it explicitly) > PORT > 8080. The M3.34
+  # validator range-checks the resolved server.port in prod/staging profiles.
+  port: ${PORT:8080}
+  # M3.37: on SIGTERM stop accepting new requests and drain in-flight ones instead of Spring's
+  # immediate shutdown; the lifecycle timeout below bounds the drain.
+  shutdown: graceful
 
 validexia:
   version: 0.1.0

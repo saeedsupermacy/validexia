@@ -5,3 +5,10 @@ docker/
 docs/
 *.md
 docker-compose.yaml
+# M3.37: never let local environment files or logs into the build context.
+# A backend/.env feeds docker compose locally and may carry real secrets;
+# context exposure is one stray COPY away from image exposure.
+.env
+.env.*
+!.env.example
+*.log
