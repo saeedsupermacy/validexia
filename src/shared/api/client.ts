@@ -7,6 +7,10 @@ interface RequestOptions extends RequestInit {
  timeout?: number;
  retries?: number;
  retryDelay?: number;
+ /** Session/bootstrap calls must not carry a stale tenant selection: the
+  * backend would (correctly) deny a foreign/suspended X-Tenant-Id before
+  * the endpoint that establishes the right one ever runs (M3.39). */
+ skipTenantHeader?: boolean;
 }
 
 class HttpClient {
@@ -56,7 +60,7 @@ class HttpClient {
  }
 
  async request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
- const { params, timeout = API_TIMEOUT, retries = 1, retryDelay = 1000, ...fetchOptions } = options;
+ const { params, timeout = API_TIMEOUT, retries = 1, retryDelay = 1000, skipTenantHeader, ...fetchOptions } = options;
 
  let url = `${API_BASE_URL}${endpoint}`;
  if (params) {
@@ -75,7 +79,7 @@ class HttpClient {
  ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
  'Accept': 'application/json',
  ...(await this.getAuthHeader()),
- ...this.getTenantHeader(),
+ ...(skipTenantHeader ? {} : this.getTenantHeader()),
  ...(fetchOptions.headers as Record<string, string>),
  };
  const controller = new AbortController();

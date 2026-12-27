@@ -7,6 +7,8 @@ import com.validexia.platform.security.RequestContext;
 import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -28,6 +30,11 @@ public class SessionController {
   public record ActiveTenantRequest(@Nullable UUID tenantId) {}
 
   public record ActiveTenantResponse(UUID tenantId, String tenantName, String role) {}
+
+  public record BootstrapTenantRequest(@Nullable String name) {}
+
+  public record BootstrapTenantResponse(
+      UUID tenantId, String tenantName, String role, String status, boolean created) {}
 
   private final SessionService sessions;
 
@@ -65,6 +72,32 @@ public class SessionController {
     sessions.recordTenantContextEstablished(membership, context);
     return new ActiveTenantResponse(
         membership.tenantId(), membership.tenantName(), membership.role());
+  }
+
+  /**
+   * Explicit first-workspace creation (M3.39): an authenticated user creates their one bootstrap
+   * tenant and becomes its owner, atomically and audit-logged. A repeat call returns the existing
+   * bootstrap tenant with {@code created=false} (200 instead of 201) and creates nothing. This is
+   * the only tenant-creation path; GET /session never auto-creates, and no request field can name
+   * another user or tenant — the subject comes from the verified token alone.
+   */
+  @PostMapping("/tenants/bootstrap")
+  public ResponseEntity<BootstrapTenantResponse> bootstrapTenant(
+      @RequestBody BootstrapTenantRequest request) {
+    RequestContext.Context context = RequestContext.require();
+    SessionService.Bootstrap bootstrap = sessions.bootstrapTenant(context, request.name());
+    if (!"active".equals(bootstrap.tenantStatus())) {
+      throw ApiException.forbidden(
+          "TENANT_NOT_ACTIVE", "Your workspace is not active; contact support");
+    }
+    return ResponseEntity.status(bootstrap.created() ? HttpStatus.CREATED : HttpStatus.OK)
+        .body(
+            new BootstrapTenantResponse(
+                bootstrap.tenantId(),
+                bootstrap.tenantName(),
+                bootstrap.role(),
+                bootstrap.tenantStatus(),
+                bootstrap.created()));
   }
 
   private static MembershipDto toDto(Membership membership) {

@@ -32,6 +32,10 @@ public class DirectoryRepository {
 
   public record MembershipView(UUID tenantId, String tenantName, String role, String status) {}
 
+  /** Result of the V37 bootstrap function; {@code created} false means idempotent replay. */
+  public record BootstrapView(
+      UUID tenantId, String tenantName, String tenantStatus, String role, boolean created) {}
+
   private final JdbcTemplate jdbc;
 
   public DirectoryRepository(JdbcTemplate jdbc) {
@@ -67,6 +71,31 @@ public class DirectoryRepository {
                 rs.getString("role"),
                 rs.getString("membership_status")),
         subject);
+  }
+
+  /**
+   * Atomically creates the subject's one bootstrap tenant + owner membership (V37), or returns the
+   * existing bootstrap tenant on replay. The tenant id is caller-generated so the service can
+   * establish tenant transaction context before the transaction begins (audit atomicity).
+   */
+  public BootstrapView bootstrapTenant(String subject, String name, UUID tenantId) {
+    List<BootstrapView> rows =
+        jdbc.query(
+            "SELECT tenant_id, tenant_name, tenant_status, membership_role, created"
+                + " FROM public.bootstrap_tenant(?, ?, ?)",
+            (rs, rowNum) ->
+                new BootstrapView(
+                    rs.getObject("tenant_id", UUID.class),
+                    rs.getString("tenant_name"),
+                    rs.getString("tenant_status"),
+                    rs.getString("membership_role"),
+                    rs.getBoolean("created")),
+            subject,
+            name,
+            tenantId);
+    return rows.stream()
+        .findFirst()
+        .orElseThrow(() -> new IllegalStateException("bootstrap_tenant returned no row"));
   }
 
   /** Idempotent lazy provisioning. Never modifies status or flags. */
