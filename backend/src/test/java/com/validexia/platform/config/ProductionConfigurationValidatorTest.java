@@ -1,0 +1,194 @@
+package com.validexia.platform.config;
+
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.EnvironmentPostProcessor;
+import org.springframework.core.Ordered;
+import org.springframework.mock.env.MockEnvironment;
+
+/**
+ * M3.34: production configuration fails closed at startup; dev/test/demo need no production
+ * credentials. All values below are synthetic fixtures, not credentials.
+ */
+class ProductionConfigurationValidatorTest {
+
+  private static MockEnvironment validProduction() {
+    MockEnvironment environment = new MockEnvironment();
+    environment.setActiveProfiles("prod");
+    environment.setProperty("validexia.clerk.issuer", "https://clerk.validexia.org");
+    environment.setProperty(
+        "validexia.clerk.jwks-url", "https://clerk.validexia.org/.well-known/jwks.json");
+    environment.setProperty("validexia.clerk.authorized-parties", "https://app.validexia.org");
+    environment.setProperty("validexia.clerk.webhook-signing-secret", "whsec_" + "a".repeat(32));
+    environment.setProperty("validexia.clerk.secret-key", "sk_live_" + "a".repeat(32));
+    environment.setProperty("validexia.clerk.api-base-url", "https://api.clerk.com");
+    environment.setProperty("validexia.clerk.max-token-lifetime-seconds", "120");
+    environment.setProperty("validexia.clerk.clock-skew-seconds", "5");
+    environment.setProperty(
+        "spring.datasource.url", "jdbc:postgresql://db.validexia.org:5432/validexia");
+    environment.setProperty("spring.datasource.username", "validexia_app");
+    environment.setProperty("spring.datasource.password", "a".repeat(24));
+    environment.setProperty("spring.flyway.enabled", "true");
+    environment.setProperty("spring.flyway.user", "validexia_migrator");
+    environment.setProperty("spring.flyway.password", "b".repeat(24));
+    environment.setProperty("server.port", "8080");
+    return environment;
+  }
+
+  @Test
+  void validProductionConfigurationPasses() {
+    assertDoesNotThrow(() -> ProductionConfigurationValidator.validate(validProduction()));
+  }
+
+  @Test
+  void stagingAllowsTestClerkKeyButProductionRequiresLive() {
+    MockEnvironment staging = validProduction();
+    staging.setActiveProfiles("staging");
+    staging.setProperty("validexia.clerk.secret-key", "sk_test_" + "a".repeat(32));
+    assertDoesNotThrow(() -> ProductionConfigurationValidator.validate(staging));
+
+    MockEnvironment production = validProduction();
+    production.setProperty("validexia.clerk.secret-key", "sk_test_" + "a".repeat(32));
+    IllegalStateException failure =
+        assertThrows(
+            IllegalStateException.class,
+            () -> ProductionConfigurationValidator.validate(production));
+    assertTrue(failure.getMessage().contains("CLERK_SECRET_KEY"));
+  }
+
+  @Test
+  void missingBlankAndInvalidIssuerRejected() {
+    MockEnvironment missing = validProduction();
+    missing.setProperty("validexia.clerk.issuer", "");
+    assertTrue(
+        assertThrows(
+                IllegalStateException.class,
+                () -> ProductionConfigurationValidator.validate(missing))
+            .getMessage()
+            .contains("CLERK_ISSUER"));
+
+    MockEnvironment invalid = validProduction();
+    invalid.setProperty("validexia.clerk.issuer", "http://clerk.validexia.org");
+    assertTrue(
+        assertThrows(
+                IllegalStateException.class,
+                () -> ProductionConfigurationValidator.validate(invalid))
+            .getMessage()
+            .contains("CLERK_ISSUER"));
+  }
+
+  @Test
+  void missingJwksAndLocalhostDatabaseDefaultRejected() {
+    MockEnvironment environment = validProduction();
+    environment.setProperty("validexia.clerk.jwks-url", " ");
+    environment.setProperty("spring.datasource.url", "jdbc:postgresql://localhost:5432/validexia");
+    String message =
+        assertThrows(
+                IllegalStateException.class,
+                () -> ProductionConfigurationValidator.validate(environment))
+            .getMessage();
+    assertTrue(message.contains("CLERK_JWKS_URL"));
+    assertTrue(message.contains("DB_URL"));
+  }
+
+  @Test
+  void placeholdersAndWrongRolesRejected() {
+    MockEnvironment environment = validProduction();
+    environment.setProperty("spring.datasource.password", "change-me-please-now");
+    environment.setProperty("spring.datasource.username", "validexia_migrator");
+    environment.setProperty("spring.flyway.user", "validexia_app");
+    String message =
+        assertThrows(
+                IllegalStateException.class,
+                () -> ProductionConfigurationValidator.validate(environment))
+            .getMessage();
+    assertTrue(message.contains("DB_PASSWORD"));
+    assertTrue(message.contains("DB_USER"));
+    assertTrue(message.contains("FLYWAY_USER"));
+  }
+
+  @Test
+  void flywayDisabledAndConditionalFeaturesValidated() {
+    MockEnvironment environment = validProduction();
+    environment.setProperty("spring.flyway.enabled", "false");
+    environment.setProperty("validexia.documents.storage-enabled", "true");
+    environment.setProperty("validexia.ai.enabled", "true");
+    String message =
+        assertThrows(
+                IllegalStateException.class,
+                () -> ProductionConfigurationValidator.validate(environment))
+            .getMessage();
+    assertTrue(message.contains("FLYWAY_ENABLED"));
+    assertTrue(message.contains("VALIDEXIA_DOCUMENTS_STORAGE_BASE_PATH"));
+    assertTrue(message.contains("VALIDEXIA_AI_API_KEY"));
+  }
+
+  @Test
+  void developmentTestDemoAndNoProfileNeedNoProductionSettings() {
+    for (String profile : new String[] {"dev", "development", "test", "demo", "local"}) {
+      MockEnvironment environment = new MockEnvironment();
+      environment.setActiveProfiles(profile);
+      assertDoesNotThrow(() -> ProductionConfigurationValidator.validate(environment));
+    }
+    assertDoesNotThrow(() -> ProductionConfigurationValidator.validate(new MockEnvironment()));
+  }
+
+  @Test
+  void unknownOrMixedProfilesFailClosed() {
+    MockEnvironment misspelled = validProduction();
+    misspelled.setActiveProfiles("prdo");
+    assertTrue(
+        assertThrows(
+                IllegalStateException.class,
+                () -> ProductionConfigurationValidator.validate(misspelled))
+            .getMessage()
+            .contains("spring.profiles.active"));
+
+    MockEnvironment mixed = validProduction();
+    mixed.setActiveProfiles("prod", "dev");
+    assertThrows(
+        IllegalStateException.class, () -> ProductionConfigurationValidator.validate(mixed));
+  }
+
+  @Test
+  void errorsNameKeysWithoutLeakingValues() {
+    MockEnvironment environment = validProduction();
+    String distinctivePassword = "distinctive-fake-password-value";
+    environment.setProperty("spring.datasource.password", distinctivePassword);
+    environment.setProperty("validexia.clerk.issuer", "");
+    String message =
+        assertThrows(
+                IllegalStateException.class,
+                () -> ProductionConfigurationValidator.validate(environment))
+            .getMessage();
+    assertTrue(message.contains("CLERK_ISSUER"));
+    assertFalse(message.contains(distinctivePassword));
+    assertFalse(message.contains("sk_live_"));
+    assertFalse(message.contains("whsec_"));
+    assertFalse(message.contains("jdbc:postgresql"));
+  }
+
+  @Test
+  void validatorRunsBeforeContextCreation() throws Exception {
+    ProductionConfigurationValidator validator = new ProductionConfigurationValidator();
+    assertTrue(validator instanceof EnvironmentPostProcessor);
+    assertTrue(validator.getOrder() == Ordered.LOWEST_PRECEDENCE);
+    try (InputStream factories =
+        getClass().getClassLoader().getResourceAsStream("META-INF/spring.factories")) {
+      assertTrue(factories != null);
+      String registration = new String(factories.readAllBytes(), StandardCharsets.UTF_8);
+      assertTrue(registration.contains("EnvironmentPostProcessor"));
+      assertTrue(registration.contains(ProductionConfigurationValidator.class.getName()));
+    }
+    MockEnvironment production = validProduction();
+    production.setProperty("validexia.clerk.issuer", "");
+    assertThrows(
+        IllegalStateException.class, () -> validator.postProcessEnvironment(production, null));
+  }
+}
