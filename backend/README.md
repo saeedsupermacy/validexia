@@ -143,7 +143,8 @@ gradle test
 
 | Method & path | Auth | Purpose |
 | --- | --- | --- |
-| `GET /api/v1/health` | public | `{status, version}` |
+| `GET /api/v1/health` / `GET /api/v1/health/live` | public | Liveness: `{status}` only, no dependency checks |
+| `GET /api/v1/health/ready` | public | Readiness: `{status, components}` (database/migrations/auth/storage), 503 when not ready |
 | `GET /api/v1/session` | Clerk token | Caller identity + memberships (+ active tenant if selected) |
 | `POST /api/v1/session/active-tenant` | Clerk token | Validate/select the active tenant (audited) |
 | `POST /api/v1/auth/logout` | Clerk token | Denylist the session locally + revoke at Clerk |
