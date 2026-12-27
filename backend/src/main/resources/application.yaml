@@ -41,6 +41,12 @@ server:
 
 validexia:
   version: 0.1.0
+  cors:
+    # M3.35 exact-origin CORS allowlist, comma-separated (scheme://host[:port]). Empty (default)
+    # allows no cross-origin browser access: same-origin/proxy deployments and the demo are
+    # unchanged. Wildcards are rejected at startup in every profile; http is localhost-only for
+    # development, and prod/staging additionally require https non-local origins (M3.34 validator).
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:}
   clerk:
     issuer: ${CLERK_ISSUER:}
     jwks-url: ${CLERK_JWKS_URL:}

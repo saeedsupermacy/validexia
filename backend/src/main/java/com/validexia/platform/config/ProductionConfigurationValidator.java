@@ -113,6 +113,7 @@ public class ProductionConfigurationValidator implements EnvironmentPostProcesso
     requireDatabase(environment, violations);
     requireFlyway(environment, violations);
     requireServerPort(environment, violations);
+    requireCorsOrigins(environment, violations);
     requireConditionalFeatures(environment, violations);
 
     if (!violations.isEmpty()) {
@@ -318,6 +319,34 @@ public class ProductionConfigurationValidator implements EnvironmentPostProcesso
       }
     } catch (NumberFormatException e) {
       violations.add("server.port: must be a valid port number");
+    }
+  }
+
+  /**
+   * M3.35: CORS origins are optional (empty means no cross-origin browser access, the safe
+   * default), but every configured origin must be an exact https origin on a non-local host under
+   * prod/staging. Wildcards, paths and http/localhost development origins refuse startup here,
+   * before the context exists; {@link CorsProperties} enforces the format rules in every profile.
+   */
+  private static void requireCorsOrigins(Environment environment, List<String> violations) {
+    String raw = value(environment, "validexia.cors.allowed-origins");
+    if (raw.isEmpty()) {
+      return;
+    }
+    List<String> origins;
+    try {
+      origins = CorsProperties.parseOrigins(raw);
+    } catch (IllegalArgumentException e) {
+      violations.add(e.getMessage());
+      return;
+    }
+    for (String origin : origins) {
+      URI uri = URI.create(origin);
+      if (!"https".equals(uri.getScheme()) || isLocalHost(uri.getHost())) {
+        violations.add(
+            "CORS_ALLOWED_ORIGINS: every origin must be https on a non-local host in production");
+        return;
+      }
     }
   }
 
