@@ -56,6 +56,7 @@ class TenantAuthorizationAssuranceTest {
           "audit_encode_text",
           "audit_event_hash",
           "audit_events_chain_trigger",
+          "bootstrap_tenant",
           "check_session_revoked",
           "claim_resync",
           "find_user_by_subject",
