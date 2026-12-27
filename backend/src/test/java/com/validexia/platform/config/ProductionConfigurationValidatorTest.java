@@ -175,6 +175,44 @@ class ProductionConfigurationValidatorTest {
   }
 
   @Test
+  void corsOriginsOptionalButStrictInProduction() {
+    // Empty (default) and exact https origins pass: no cross-origin, or allowlisted frontend.
+    assertDoesNotThrow(() -> ProductionConfigurationValidator.validate(validProduction()));
+    MockEnvironment allowed = validProduction();
+    allowed.setProperty(
+        "validexia.cors.allowed-origins",
+        "https://app.validexia.org, https://admin.validexia.org:8443");
+    assertDoesNotThrow(() -> ProductionConfigurationValidator.validate(allowed));
+
+    for (String invalid :
+        java.util.List.of(
+            "*",
+            "https://*.validexia.org",
+            "http://app.validexia.org",
+            "http://localhost:5173",
+            "https://localhost:8443",
+            "https://app.validexia.org/path",
+            "not-an-origin")) {
+      MockEnvironment environment = validProduction();
+      environment.setProperty("validexia.cors.allowed-origins", invalid);
+      String message =
+          assertThrows(
+                  IllegalStateException.class,
+                  () -> ProductionConfigurationValidator.validate(environment),
+                  invalid)
+              .getMessage();
+      assertTrue(message.contains("CORS_ALLOWED_ORIGINS"), invalid);
+    }
+
+    // Staging is production-like for CORS too: localhost development origins refuse startup.
+    MockEnvironment staging = validProduction();
+    staging.setActiveProfiles("staging");
+    staging.setProperty("validexia.cors.allowed-origins", "http://localhost:5173");
+    assertThrows(
+        IllegalStateException.class, () -> ProductionConfigurationValidator.validate(staging));
+  }
+
+  @Test
   void validatorRunsBeforeContextCreation() throws Exception {
     ProductionConfigurationValidator validator = new ProductionConfigurationValidator();
     assertTrue(validator instanceof EnvironmentPostProcessor);
