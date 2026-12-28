@@ -23,7 +23,7 @@
 # Gradle 9.1.0 matches CI (.github/workflows/backend-ci.yml). The gradlew
 # scripts are not committed to this repository, so the build uses the
 # Gradle distribution from the base image, exactly like CI does.
-FROM gradle:9.1.0-jdk21@sha256:db12d4789367d4676ef3d8aa672685e0e451705776b53f7d81c953fba3b1d55b AS build
+FROM gradle:9.9.4-jdk21@sha256:19299915aea1616dbc8d366516f60ca5f7c0d6f150b36146c9ba00bb801e2ed2 AS build
 WORKDIR /workspace
 
 # Resolve dependencies first so source-only changes reuse the layer cache.
