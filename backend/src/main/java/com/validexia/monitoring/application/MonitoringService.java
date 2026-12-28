@@ -800,6 +800,11 @@ public class MonitoringService {
         if (message.contains("self-decision")) {
           return ApiException.forbidden("SELF_DECISION_NOT_ALLOWED", message);
         }
+        if (message.contains("reassign first")
+            || message.contains("terminal state")
+            || message.contains("the tenant is not active")) {
+          return ApiException.validation(message);
+        }
         if (message.contains("actor context mismatch")
             || message.contains("not an active member")
             || message.contains("only a manager")
