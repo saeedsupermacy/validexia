@@ -292,4 +292,43 @@ class DeploymentIntegrationTest {
           .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
     }
   }
+
+  @Test
+  void openApiUiIsGoneAndSecurityHeadersCoverEveryResponseKind() throws Exception {
+    // M3.49 F-01: springdoc was removed (unused, but it served the full API schema
+    // unauthenticated). Both paths must now be plain 404s with no token involved.
+    mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isNotFound());
+    mvc.perform(get("/swagger-ui.html")).andExpect(status().isNotFound());
+    mvc.perform(get("/v3/api-docs")).andExpect(status().isNotFound());
+
+    // M3.49 F-03: headers on a public probe, a CORS preflight (answered before auth) and an
+    // authentication failure alike.
+    mvc.perform(get("/api/v1/health/live"))
+        .andExpect(status().isOk())
+        .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+        .andExpect(header().string("X-Frame-Options", "DENY"))
+        .andExpect(header().string("Referrer-Policy", "no-referrer"))
+        .andExpect(header().exists("Permissions-Policy"))
+        .andExpect(header().exists("Content-Security-Policy"))
+        .andExpect(header().doesNotExist("Strict-Transport-Security"));
+    mvc.perform(
+            options("/api/v1/vendors")
+                .header("Origin", APP_ORIGIN)
+                .header("Access-Control-Request-Method", "POST")
+                .header(
+                    "Access-Control-Request-Headers", "authorization, content-type, x-tenant-id"))
+        .andExpect(status().isOk())
+        .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+        .andExpect(header().string("X-Frame-Options", "DENY"));
+    mvc.perform(get("/api/v1/session"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+        .andExpect(header().string("Referrer-Policy", "no-referrer"));
+
+    // HSTS appears only when the request arrived over HTTPS (platform proxy header here).
+    mvc.perform(get("/api/v1/health/live").header("X-Forwarded-Proto", "https"))
+        .andExpect(status().isOk())
+        .andExpect(
+            header().string("Strict-Transport-Security", "max-age=31536000; includeSubDomains"));
+  }
 }
