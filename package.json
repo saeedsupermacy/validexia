@@ -13,7 +13,7 @@
     "@clerk/clerk-react": "^5.61.3",
     "clsx": "^2.1.1",
     "echarts": "^6.1.0",
-    "echarts-for-react": "^3.0.6",
+    "echarts-for-react": "^3.1.0",
     "lucide-react": "^1.52.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
