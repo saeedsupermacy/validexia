@@ -114,6 +114,7 @@ public class ProductionConfigurationValidator implements EnvironmentPostProcesso
     requireFlyway(environment, violations);
     requireServerPort(environment, violations);
     requireCorsOrigins(environment, violations);
+    requireRateLimiting(environment, violations);
     requireConditionalFeatures(environment, violations);
 
     if (!violations.isEmpty()) {
@@ -347,6 +348,15 @@ public class ProductionConfigurationValidator implements EnvironmentPostProcesso
             "CORS_ALLOWED_ORIGINS: every origin must be https on a non-local host in production");
         return;
       }
+    }
+  }
+
+  private static void requireRateLimiting(Environment environment, List<String> violations) {
+    // M3.50 (F-02): production must not run with rate limiting switched off. Numeric bounds are
+    // enforced by RateLimitProperties at bind time; this check runs earlier and covers the flag.
+    Boolean enabled = environment.getProperty("validexia.rate-limit.enabled", Boolean.class, true);
+    if (!Boolean.TRUE.equals(enabled)) {
+      violations.add("VALIDEXIA_RATE_LIMIT_ENABLED: rate limiting must stay enabled in production");
     }
   }
 

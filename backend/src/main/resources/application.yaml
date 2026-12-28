@@ -57,6 +57,23 @@ validexia:
     # unchanged. Wildcards are rejected at startup in every profile; http is localhost-only for
     # development, and prod/staging additionally require https non-local origins (M3.34 validator).
     allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+  rate-limit:
+    # M3.50 (finding F-02) in-process token-bucket rate limiting. Each value is both the burst
+    # capacity and the sustained refill per minute. Defaults are generous for general traffic and
+    # strict for expensive categories; prod/staging refuse enabled=false (M3.34 validator).
+    # trust-forwarded-for: enable ONLY behind a platform proxy that overwrites X-Forwarded-For,
+    # otherwise clients can spoof it to rotate per-IP identities. Single-instance limitation and
+    # the distributed follow-up are documented in docs/security/M3.50-rate-limiting.md.
+    enabled: ${VALIDEXIA_RATE_LIMIT_ENABLED:true}
+    trust-forwarded-for: ${VALIDEXIA_RATE_LIMIT_TRUST_FORWARDED_FOR:false}
+    max-buckets: ${VALIDEXIA_RATE_LIMIT_MAX_BUCKETS:50000}
+    ip-per-minute: ${VALIDEXIA_RATE_LIMIT_IP_PER_MINUTE:1200}
+    webhook-per-minute: ${VALIDEXIA_RATE_LIMIT_WEBHOOK_PER_MINUTE:120}
+    authenticated-per-minute: ${VALIDEXIA_RATE_LIMIT_AUTHENTICATED_PER_MINUTE:600}
+    upload-per-minute: ${VALIDEXIA_RATE_LIMIT_UPLOAD_PER_MINUTE:30}
+    export-per-minute: ${VALIDEXIA_RATE_LIMIT_EXPORT_PER_MINUTE:60}
+    ai-per-minute: ${VALIDEXIA_RATE_LIMIT_AI_PER_MINUTE:20}
+    invitation-per-minute: ${VALIDEXIA_RATE_LIMIT_INVITATION_PER_MINUTE:30}
   clerk:
     issuer: ${CLERK_ISSUER:}
     jwks-url: ${CLERK_JWKS_URL:}
