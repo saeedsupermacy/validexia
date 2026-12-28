@@ -1,7 +1,5 @@
 package com.validexia.identity.application;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.validexia.audit.AuditService;
 import com.validexia.identity.infrastructure.DirectoryRepository;
 import com.validexia.identity.infrastructure.DirectoryRepository.AcceptView;
@@ -22,6 +20,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Tenant member invitations (M3.42): an active tenant owner invites an exact Clerk subject; only an
@@ -194,7 +194,7 @@ public class InvitationService {
   private String writeJson(Map<String, Object> details) {
     try {
       return json.writeValueAsString(details);
-    } catch (JsonProcessingException e) {
+    } catch (JacksonException e) {
       throw new IllegalStateException("audit details are not serializable", e);
     }
   }
