@@ -98,6 +98,128 @@ public class DirectoryRepository {
         .orElseThrow(() -> new IllegalStateException("bootstrap_tenant returned no row"));
   }
 
+  /**
+   * One tenant member invitation row (V38). {@code state} is derived in the database so a pending
+   * row past expiry reads EXPIRED. {@code supersededExpiredId} / {@code transitionedTo} tell the
+   * service which audit event(s) the transition requires; they are not API fields.
+   */
+  public record InvitationView(
+      UUID invitationId,
+      UUID tenantId,
+      String inviteeSubject,
+      String role,
+      String state,
+      Instant createdAt,
+      Instant expiresAt,
+      @Nullable UUID supersededExpiredId,
+      @Nullable String transitionedTo) {}
+
+  /** Result of the V38 accept function; {@code newlyCreated} false means membership pre-existed. */
+  public record AcceptView(
+      UUID invitationId, UUID tenantId, String membershipRole, boolean newlyCreated) {}
+
+  private static InvitationView mapInvitation(java.sql.ResultSet rs, boolean withSuperseded)
+      throws java.sql.SQLException {
+    return new InvitationView(
+        rs.getObject("invitation_id", UUID.class),
+        rs.getObject("tenant_id", UUID.class),
+        rs.getString("invitee_subject"),
+        rs.getString("invitation_role"),
+        rs.getString("invitation_state"),
+        rs.getObject("created_at", OffsetDateTime.class).toInstant(),
+        rs.getObject("expires_at", OffsetDateTime.class).toInstant(),
+        withSuperseded ? rs.getObject("superseded_expired_id", UUID.class) : null,
+        null);
+  }
+
+  /** Creates a member invitation; the database enforces active-owner and lifecycle rules. */
+  public InvitationView createInvitation(
+      String actorSubject, UUID tenantId, String inviteeSubject) {
+    List<InvitationView> rows =
+        jdbc.query(
+            "SELECT invitation_id, tenant_id, invitee_subject, invitation_role, invitation_state,"
+                + " created_at, expires_at, superseded_expired_id"
+                + " FROM public.create_tenant_member_invitation(?, ?, ?)",
+            (rs, rowNum) -> mapInvitation(rs, true),
+            actorSubject,
+            tenantId,
+            inviteeSubject);
+    return rows.stream()
+        .findFirst()
+        .orElseThrow(() -> new IllegalStateException("create invitation returned no row"));
+  }
+
+  /** Lists a tenant's invitations; owner-only is enforced in the database function. */
+  public List<InvitationView> listInvitations(String actorSubject, UUID tenantId) {
+    return jdbc.query(
+        "SELECT invitation_id, tenant_id, invitee_subject, invitation_role, invitation_state,"
+            + " created_at, expires_at FROM public.list_tenant_member_invitations(?, ?)",
+        (rs, rowNum) -> mapInvitation(rs, false),
+        actorSubject,
+        tenantId);
+  }
+
+  /** Revokes (or expires, if past expiry) a pending invitation; owner-only in the database. */
+  public InvitationView revokeInvitation(String actorSubject, UUID tenantId, UUID invitationId) {
+    List<InvitationView> rows =
+        jdbc.query(
+            "SELECT invitation_id, tenant_id, invitee_subject, invitation_role, invitation_state,"
+                + " created_at, expires_at, transitioned_to"
+                + " FROM public.revoke_tenant_member_invitation(?, ?, ?)",
+            (rs, rowNum) -> {
+              InvitationView base = mapInvitation(rs, false);
+              return new InvitationView(
+                  base.invitationId(),
+                  base.tenantId(),
+                  base.inviteeSubject(),
+                  base.role(),
+                  base.state(),
+                  base.createdAt(),
+                  base.expiresAt(),
+                  null,
+                  rs.getString("transitioned_to"));
+            },
+            actorSubject,
+            tenantId,
+            invitationId);
+    return rows.stream()
+        .findFirst()
+        .orElseThrow(() -> new IllegalStateException("revoke invitation returned no row"));
+  }
+
+  /**
+   * Resolves an invitation's tenant for the exact invited subject only (empty for anyone else), so
+   * the service can establish tenant context before the accept transaction.
+   */
+  public Optional<UUID> resolveInvitationTenant(String subject, UUID invitationId) {
+    List<UUID> rows =
+        jdbc.query(
+            "SELECT public.resolve_tenant_member_invitation(?, ?) AS tenant_id",
+            (rs, rowNum) -> rs.getObject("tenant_id", UUID.class),
+            subject,
+            invitationId);
+    return rows.stream().filter(java.util.Objects::nonNull).findFirst();
+  }
+
+  /** Accepts an invitation as the exact authenticated subject; database-enforced lifecycle. */
+  public AcceptView acceptInvitation(String subject, UUID invitationId) {
+    List<AcceptView> rows =
+        jdbc.query(
+            "SELECT invitation_id, tenant_id, membership_role, newly_created"
+                + " FROM public.accept_tenant_member_invitation(?, ?)",
+            (rs, rowNum) ->
+                new AcceptView(
+                    rs.getObject("invitation_id", UUID.class),
+                    rs.getObject("tenant_id", UUID.class),
+                    rs.getString("membership_role"),
+                    rs.getBoolean("newly_created")),
+            subject,
+            invitationId);
+    return rows.stream()
+        .findFirst()
+        .orElseThrow(() -> new IllegalStateException("accept invitation returned no row"));
+  }
+
   /** Idempotent lazy provisioning. Never modifies status or flags. */
   public UUID provisionUser(String subject, @Nullable String email, @Nullable String displayName) {
     return jdbc.queryForObject(
