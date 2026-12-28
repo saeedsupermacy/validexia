@@ -67,6 +67,8 @@ class TenantAuthorizationAssuranceTest {
           "purge_expired_security_rows",
           "record_session_revocation",
           "record_webhook_event",
+          "resolve_tenant_member_invitation",
+          "tenant_member_invitation_guard",
           "scenario_decision_history_append_only_guard",
           "scenario_decision_packages_immutable_guard",
           "scenario_execution_history_append_only_guard",
@@ -166,14 +168,17 @@ class TenantAuthorizationAssuranceTest {
               table);
       assertEquals(Boolean.FALSE, any, "app must hold zero privileges on " + table);
     }
-    // Every policy on a tenant table must key on app.tenant_id (audit_owner_all is the owner-only
-    // ALL policy; the owner role is NOLOGIN and unreachable except through definer functions).
+    // Every policy on a tenant table must key on app.tenant_id (audit_owner_all and
+    // tenant_member_invitations_owner_all are owner-only ALL policies; the owner roles are
+    // NOLOGIN and unreachable except through definer functions, which enforce their own
+    // actor/subject/tenant-context checks — M3.42 resolve must read before context exists).
     // USING and WITH CHECK are checked individually (M3.25): a policy keyed on only one side
     // would leave reads or writes unscoped.
     Integer unkeyed =
         admin.queryForObject(
             "SELECT count(*) FROM pg_policies WHERE schemaname = 'public'"
-                + " AND tablename <> 'rls_probe' AND policyname <> 'audit_owner_all'"
+                + " AND tablename <> 'rls_probe'"
+                + " AND policyname NOT IN ('audit_owner_all', 'tenant_member_invitations_owner_all')"
                 + " AND ((qual IS NOT NULL AND qual NOT LIKE '%app.tenant_id%')"
                 + "   OR (with_check IS NOT NULL AND with_check NOT LIKE '%app.tenant_id%'))",
             Integer.class);
@@ -355,6 +360,7 @@ class TenantAuthorizationAssuranceTest {
             "scenario_execution_history_append_only_guard",
             "scenario_execution_instructions_guard",
             "scenario_execution_plans_guard",
+            "tenant_member_invitation_guard",
             "vendor_control_append_only_guard",
             "vendor_risk_input_append_only_guard",
             "vendor_risk_input_value_guard"),
