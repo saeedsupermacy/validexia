@@ -1,5 +1,6 @@
 package com.validexia.platform.config;
 
+import com.validexia.platform.security.TokenBucketRateLimiter;
 import com.validexia.platform.tenancy.TenantTransactionManager;
 import java.time.Clock;
 import javax.sql.DataSource;
@@ -25,5 +26,12 @@ public class PlatformConfig {
   @Bean
   public Clock clock() {
     return Clock.systemUTC();
+  }
+
+  /** M3.50 (F-02): the shared in-process token-bucket limiter behind both rate-limit filters. */
+  @Bean
+  public TokenBucketRateLimiter tokenBucketRateLimiter(
+      Clock clock, RateLimitProperties properties) {
+    return new TokenBucketRateLimiter(clock, properties.maxBuckets());
   }
 }

@@ -282,4 +282,23 @@ class ProductionConfigurationValidatorTest {
             .getMessage()
             .contains("VALIDEXIA_DOCUMENTS_STORAGE_ADAPTER"));
   }
+
+  @Test
+  void productionRefusesDisabledRateLimiting() {
+    MockEnvironment disabled = validProduction();
+    disabled.setProperty("validexia.rate-limit.enabled", "false");
+    assertTrue(
+        assertThrows(
+                IllegalStateException.class,
+                () -> ProductionConfigurationValidator.validate(disabled))
+            .getMessage()
+            .contains("VALIDEXIA_RATE_LIMIT_ENABLED"));
+
+    MockEnvironment staging = validProduction();
+    staging.setActiveProfiles("staging");
+    staging.setProperty("validexia.clerk.secret-key", "sk_test_" + "a".repeat(32));
+    staging.setProperty("validexia.rate-limit.enabled", "false");
+    assertThrows(
+        IllegalStateException.class, () -> ProductionConfigurationValidator.validate(staging));
+  }
 }
