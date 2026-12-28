@@ -20,7 +20,7 @@ repositories {
 // plugin) because the ltgt Gradle plugin has no release verified against this
 // matrix; the wiring below is the documented manual setup, warnings stage only:
 // -XepAllErrorsAsWarnings means no check can fail the build in this mission.
-val errorProneVersion = "2.50.0"
+val errorProneVersion = "2.54.0"
 val nullAwayVersion = "0.14.3"
 
 configurations {
