@@ -118,6 +118,19 @@ public class MonitoringController {
         request.reason());
   }
 
+  /** Resumes a paused record with a reason; next review recomputed from the resume date. */
+  @PostMapping("/{monitoringId}/resume")
+  public MonitoringData.Record resumeRecord(
+      @PathVariable UUID monitoringId, @RequestBody ReasonRequest request) {
+    RequestContext.Context context = RequestContext.require();
+    return monitoring.resumeRecord(
+        requireTenant(context),
+        context.userId(),
+        monitoringId,
+        request.expectedVersion(),
+        request.reason());
+  }
+
   @PostMapping("/{monitoringId}/close")
   public MonitoringData.Record closeRecord(
       @PathVariable UUID monitoringId, @RequestBody ReasonRequest request) {

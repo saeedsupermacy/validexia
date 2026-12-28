@@ -54,8 +54,32 @@ public final class MonitoringData {
       UUID reviewedByUserId,
       Instant reviewedAt) {}
 
-  /** Monitoring detail: record, review history, and related risk events. */
-  public record RecordDetail(Record record, List<Review> reviews, List<RiskEvent> relatedEvents) {}
+  /**
+   * One immutable paused period (V42, M3.46). {@code legacyPause} marks a record paused before V42:
+   * pause fields are honestly null and only the resume/close that ended it is recorded.
+   */
+  public record PausePeriod(
+      UUID id,
+      UUID tenantId,
+      UUID monitoringId,
+      boolean legacyPause,
+      @Nullable Instant pausedAt,
+      @Nullable UUID pausedByUserId,
+      @Nullable String pauseReason,
+      @Nullable Instant resumedAt,
+      @Nullable UUID resumedByUserId,
+      @Nullable String resumeReason,
+      @Nullable Instant closedAt,
+      @Nullable UUID closedByUserId,
+      @Nullable String closeReason,
+      Instant createdAt) {}
+
+  /** Monitoring detail: record, review history, pause history, and related risk events. */
+  public record RecordDetail(
+      Record record,
+      List<Review> reviews,
+      List<PausePeriod> pausePeriods,
+      List<RiskEvent> relatedEvents) {}
 
   /** Portfolio filters for monitoring records; every field optional. */
   public record RecordListQuery(

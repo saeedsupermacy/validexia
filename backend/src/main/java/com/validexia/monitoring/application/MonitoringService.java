@@ -115,6 +115,7 @@ public class MonitoringService {
     return new RecordDetail(
         record,
         call(() -> monitoring.listReviews(tenantId, userId, monitoringId)),
+        call(() -> monitoring.listPausePeriods(tenantId, userId, monitoringId)),
         call(() -> monitoring.listEventsForMonitoring(tenantId, userId, monitoringId)));
   }
 
@@ -268,6 +269,38 @@ public class MonitoringService {
               monitoringId.toString(),
               detailsJson(details));
           return requireRecord(tenantId, userId, monitoringId);
+        });
+  }
+
+  /**
+   * Resumes a paused record (V42, M3.46): reason mandatory, monitoring owner or manager only, and
+   * the database rechecks tenant/owner/target state and recomputes the next review date from the
+   * resume date so paused time never creates an instant overdue. CLOSED never resumes.
+   */
+  public Record resumeRecord(
+      UUID tenantId, UUID userId, UUID monitoringId, int expectedVersion, String reason) {
+    requireReason(reason);
+    return inTransaction(
+        tenantId,
+        userId,
+        () -> {
+          Record before = requireRecord(tenantId, userId, monitoringId);
+          monitoring.resumeRecord(tenantId, userId, monitoringId, expectedVersion, reason.trim());
+          Record after = requireRecord(tenantId, userId, monitoringId);
+          Map<String, Object> details = new LinkedHashMap<>();
+          details.put("previousStatus", before.status());
+          details.put("newStatus", "ACTIVE");
+          details.put("reason", reason.trim());
+          details.put("previousNextReviewAt", before.nextReviewAt().toString());
+          details.put("nextReviewAt", after.nextReviewAt().toString());
+          audit.appendForTenant(
+              tenantId,
+              userId,
+              "MONITORING_RECORD_RESUMED",
+              "monitoring_record",
+              monitoringId.toString(),
+              detailsJson(details));
+          return after;
         });
   }
 
@@ -766,6 +799,11 @@ public class MonitoringService {
         }
         if (message.contains("self-decision")) {
           return ApiException.forbidden("SELF_DECISION_NOT_ALLOWED", message);
+        }
+        if (message.contains("reassign first")
+            || message.contains("terminal state")
+            || message.contains("the tenant is not active")) {
+          return ApiException.validation(message);
         }
         if (message.contains("actor context mismatch")
             || message.contains("not an active member")
