@@ -35,7 +35,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * which document downloads and CSV exports set.
  */
 @Component
-@Order(Ordered.HIGHEST_PRECEDENCE)
+// M3.49: +5 so SecurityHeadersFilter (HIGHEST_PRECEDENCE) wraps preflight responses too;
+// still ahead of ClerkAuthenticationFilter (+10), which preflights must not wait for.
+@Order(Ordered.HIGHEST_PRECEDENCE + 5)
 public class CorsAllowlistFilter extends OncePerRequestFilter {
 
   /** Methods the API maps (GET mappings also answer HEAD in Spring MVC). */

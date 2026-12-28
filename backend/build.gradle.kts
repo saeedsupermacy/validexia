@@ -35,7 +35,15 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation("org.postgresql:postgresql")
-    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.0")
+    // M3.49 (finding F-01): springdoc-openapi was removed. Nothing in the codebase used it (no
+    // annotations, no config), but its auto-configuration served /swagger-ui and /v3/api-docs
+    // unauthenticated — verified live against the pre-fix jar (both 200, full API schema). The
+    // API schema is not published; do not re-add an OpenAPI UI dependency without an
+    // authentication gate and a founder decision. Jackson 2 below was previously only a
+    // transitive dependency of springdoc while application code imports it directly — it is
+    // now declared honestly. (Jackson 3, tools.jackson, arrives with the Boot web stack;
+    // consolidating the two is a separate reviewed slice.)
+    implementation("com.fasterxml.jackson.core:jackson-databind")
     implementation("com.nimbusds:nimbus-jose-jwt:10.0.2")
 
     // PDF text extraction for the documents slice (migration V13): one text record per page, so a
