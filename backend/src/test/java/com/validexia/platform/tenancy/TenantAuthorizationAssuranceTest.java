@@ -211,6 +211,7 @@ class TenantAuthorizationAssuranceTest {
             "validexia_outcome_assessment_owner",
             "validexia_remediation_owner",
             "validexia_reporting_owner",
+            "validexia_risk_acceptance_owner",
             "validexia_scenario_decision_owner",
             "validexia_scenario_execution_owner",
             "validexia_vendors_owner"),
