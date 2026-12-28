@@ -102,3 +102,16 @@ linking, with tenant-safe, auditable link history — see
 association only, not correctness, sufficiency, currency, or confidence.
 **Scoring remains unimplemented:** no formula, weight, numeric mapping,
 confidence value, or score endpoint has been approved or built.
+
+## M3.51 note (2026-12-28)
+
+A complete scoring model is now **proposed** in
+`docs/scoring/M3.51-scoring-model-design.md` (inherent points from the typed
+dimensions, itemized residual with verified-current control credit and capped
+adverse-state add-backs, separate evidence confidence, explicit portfolio-health
+population/coverage, immutable snapshots, on-demand recalculation), with worked
+examples and founder decisions D1–D8 alongside it. **The proposal is not
+approved and not implemented:** no formula, weight, or threshold in it may be
+described as live behavior, and the backend still emits no scores. Implementation
+starts only after founder approval of D1–D8, beginning with a pure calculator
+slice (proposed M3.52).

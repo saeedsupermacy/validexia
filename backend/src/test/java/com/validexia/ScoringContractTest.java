@@ -15,10 +15,10 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
- * M3.27 decision gate: no authoritative vendor/portfolio score exists until the founder approves
- * scoring semantics (see docs/scoring/). This test fails if a score endpoint or score field is
- * introduced ahead of that decision. It deliberately does not forbid the word "score" in prose,
- * disclaimers, or banned-claim key lists.
+ * M3.27/M3.51 decision gate: no authoritative vendor/portfolio score exists until the founder
+ * approves scoring semantics (see docs/scoring/; M3.51 proposes a model, D1-D8 unapproved). This
+ * test fails if a score endpoint or score field is introduced ahead of that decision. It
+ * deliberately does not forbid the word "score" in prose, disclaimers, or banned-claim key lists.
  */
 class ScoringContractTest {
 
@@ -32,7 +32,15 @@ class ScoringContractTest {
           "vendorScore",
           "overallScore",
           "riskLevel",
-          "grade");
+          "grade",
+          "inherentScore",
+          "residualScore",
+          "evidenceConfidence",
+          "confidenceScore",
+          "riskBand",
+          "scoreValue",
+          "controlScore",
+          "portfolioScore");
 
   private static JavaClasses classes;
 
@@ -70,7 +78,11 @@ class ScoringContractTest {
                 raw instanceof String[] array ? List.of(array) : List.of(String.valueOf(raw));
             for (String path : paths) {
               String lower = path.toLowerCase();
-              if (lower.contains("score") || lower.contains("scoring") || lower.contains("grade")) {
+              if (lower.contains("score")
+                  || lower.contains("scoring")
+                  || lower.contains("grade")
+                  || lower.contains("portfolio-health")
+                  || lower.contains("evidence-confidence")) {
                 violations.add(type.getName() + "#" + method.getName() + " -> " + path);
               }
             }
