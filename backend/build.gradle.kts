@@ -44,7 +44,7 @@ dependencies {
     // now declared honestly. (Jackson 3, tools.jackson, arrives with the Boot web stack;
     // consolidating the two is a separate reviewed slice.)
     implementation("com.fasterxml.jackson.core:jackson-databind")
-    implementation("com.nimbusds:nimbus-jose-jwt:10.0.2")
+    implementation("com.nimbusds:nimbus-jose-jwt:10.11.1")
 
     // PDF text extraction for the documents slice (migration V13): one text record per page, so a
     // citation can be pinned to the page it came from. Apache License 2.0.
