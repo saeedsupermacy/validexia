@@ -72,10 +72,21 @@ CREATE INDEX tenant_member_invitations_subject_idx
 ALTER TABLE public.tenant_member_invitations OWNER TO validexia_directory_owner;
 ALTER TABLE public.tenant_member_invitations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.tenant_member_invitations FORCE ROW LEVEL SECURITY;
-CREATE POLICY tenant_member_invitations_owner_tenant
+CREATE POLICY tenant_member_invitations_app_tenant
     ON public.tenant_member_invitations
+    FOR ALL TO validexia_app
     USING (tenant_id::text = pg_catalog.current_setting('app.tenant_id', true))
     WITH CHECK (tenant_id::text = pg_catalog.current_setting('app.tenant_id', true));
+-- The directory owner reaches rows only through the definer functions
+-- below (the audit_owner_all precedent): FORCE RLS would otherwise hide
+-- the row from the context-free resolve function, which must find the
+-- invitation's tenant before any tenant context can exist. The app role
+-- holds no direct table privileges, and every function enforces its own
+-- actor/subject/tenant-context checks.
+CREATE POLICY tenant_member_invitations_owner_all
+    ON public.tenant_member_invitations
+    FOR ALL TO validexia_directory_owner
+    USING (true) WITH CHECK (true);
 
 -- Terminal rows are immutable and identity fields never change; the only
 -- permitted mutation is PENDING -> ACCEPTED/REVOKED/EXPIRED with its
