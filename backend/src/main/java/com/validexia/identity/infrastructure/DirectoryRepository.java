@@ -220,6 +220,135 @@ public class DirectoryRepository {
         .orElseThrow(() -> new IllegalStateException("accept invitation returned no row"));
   }
 
+  /**
+   * One tenant membership row for owner administration (V39). Minimal directory exposure: ids,
+   * subject, role, status, joined time — never email or profile data.
+   */
+  public record MemberView(
+      UUID membershipId,
+      UUID userId,
+      String subject,
+      String role,
+      String status,
+      Instant joinedAt,
+      boolean self,
+      boolean bootstrapOwner) {}
+
+  /** Result of a V39 role/status mutation; {@code changed} false means idempotent no-op. */
+  public record MemberChangeView(
+      UUID membershipId,
+      UUID userId,
+      String subject,
+      String previousRole,
+      String role,
+      String previousStatus,
+      String status,
+      boolean changed) {}
+
+  /** Result of a V39 removal: previous state plus pending invitations revoked with it. */
+  public record MemberRemovalView(
+      UUID membershipId,
+      UUID userId,
+      String subject,
+      String previousRole,
+      String previousStatus,
+      int revokedPendingInvitations) {}
+
+  /** Lists a tenant's members; active-owner-only is enforced in the database function. */
+  public List<MemberView> listMembers(String actorSubject, UUID tenantId) {
+    return jdbc.query(
+        "SELECT membership_id, user_id, subject, membership_role, membership_status, joined_at,"
+            + " is_self, is_bootstrap_owner FROM public.list_tenant_members(?, ?)",
+        (rs, rowNum) ->
+            new MemberView(
+                rs.getObject("membership_id", UUID.class),
+                rs.getObject("user_id", UUID.class),
+                rs.getString("subject"),
+                rs.getString("membership_role"),
+                rs.getString("membership_status"),
+                rs.getObject("joined_at", OffsetDateTime.class).toInstant(),
+                rs.getBoolean("is_self"),
+                rs.getBoolean("is_bootstrap_owner")),
+        actorSubject,
+        tenantId);
+  }
+
+  /** Changes a member's role; self/last-owner safeguards are enforced in the database. */
+  public MemberChangeView changeMemberRole(
+      String actorSubject, UUID tenantId, UUID membershipId, String newRole) {
+    List<MemberChangeView> rows =
+        jdbc.query(
+            "SELECT membership_id, user_id, subject, previous_role, membership_role,"
+                + " membership_status, changed"
+                + " FROM public.change_tenant_member_role(?, ?, ?, ?)",
+            (rs, rowNum) ->
+                new MemberChangeView(
+                    rs.getObject("membership_id", UUID.class),
+                    rs.getObject("user_id", UUID.class),
+                    rs.getString("subject"),
+                    rs.getString("previous_role"),
+                    rs.getString("membership_role"),
+                    rs.getString("membership_status"),
+                    rs.getString("membership_status"),
+                    rs.getBoolean("changed")),
+            actorSubject,
+            tenantId,
+            membershipId,
+            newRole);
+    return rows.stream()
+        .findFirst()
+        .orElseThrow(() -> new IllegalStateException("change member role returned no row"));
+  }
+
+  /** Suspends or reactivates a member; safeguards are enforced in the database. */
+  public MemberChangeView setMemberStatus(
+      String actorSubject, UUID tenantId, UUID membershipId, String newStatus) {
+    List<MemberChangeView> rows =
+        jdbc.query(
+            "SELECT membership_id, user_id, subject, membership_role, previous_status,"
+                + " membership_status, changed"
+                + " FROM public.set_tenant_member_status(?, ?, ?, ?)",
+            (rs, rowNum) ->
+                new MemberChangeView(
+                    rs.getObject("membership_id", UUID.class),
+                    rs.getObject("user_id", UUID.class),
+                    rs.getString("subject"),
+                    rs.getString("membership_role"),
+                    rs.getString("membership_role"),
+                    rs.getString("previous_status"),
+                    rs.getString("membership_status"),
+                    rs.getBoolean("changed")),
+            actorSubject,
+            tenantId,
+            membershipId,
+            newStatus);
+    return rows.stream()
+        .findFirst()
+        .orElseThrow(() -> new IllegalStateException("set member status returned no row"));
+  }
+
+  /** Removes a membership; pending invitations for the subject are revoked with it (V39). */
+  public MemberRemovalView removeMember(String actorSubject, UUID tenantId, UUID membershipId) {
+    List<MemberRemovalView> rows =
+        jdbc.query(
+            "SELECT membership_id, user_id, subject, previous_role, previous_status,"
+                + " revoked_pending_invitations FROM public.remove_tenant_member(?, ?, ?)",
+            (rs, rowNum) ->
+                new MemberRemovalView(
+                    rs.getObject("membership_id", UUID.class),
+                    rs.getObject("user_id", UUID.class),
+                    rs.getString("subject"),
+                    rs.getString("previous_role"),
+                    rs.getString("previous_status"),
+                    rs.getInt("revoked_pending_invitations")),
+            actorSubject,
+            tenantId,
+            membershipId);
+    return rows.stream()
+        .findFirst()
+        .orElseThrow(() -> new IllegalStateException("remove member returned no row"));
+  }
+
   /** Idempotent lazy provisioning. Never modifies status or flags. */
   public UUID provisionUser(String subject, @Nullable String email, @Nullable String displayName) {
     return jdbc.queryForObject(
