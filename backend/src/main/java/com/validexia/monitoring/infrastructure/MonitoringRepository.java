@@ -2,6 +2,7 @@ package com.validexia.monitoring.infrastructure;
 
 import com.validexia.monitoring.application.MonitoringData.Decision;
 import com.validexia.monitoring.application.MonitoringData.EventListQuery;
+import com.validexia.monitoring.application.MonitoringData.PausePeriod;
 import com.validexia.monitoring.application.MonitoringData.Record;
 import com.validexia.monitoring.application.MonitoringData.RecordListQuery;
 import com.validexia.monitoring.application.MonitoringData.Review;
@@ -144,6 +145,37 @@ public class MonitoringRepository {
                     expectedVersion,
                     reason,
                     userId)));
+  }
+
+  public boolean resumeRecord(
+      UUID tenantId, UUID userId, UUID monitoringId, int expectedVersion, String reason) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            Boolean.TRUE.equals(
+                jdbc.queryForObject(
+                    "SELECT public.resume_monitoring_record(?, ?, ?, ?, ?)",
+                    Boolean.class,
+                    tenantId,
+                    monitoringId,
+                    expectedVersion,
+                    reason,
+                    userId)));
+  }
+
+  public List<PausePeriod> listPausePeriods(UUID tenantId, UUID userId, UUID monitoringId) {
+    return inTenant(
+        tenantId,
+        userId,
+        () ->
+            jdbc.query(
+                "SELECT * FROM public.list_monitoring_pause_periods(?, ?, ?, ?)",
+                MonitoringRepository::mapPausePeriod,
+                tenantId,
+                monitoringId,
+                500,
+                0));
   }
 
   public boolean closeRecord(
@@ -468,6 +500,24 @@ public class MonitoringRepository {
         rs.getLong("evidence_count"),
         toInstant(rs.getObject("created_at", OffsetDateTime.class)),
         toInstant(rs.getObject("updated_at", OffsetDateTime.class)));
+  }
+
+  private static PausePeriod mapPausePeriod(ResultSet rs, int row) throws SQLException {
+    return new PausePeriod(
+        rs.getObject("id", UUID.class),
+        rs.getObject("tenant_id", UUID.class),
+        rs.getObject("monitoring_id", UUID.class),
+        rs.getBoolean("legacy_pause"),
+        toInstant(rs.getObject("paused_at", OffsetDateTime.class)),
+        rs.getObject("paused_by_user_id", UUID.class),
+        rs.getString("pause_reason"),
+        toInstant(rs.getObject("resumed_at", OffsetDateTime.class)),
+        rs.getObject("resumed_by_user_id", UUID.class),
+        rs.getString("resume_reason"),
+        toInstant(rs.getObject("closed_at", OffsetDateTime.class)),
+        rs.getObject("closed_by_user_id", UUID.class),
+        rs.getString("close_reason"),
+        toInstant(rs.getObject("created_at", OffsetDateTime.class)));
   }
 
   private static Review mapReview(ResultSet rs, int row) throws SQLException {

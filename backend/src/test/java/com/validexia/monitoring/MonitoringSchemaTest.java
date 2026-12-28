@@ -12,11 +12,11 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * V26 schema shape: the four monitoring tables exist under the monitoring owner role with row-level
- * security enabled AND forced, the nineteen application functions are SECURITY DEFINER with a
- * pinned search_path owned by that role, neither PUBLIC nor the application role holds direct table
- * access, the one-active-record partial unique indexes and the source-event-key unique index exist,
- * and the evidence target check includes RISK_EVENT and MONITORING_RECORD.
+ * V26+V42 schema shape: the five monitoring tables exist under the monitoring owner role with
+ * row-level security enabled AND forced, the twenty-one application functions are SECURITY DEFINER
+ * with a pinned search_path owned by that role, neither PUBLIC nor the application role holds
+ * direct table access, the one-active-record partial unique indexes and the source-event-key unique
+ * index exist, and the evidence target check includes RISK_EVENT and MONITORING_RECORD.
  */
 class MonitoringSchemaTest {
 
@@ -24,7 +24,8 @@ class MonitoringSchemaTest {
   private static final String APP = "validexia_app";
 
   private static final String TABLES =
-      "('monitoring_records', 'monitoring_reviews', 'risk_events', 'risk_event_decisions')";
+      "('monitoring_records', 'monitoring_reviews', 'risk_events', 'risk_event_decisions',"
+          + " 'monitoring_pause_periods')";
 
   private static final String APP_FUNCTIONS =
       "('list_monitoring_records', 'get_monitoring_record', 'create_monitoring_record',"
@@ -32,7 +33,8 @@ class MonitoringSchemaTest {
           + " 'list_monitoring_reviews', 'create_monitoring_review', 'list_risk_events',"
           + " 'get_risk_event', 'list_risk_events_for_monitoring', 'create_manual_risk_event',"
           + " 'update_risk_event', 'assign_risk_event', 'triage_risk_event', 'submit_risk_event',"
-          + " 'decide_risk_event', 'list_risk_event_decisions', 'record_system_risk_event')";
+          + " 'decide_risk_event', 'list_risk_event_decisions', 'record_system_risk_event',"
+          + " 'resume_monitoring_record', 'list_monitoring_pause_periods')";
 
   private final JdbcTemplate app = TestDatabase.appJdbc();
   private final JdbcTemplate admin = TestDatabase.adminJdbc();
@@ -49,7 +51,7 @@ class MonitoringSchemaTest {
                 + OWNER
                 + "'",
             Integer.class);
-    assertEquals(4, count);
+    assertEquals(5, count);
   }
 
   @Test
@@ -71,7 +73,11 @@ class MonitoringSchemaTest {
   void appRoleHasNoDirectTableAccess() {
     for (String table :
         List.of(
-            "monitoring_records", "monitoring_reviews", "risk_events", "risk_event_decisions")) {
+            "monitoring_records",
+            "monitoring_reviews",
+            "risk_events",
+            "risk_event_decisions",
+            "monitoring_pause_periods")) {
       assertThrows(
           DataAccessException.class,
           () -> app.queryForObject("SELECT count(*) FROM public." + table, Integer.class),
@@ -109,7 +115,7 @@ class MonitoringSchemaTest {
                 + OWNER
                 + "'",
             Integer.class);
-    assertEquals(19, count);
+    assertEquals(21, count);
 
     List<String> offenders =
         admin.queryForList(
@@ -155,7 +161,7 @@ class MonitoringSchemaTest {
             "SELECT tablename, policyname, cmd, qual, with_check FROM pg_policies"
                 + " WHERE schemaname = 'public' AND tablename IN "
                 + TABLES);
-    assertEquals(4, policies.size());
+    assertEquals(5, policies.size());
     for (Map<String, Object> policy : policies) {
       String table = (String) policy.get("tablename");
       assertEquals(table + "_owner_tenant", policy.get("policyname"));
