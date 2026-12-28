@@ -1,0 +1,26 @@
+# M3.52 (finding F-06): automated dependency update PRs, zero-spend.
+# Dependabot raises version-bump PRs; it does not merge anything. Every bump
+# still goes through CI and review. Security updates use GitHub's advisory
+# database; no external service or API key is involved.
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /backend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: docker
+    directory: /backend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5

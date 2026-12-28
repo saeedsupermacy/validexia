@@ -1,0 +1,55 @@
+name: Supply Chain
+
+# M3.52 (finding F-06): dependency vulnerability gates, zero-spend, no API
+# keys, no external service beyond GitHub/npm public registries.
+# - dependency-review: fails a PR that introduces a dependency with a known
+#   high/critical advisory (GitHub Advisory Database) or a denied licence.
+# - npm-audit: audits the frontend lockfile on PRs and pushes touching it.
+# Gradle dependencies are covered by Dependabot security updates plus
+# dependency-review; OWASP dependency-check was rejected for now because it
+# needs an NVD API key and long network syncs (see
+# docs/security/M3.52-pdf-ci-hardening.md).
+# All actions are pinned by commit SHA (tag in the trailing comment).
+
+on:
+  pull_request:
+    paths:
+      - 'backend/build.gradle.kts'
+      - 'backend/settings.gradle.kts'
+      - 'backend/gradle/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/**'
+      - '.github/dependabot.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/supply-chain.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Dependency review
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
+  npm-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Set up Node 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Audit frontend dependencies
+        run: npm audit --audit-level=high

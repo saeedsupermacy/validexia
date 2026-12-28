@@ -15,16 +15,15 @@
 #     no secrets, no API keys, and no database credentials. .dockerignore
 #     keeps .env* and logs out of the build context.
 #   - The AI model layer stays disabled unless VALIDEXIA_AI_* is set.
-#   - Base images are tag-pinned only. Digest pinning is deferred: digests
-#     could not be resolved from the inspection environment (M3.37 doc), and
-#     an unverified digest must never be invented. Resolve and pin both
-#     digests in the staging slice, where registry access is proven.
+#   - Base images are digest-pinned (M3.52, finding F-06): digests resolved
+#     from the Docker Hub registry manifest API on 2026-12-29, never
+#     invented. Dependabot's docker ecosystem proposes digest updates.
 
 # ---- Build stage ------------------------------------------------------------
 # Gradle 9.1.0 matches CI (.github/workflows/backend-ci.yml). The gradlew
 # scripts are not committed to this repository, so the build uses the
 # Gradle distribution from the base image, exactly like CI does.
-FROM gradle:9.1.0-jdk21 AS build
+FROM gradle:9.1.0-jdk21@sha256:db12d4789367d4676ef3d8aa672685e0e451705776b53f7d81c953fba3b1d55b AS build
 WORKDIR /workspace
 
 # Resolve dependencies first so source-only changes reuse the layer cache.
@@ -43,7 +42,7 @@ COPY healthcheck ./healthcheck
 RUN javac -d /healthcheck-classes healthcheck/HealthCheck.java
 
 # ---- Runtime stage ----------------------------------------------------------
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:21-jre@sha256:29a28010cbba870b62ada5c495c258393aef8476c9ba886059de4901024bbd6b
 WORKDIR /app
 
 # Run as a non-root user. The only writable path the app needs is the
