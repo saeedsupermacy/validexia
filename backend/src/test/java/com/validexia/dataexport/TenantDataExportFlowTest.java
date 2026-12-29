@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.validexia.identity.infrastructure.DirectoryRepository;
@@ -124,10 +123,7 @@ class TenantDataExportFlowTest {
         result.getResponse().getStatus(),
         () -> "export failed: " + result.getResponse().getContentAsString());
     assertTrue(
-        result
-            .getResponse()
-            .getHeader(HttpHeaders.CONTENT_DISPOSITION)
-            .contains("attachment"));
+        result.getResponse().getHeader(HttpHeaders.CONTENT_DISPOSITION).contains("attachment"));
     String body = result.getResponse().getContentAsString();
     JsonNode bundle = json.readTree(body);
     JsonNode manifest = bundle.get("manifest");
