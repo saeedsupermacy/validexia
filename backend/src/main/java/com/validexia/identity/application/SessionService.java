@@ -40,7 +40,13 @@ public class SessionService {
   }
 
   /** The service layer's own view of a membership — the API layer never sees repository types. */
-  public record Membership(UUID tenantId, String tenantName, String role, String status) {}
+  public record Membership(
+      UUID tenantId,
+      String tenantName,
+      String role,
+      String status,
+      String tenantStatus,
+      boolean deletionPending) {}
 
   public List<Membership> memberships(String subject) {
     return directory.listMemberships(subject).stream().map(SessionService::toMembership).toList();
@@ -48,7 +54,11 @@ public class SessionService {
 
   public Optional<Membership> activeMembership(String subject, UUID tenantId) {
     return directory.listMemberships(subject).stream()
-        .filter(m -> m.tenantId().equals(tenantId) && "active".equals(m.status()))
+        .filter(
+            m ->
+                m.tenantId().equals(tenantId)
+                    && "active".equals(m.status())
+                    && !m.deletionPending())
         .map(SessionService::toMembership)
         .findFirst();
   }
@@ -99,7 +109,13 @@ public class SessionService {
   }
 
   private static Membership toMembership(MembershipView view) {
-    return new Membership(view.tenantId(), view.tenantName(), view.role(), view.status());
+    return new Membership(
+        view.tenantId(),
+        view.tenantName(),
+        view.role(),
+        view.status(),
+        view.tenantStatus(),
+        view.deletionPending());
   }
 
   /** Establishing a tenant context is audited in that tenant's chain. */

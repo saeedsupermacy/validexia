@@ -27,8 +27,8 @@ Engineering truth checks (must be true before the matching claim publishes):
       subprocessor table updated in the same change.
 - [ ] Production/staging hosting deployed; regions recorded; backup and
       restore drill completed.
-- [ ] Tenant deletion, complete export, and account-erasure behaviour built
-      or the documents explicitly withhold those promises.
+- [ ] Tenant deletion (M3.56) and owner export (M3.54) are built;
+      account-erasure behaviour still to build or explicitly withheld.
 - [ ] Analytics/cookie inventory verified for the real frontend.
 - [ ] AI provider, if any, approved and live evaluation passed before any
       AI capability claim; otherwise keep fail-closed wording.

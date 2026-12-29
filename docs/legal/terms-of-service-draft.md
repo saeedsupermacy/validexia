@@ -102,8 +102,9 @@ No amount is proposed in this draft.]`
 ## 11. Term, termination, and data after termination
 
 `[PLACEHOLDER: term, termination for convenience/cause, export window after
-termination, deletion timeline. Honest current state: no self-service tenant
-deletion or complete export exists yet; do not promise either until built.]`
+termination, deletion timeline. Built state (M3.54/M3.56): owner-only JSON
+export and tenant deletion with 30-day grace then hard delete exist in the
+product; contractual timelines still need counsel/founder wording.]`
 
 ## 12. Privacy
 

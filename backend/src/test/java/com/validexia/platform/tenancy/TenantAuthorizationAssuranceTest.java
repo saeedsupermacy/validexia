@@ -60,6 +60,7 @@ class TenantAuthorizationAssuranceTest {
           "check_session_revoked",
           "claim_resync",
           "find_user_by_subject",
+          "list_due_tenant_deletions",
           "list_memberships",
           "mark_webhook_event",
           "merge_users",
@@ -181,7 +182,8 @@ class TenantAuthorizationAssuranceTest {
         admin.queryForObject(
             "SELECT count(*) FROM pg_policies WHERE schemaname = 'public'"
                 + " AND tablename <> 'rls_probe'"
-                + " AND policyname NOT IN ('audit_owner_all', 'tenant_member_invitations_owner_all')"
+                + " AND policyname NOT IN ('audit_owner_all', 'tenant_member_invitations_owner_all',"
+                + " 'tenant_deletion_requests_owner_all', 'documents_purge_due_select')"
                 + " AND ((qual IS NOT NULL AND qual NOT LIKE '%app.tenant_id%')"
                 + "   OR (with_check IS NOT NULL AND with_check NOT LIKE '%app.tenant_id%'))",
             Integer.class);
@@ -216,6 +218,7 @@ class TenantAuthorizationAssuranceTest {
             "validexia_risk_acceptance_owner",
             "validexia_scenario_decision_owner",
             "validexia_scenario_execution_owner",
+            "validexia_tenant_purge_owner",
             "validexia_vendors_owner"),
         owners,
         "adding an owner role requires a security review and a doc update");
@@ -250,7 +253,9 @@ class TenantAuthorizationAssuranceTest {
    * M3.25 refresh: cross-module table grants to owner roles are SELECT-only (validation/read
    * requirements), except the four documented evidence-link column UPDATEs held by
    * validexia_documents_owner so link/unlink can bump the target's version/submission columns
-   * inside the guarded definer functions. Any new cross-module write grant fails here.
+   * inside the guarded definer functions. The M3.56 purge owner is the one reviewed exception:
+   * cross-module DELETE exists only behind tenant-context-keyed RLS policies and the due/grace
+   * checks inside purge_tenant_data. Any other new cross-module write grant fails here.
    */
   @Test
   void crossModuleGrantsAreSelectOnlyExceptDocumentedColumnUpdates() {
@@ -258,6 +263,7 @@ class TenantAuthorizationAssuranceTest {
         admin.queryForObject(
             "SELECT count(*) FROM information_schema.table_privileges tp"
                 + " WHERE tp.table_schema = 'public' AND tp.grantee LIKE 'validexia%_owner'"
+                + " AND tp.grantee <> 'validexia_tenant_purge_owner'"
                 + " AND tp.privilege_type <> 'SELECT'"
                 + " AND NOT EXISTS (SELECT 1 FROM pg_class c"
                 + "   JOIN pg_namespace n ON n.oid = c.relnamespace"
@@ -287,9 +293,10 @@ class TenantAuthorizationAssuranceTest {
             "risk_events.updated_at={validexia_documents_owner=w/validexia_monitoring_owner}",
             "risk_events.version={validexia_documents_owner=w/validexia_monitoring_owner}",
             "scenario_decision_packages.updated_at={validexia_documents_owner=w/validexia_scenario_decision_owner}",
-            "scenario_decision_packages.version={validexia_documents_owner=w/validexia_scenario_decision_owner}"),
+            "scenario_decision_packages.version={validexia_documents_owner=w/validexia_scenario_decision_owner}",
+            "tenants.status={validexia_tenant_purge_owner=w/validexia_directory_owner}"),
         columnGrants,
-        "only the documented evidence-link column UPDATEs may exist");
+        "only the documented evidence-link and tenant-deletion column UPDATEs may exist");
   }
 
   /**
