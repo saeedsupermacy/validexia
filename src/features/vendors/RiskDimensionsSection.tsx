@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Info } from 'lucide-react';
 import { Button } from '../../shared/ui/core';
 import { SectionHeading, StatusChip, DataTable, DetailDrawer, MetadataList } from '../../shared/ui/ledger';
+import { HeatStrip } from '../../shared/ui/interiors';
 
 export type EpistemicStatus = 'Known High' | 'Known Low' | 'Unknown' | 'Stale' | 'High Confidence' | 'Low Confidence';
 
@@ -97,12 +98,24 @@ export function RiskDimensionsSection({ model = DEFAULT_RISK_DIMENSIONS_MODEL }:
  </span>
  )}
  />
- <div className="border border-border bg-surface rounded-md p-4 space-y-4">
+ <div className="vx-panel p-5 space-y-4">
  <div className="flex items-start gap-2.5 text-xs text-text-secondary">
  <Info aria-hidden="true" size={16} strokeWidth={1.5} className="text-info shrink-0 mt-0.5" />
  <p className="m-0">
  Risk dimensions are evaluated with distinct confidence states. <strong className="text-text-primary font-medium">Unknown</strong> or <strong className="text-text-primary font-medium">Stale</strong> dimensions are intentionally highlighted to prevent unverified assumptions from mimicking low risk.
  </p>
+ </div>
+
+ <div>
+ <p className="vx-kicker m-0 mb-2">Dimension strip · epistemic status</p>
+ <HeatStrip
+ ariaLabel={`Risk dimensions: ${model.dimensions.map(d => `${d.dimensionName} ${d.status}`).join(', ')}`}
+ cells={model.dimensions.map(d => ({
+ label: d.status,
+ tone: d.status === 'Known High' ? 'bad' as const : d.status === 'Known Low' ? 'ok' as const : d.status === 'Unknown' ? 'none' as const : 'warn' as const,
+ title: `${d.dimensionName} — ${d.status}`,
+ }))}
+ />
  </div>
 
  <DataTable

@@ -33,8 +33,7 @@ import { LatestRequestScope } from '../access-grants/latestRequest';
  * is never modified or matched automatically.
  */
 
-const inputCls =
- 'flex h-8 w-full rounded border border-border-strong bg-surface px-3 py-1 text-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+const inputCls = 'flex h-10 rounded-full border border-border bg-surface px-4 py-1 text-sm shadow-sm transition-colors hover:border-border-strong';
 const labelCls = 'block text-xs font-semibold text-text-secondary mb-1';
 
 export function VendorFourthPartiesSection({ vendorId }: { vendorId: string }) {
@@ -96,9 +95,9 @@ export function VendorFourthPartiesSection({ vendorId }: { vendorId: string }) {
  return (
  <section>
  <SectionHeading title="Fourth parties" />
- <div className="border border-border bg-surface rounded-md p-4 space-y-4">
+ <div className="vx-panel p-5 space-y-4">
  {error && (
- <div role="alert" className="rounded-md border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">
+ <div role="alert" className="vx-panel vx-panel-danger px-3 py-2 text-sm text-risk-critical">
  {error}
  </div>
  )}
@@ -177,7 +176,7 @@ export function VendorFourthPartiesSection({ vendorId }: { vendorId: string }) {
  claim for human confirmation; the name itself stays untouched.
  </p>
  {dependentSystems.map(system => (
- <div key={system.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed border-border bg-surface p-3">
+ <div key={system.id} className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-dashed border-border bg-surface p-3">
  <span className="text-sm text-text-secondary">{system.name}</span>
  {promotedIds.has(system.id) ? (
  <StatusChip tone="info" label="Promoted" />
@@ -323,7 +322,7 @@ function PromoteDialog({
  </div>
  )}
  {error && (
- <div role="alert" className="rounded-md border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">
+ <div role="alert" className="vx-panel vx-panel-danger px-3 py-2 text-sm text-risk-critical">
  {error}
  </div>
  )}

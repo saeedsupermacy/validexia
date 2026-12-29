@@ -132,7 +132,7 @@ export function BusinessImpactSection({ model = DEFAULT_BUSINESS_IMPACT_MODEL }:
  description="Structured operational, financial, and regulatory exposure dimensions"
  actions={<StatusChip label={model.overallImpactTier} tone="critical" />}
  />
- <div className="border border-border bg-surface rounded-md p-4 space-y-4">
+ <div className="vx-panel p-5 space-y-4">
  <div className="border-l-2 border-border-strong pl-3 space-y-1">
  <span className="text-xs font-medium text-text-tertiary">Impact synthesis</span>
  <p className="text-sm font-medium text-text-primary leading-relaxed m-0">

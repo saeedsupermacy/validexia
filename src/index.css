@@ -203,9 +203,154 @@
   .vx-table tbody tr:hover { background-color: var(--bg-hover); }
   .vx-table .num { @apply text-right tabular-nums; }
   .vx-table th.num { @apply text-right; }
+
+  /*
+   * Phase 2 deep-interior system. Paper panels (radius 22), cream inset
+   * wells, ink console panels with lime, mono kickers, heatstrip cells,
+   * lineage rails and queue rows — one anatomy across every workspace,
+   * composed differently per workspace. Transform/opacity motion only.
+   */
+  .vx-panel {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 22px;
+    box-shadow: var(--shadow-card);
+  }
+  .vx-panel-warn { border-color: var(--status-warning); background: linear-gradient(0deg, rgba(181,71,8,.05), rgba(181,71,8,.05)), var(--bg-surface); }
+  .vx-panel-danger { border-color: var(--risk-critical); background: linear-gradient(0deg, rgba(200,30,18,.04), rgba(200,30,18,.04)), var(--bg-surface); }
+  .vx-inset {
+    background: var(--bg-hover);
+    border: 1px solid var(--border-subtle);
+    border-radius: 16px;
+  }
+  .dark .vx-inset { background: var(--bg-interactive); }
+  .vx-ink {
+    position: relative;
+    overflow: hidden;
+    background: #10131f;
+    color: #f2efe6;
+    border: 1px solid rgba(255,255,255,.08);
+    border-radius: 24px;
+    box-shadow: 0 24px 48px -28px rgba(16,19,31,.65);
+  }
+  .vx-ink .text-text-primary { color: #fbfaf6; }
+  .vx-ink .text-text-secondary { color: #aab2c9; }
+  .vx-ink .text-text-tertiary { color: #8b93ad; }
+  .vx-ink .border-border, .vx-ink .border-border-subtle { border-color: rgba(255,255,255,.1); }
+  /* Primary (ink) buttons invert to lime on ink panels. */
+  .vx-ink .bg-accent-solid { background-color: #c6f24e; color: #10131f; }
+  .vx-ink .bg-surface { background-color: #fbfaf6; }
+  .vx-ink button.bg-surface, .vx-ink a.bg-surface { color: #141824; }
+  .vx-ink .bg-interactive { background-color: rgba(255,255,255,.1); border-color: rgba(255,255,255,.14); }
+  .vx-ink .vx-panel .bg-interactive, .vx-ink .vx-inset .bg-interactive { background-color: var(--bg-interactive); }
+  .vx-ink .vx-panel .text-text-primary, .vx-ink .vx-inset .text-text-primary { color: var(--text-primary); }
+  .vx-ink .vx-panel .text-text-secondary, .vx-ink .vx-inset .text-text-secondary { color: var(--text-secondary); }
+  .vx-ink .vx-panel .text-text-tertiary, .vx-ink .vx-inset .text-text-tertiary { color: var(--text-tertiary); }
+  .vx-ink-glow {
+    position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(420px circle at 88% -10%, rgba(198,242,78,.16), transparent 62%);
+  }
+  .vx-kicker {
+    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-size: 11px; font-weight: 600;
+    letter-spacing: .14em; text-transform: uppercase;
+    color: var(--text-tertiary);
+  }
+  .vx-kicker-lime { color: #5c8a12; }
+  .dark .vx-kicker-lime, .vx-ink .vx-kicker-lime { color: #c6f24e; }
+  .vx-medallion {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 40px; height: 40px; border-radius: 14px; flex-shrink: 0;
+    background: #10131f; color: #c6f24e;
+    box-shadow: 0 10px 22px -12px rgba(16,19,31,.7);
+  }
+  .vx-medallion-soft { background: var(--accent-muted); color: var(--accent); box-shadow: none; }
+  .dark .vx-medallion-soft { color: #c6f24e; }
+
+  /* Heatstrip: one cell per domain/record, pop-staggered on entrance. */
+  .vx-heat { display: flex; gap: 4px; }
+  .vx-heat-cell {
+    flex: 1 1 0; min-width: 0; height: 42px; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-size: 10px; font-weight: 600; letter-spacing: .02em;
+    animation: vx-pop .5s cubic-bezier(.22,1,.36,1) both;
+    transition: transform .18s cubic-bezier(.22,1,.36,1);
+  }
+  .vx-heat-cell:hover { transform: translateY(-2px); }
+  @keyframes vx-pop { from { opacity: 0; transform: translateY(6px) scale(.94); } to { opacity: 1; transform: none; } }
+  .vx-heat-ok { background: rgba(2,122,72,.22); color: #025c36; box-shadow: inset 0 0 0 1px rgba(2,122,72,.35); }
+  .vx-heat-warn { background: rgba(181,71,8,.24); color: #8a3606; box-shadow: inset 0 0 0 1px rgba(181,71,8,.4); }
+  .vx-heat-bad { background: rgba(200,30,18,.2); color: #9c170e; box-shadow: inset 0 0 0 1px rgba(200,30,18,.4); }
+  .vx-heat-info { background: rgba(75,63,214,.18); color: #372da3; box-shadow: inset 0 0 0 1px rgba(75,63,214,.35); }
+  .vx-heat-none { background: var(--bg-interactive); color: var(--text-secondary); box-shadow: inset 0 0 0 1px var(--border-default); }
+  .vx-heat-lime { background: #c6f24e; color: #10131f; }
+
+  /* Lineage / provenance rail: nodes on a ruled spine, mono hashes. */
+  .vx-rail { position: relative; }
+  .vx-rail::before {
+    content: ''; position: absolute; left: 5px; top: 8px; bottom: 8px;
+    width: 2px; border-radius: 2px;
+    background: linear-gradient(180deg, #c6f24e, var(--border-default));
+  }
+  .vx-rail-node { position: relative; padding-left: 26px; }
+  .vx-rail-node::before {
+    content: ''; position: absolute; left: 0; top: 5px;
+    width: 12px; height: 12px; border-radius: 9999px;
+    background: var(--bg-surface); border: 3px solid #10131f;
+  }
+  .vx-rail-node-lime::before { background: #c6f24e; }
+  .vx-rail-node-bad::before { border-color: var(--risk-critical); background: rgba(200,30,18,.25); }
+  .vx-rail-node-warn::before { border-color: var(--risk-moderate); background: rgba(181,71,8,.25); }
+
+  /* Queue rows: nudge on hover, lime edge when active. */
+  .vx-queue-row { transition: transform .18s cubic-bezier(.22,1,.36,1), background-color .18s; }
+  .vx-queue-row:hover { transform: translateX(3px); }
+  .vx-row-active { box-shadow: inset 3px 0 0 #c6f24e; background: var(--bg-selected); }
+
+  /* Cadence / due meter. */
+  .vx-meter { height: 6px; border-radius: 9999px; background: var(--bg-interactive); overflow: hidden; }
+  .vx-meter > span { display: block; height: 100%; border-radius: 9999px; transform-origin: left; animation: vx-meter-in .9s cubic-bezier(.22,1,.36,1) both; }
+  @keyframes vx-meter-in { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+  /* Register table refinement: cream header, roomier cells, lime row edge. */
+  .vx-table thead th { background: var(--bg-hover); padding: 12px 16px; }
+  .dark .vx-table thead th { background: var(--bg-interactive); }
+  .vx-table tbody td { padding: 14px 16px; }
+  .vx-table tbody tr:hover { box-shadow: inset 3px 0 0 #c6f24e; }
+  .vx-table tbody tr:last-child td { border-bottom: none; }
+
+  /* Form controls: pill fields on paper, ink focus, lime checkbox. */
+  input[type='text'], input[type='search'], input[type='email'], input[type='url'],
+  input[type='number'], input[type='date'], input[type='datetime-local'], select, textarea {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    color: var(--text-primary);
+    transition: border-color .15s, box-shadow .15s;
+  }
+  input[type='text']:hover, input[type='search']:hover, select:hover, textarea:hover { border-color: var(--border-strong); }
+  input[type='text']:focus, input[type='search']:focus, input[type='email']:focus,
+  input[type='url']:focus, input[type='number']:focus, input[type='date']:focus,
+  input[type='datetime-local']:focus, select:focus, textarea:focus {
+    outline: none; border-color: #10131f;
+    box-shadow: 0 0 0 3px rgba(198,242,78,.55);
+  }
+  .dark input:focus, .dark select:focus, .dark textarea:focus { border-color: #c6f24e; box-shadow: 0 0 0 3px rgba(198,242,78,.25); }
+  input[type='checkbox'], input[type='radio'] { accent-color: #10131f; width: 16px; height: 16px; }
+  .dark input[type='checkbox'], .dark input[type='radio'] { accent-color: #c6f24e; }
+  ::placeholder { color: var(--text-tertiary); }
+
+  /* Light scrollbars to match the dark set. */
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(20,24,36,.22); border-radius: 9999px; border: 2px solid var(--bg-base); }
 }
 
 @layer utilities {
+  /* Paper depth everywhere the old flat shadow-sm was used. */
+  .shadow-sm { box-shadow: var(--shadow-card); }
+  /* Textareas sharing the pill field class keep a soft-rectangle shape. */
+  textarea.rounded-full { border-radius: 18px; height: auto; padding-top: 10px; padding-bottom: 10px; }
   .motion-interactive {
     @apply transition-colors duration-150 ease-out;
   }
@@ -223,3 +368,22 @@
     scroll-behavior: auto !important;
   }
 }
+
+/*
+ * Dynamically-constructed tone classes (vx-heat-${tone}, vx-rail-node-${tone})
+ * live outside @layer so Tailwind content scanning cannot purge them.
+ */
+.vx-heat-ok { background: rgba(2,122,72,.22); color: #025c36; box-shadow: inset 0 0 0 1px rgba(2,122,72,.35); }
+.vx-heat-warn { background: rgba(181,71,8,.24); color: #8a3606; box-shadow: inset 0 0 0 1px rgba(181,71,8,.4); }
+.vx-heat-bad { background: rgba(200,30,18,.2); color: #9c170e; box-shadow: inset 0 0 0 1px rgba(200,30,18,.4); }
+.vx-heat-info { background: rgba(75,63,214,.18); color: #372da3; box-shadow: inset 0 0 0 1px rgba(75,63,214,.35); }
+.vx-heat-none { background: var(--bg-interactive); color: var(--text-secondary); box-shadow: inset 0 0 0 1px var(--border-default); }
+.vx-heat-lime { background: #c6f24e; color: #10131f; box-shadow: inset 0 0 0 1px rgba(16,19,31,.25); }
+.dark .vx-heat-ok { color: #4ade80; }
+.dark .vx-heat-warn { color: #fbbf24; }
+.dark .vx-heat-bad { color: #f87171; }
+.dark .vx-heat-info { color: #a5b4fc; }
+.vx-rail-node-lime::before { background: #c6f24e; }
+.vx-rail-node-bad::before { border-color: var(--risk-critical); background: rgba(200,30,18,.25); }
+.vx-rail-node-warn::before { border-color: var(--risk-moderate); background: rgba(181,71,8,.25); }
+.vx-ink .vx-medallion { background: rgba(198,242,78,.14); box-shadow: inset 0 0 0 1px rgba(198,242,78,.45); }

@@ -120,48 +120,48 @@ export default function App() {
  </div>
 
  {isEvidenceView && (
- <div className="inline-flex items-center gap-1 p-1 mb-8 bg-surface-hover/50 border border-border rounded-md overflow-x-auto w-full md:w-auto" role="tablist" aria-label="Evidence Sub-Navigation">
+ <div className="inline-flex items-center gap-1 p-1 mb-8 bg-surface-hover/50 vx-inset overflow-x-auto w-full md:w-auto" role="tablist" aria-label="Evidence Sub-Navigation">
  <button
  type="button" role="tab" aria-selected={currentView === 'evidence'}
  onClick={() => navigateTo('evidence')}
- className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-info focus:ring-offset-1 ${
- currentView === 'evidence' ? 'bg-surface text-text-primary shadow-sm ring-1 ring-border' : 'text-text-secondary hover:text-text-primary hover:bg-surface-hover/50'
+ className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold transition-all whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-info focus:ring-offset-1 ${
+ currentView === 'evidence' ? 'bg-[#10131f] text-[#fbfaf6] shadow-sm' : 'text-text-secondary hover:text-text-primary hover:bg-surface-hover/60'
  }`}
  >
- <FileCheck aria-hidden="true" size={14} strokeWidth={1.5} className={currentView === 'evidence' ? 'text-info' : 'text-text-tertiary'} />
+ <FileCheck aria-hidden="true" size={14} strokeWidth={1.5} className={currentView === 'evidence' ? 'text-[#c6f24e]' : 'text-text-tertiary'} />
  <span>Repository</span>
  </button>
  
  <button
  type="button" role="tab" aria-selected={currentView === 'evidence-inbox'}
  onClick={() => navigateTo('evidence-inbox')}
- className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-info focus:ring-offset-1 ${
- currentView === 'evidence-inbox' ? 'bg-surface text-text-primary shadow-sm ring-1 ring-border' : 'text-text-secondary hover:text-text-primary hover:bg-surface-hover/50'
+ className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold transition-all whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-info focus:ring-offset-1 ${
+ currentView === 'evidence-inbox' ? 'bg-[#10131f] text-[#fbfaf6] shadow-sm' : 'text-text-secondary hover:text-text-primary hover:bg-surface-hover/60'
  }`}
  >
- <Inbox aria-hidden="true" size={14} strokeWidth={1.5} className={currentView === 'evidence-inbox' ? 'text-info' : 'text-text-tertiary'} />
+ <Inbox aria-hidden="true" size={14} strokeWidth={1.5} className={currentView === 'evidence-inbox' ? 'text-[#c6f24e]' : 'text-text-tertiary'} />
  <span>Intake & Processing</span>
  </button>
 
  <button
  type="button" role="tab" aria-selected={currentView === 'extracted-facts'}
  onClick={() => navigateTo('extracted-facts')}
- className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-info focus:ring-offset-1 ${
- currentView === 'extracted-facts' ? 'bg-surface text-text-primary shadow-sm ring-1 ring-border' : 'text-text-secondary hover:text-text-primary hover:bg-surface-hover/50'
+ className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold transition-all whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-info focus:ring-offset-1 ${
+ currentView === 'extracted-facts' ? 'bg-[#10131f] text-[#fbfaf6] shadow-sm' : 'text-text-secondary hover:text-text-primary hover:bg-surface-hover/60'
  }`}
  >
- <Layers aria-hidden="true" size={14} strokeWidth={1.5} className={currentView === 'extracted-facts' ? 'text-info' : 'text-text-tertiary'} />
+ <Layers aria-hidden="true" size={14} strokeWidth={1.5} className={currentView === 'extracted-facts' ? 'text-[#c6f24e]' : 'text-text-tertiary'} />
  <span>Extracted Facts</span>
  </button>
 
  <button
  type="button" role="tab" aria-selected={currentView === 'confidence'}
  onClick={() => navigateTo('confidence')}
- className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-info focus:ring-offset-1 ${
- currentView === 'confidence' ? 'bg-surface text-text-primary shadow-sm ring-1 ring-border' : 'text-text-secondary hover:text-text-primary hover:bg-surface-hover/50'
+ className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold transition-all whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-info focus:ring-offset-1 ${
+ currentView === 'confidence' ? 'bg-[#10131f] text-[#fbfaf6] shadow-sm' : 'text-text-secondary hover:text-text-primary hover:bg-surface-hover/60'
  }`}
  >
- <ActivitySquare aria-hidden="true" size={14} strokeWidth={1.5} className={currentView === 'confidence' ? 'text-accent' : 'text-text-tertiary'} />
+ <ActivitySquare aria-hidden="true" size={14} strokeWidth={1.5} className={currentView === 'confidence' ? 'text-[#c6f24e]' : 'text-text-tertiary'} />
  <span>Confidence Matrix</span>
  </button>
  </div>

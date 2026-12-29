@@ -118,8 +118,9 @@ export function AgentRunsPanel() {
  const expandedRun = runs?.find(run => run.id === expandedRunId) ?? null;
 
  return (
- <section className="border border-border bg-surface rounded-md p-4">
- <div className="space-y-5">
+ <section className="vx-ink p-6"><div aria-hidden="true" className="vx-ink-glow" />
+ <div className="relative space-y-5">
+ <p className="vx-kicker vx-kicker-lime m-0">Agent governance · human approval</p>
  <SectionHeading
  title="Agent runs & approvals"
  description="Pending human decisions for parked runs, and this tenant's recent runs with their task states."
@@ -135,7 +136,7 @@ export function AgentRunsPanel() {
  />
 
  {loadError && approvals === null && runs === null ? (
- <div role="alert" className="flex items-start gap-2.5 rounded-md border border-status-warning/30 bg-status-warning/10 px-3.5 py-3">
+ <div role="alert" className="vx-panel vx-panel-warn flex items-start gap-3 px-4 py-3.5">
  <AlertTriangle aria-hidden="true" size={16} className="text-status-warning shrink-0 mt-0.5" />
  <p className="text-sm text-text-secondary m-0">
  The live API is not reachable ({loadError}). Runs and approvals cannot be shown without it — nothing here is simulated.
@@ -146,7 +147,7 @@ export function AgentRunsPanel() {
  ) : (
  <>
  {loadError && (
- <div role="alert" className="flex items-start gap-2.5 rounded-md border border-status-warning/30 bg-status-warning/10 px-3.5 py-3">
+ <div role="alert" className="vx-panel vx-panel-warn flex items-start gap-3 px-4 py-3.5">
  <AlertTriangle aria-hidden="true" size={16} className="text-status-warning shrink-0 mt-0.5" />
  <p className="text-sm text-text-secondary m-0">
  The latest refresh failed ({loadError}). Showing the last successfully loaded data — it may be stale.
@@ -155,26 +156,26 @@ export function AgentRunsPanel() {
  )}
 
  {actionError && (
- <div role="alert" className="flex items-start gap-2.5 rounded-md border border-risk-critical/30 bg-risk-critical/10 px-3.5 py-3">
+ <div role="alert" className="vx-panel vx-panel-danger flex items-start gap-3 px-4 py-3.5">
  <XCircle aria-hidden="true" size={16} className="text-risk-critical shrink-0 mt-0.5" />
  <p className="text-sm text-text-secondary m-0">{actionError}</p>
  </div>
  )}
 
  <div>
- <h3 className="text-sm font-semibold text-text-primary m-0 mb-2">Pending approvals</h3>
+ <h3 className="font-display text-base font-bold tracking-tight text-text-primary m-0 mb-3">Pending approvals</h3>
  {approvals.length === 0 ? (
  <p className="text-sm text-text-tertiary m-0">No runs are waiting for a decision.</p>
  ) : (
  <ul className="space-y-2.5 m-0 p-0 list-none">
  {approvals.map(approval => (
- <li key={approval.id} className="rounded-md border border-border bg-base p-3.5 space-y-2.5">
+ <li key={approval.id} className="vx-queue-row rounded-[18px] border border-border-subtle bg-surface p-4 space-y-2.5 shadow-sm">
  <p className="text-sm text-text-primary m-0">{approval.reason}</p>
  <p className="text-xs text-text-tertiary m-0">
  Run <ReferenceId value={approval.runId} label={`${approval.runId.slice(0, 8)}…`} />
  </p>
  {proposalTasks(approval, runs).map(task => (
- <details key={task.id} className="rounded-md border border-border bg-surface px-3 py-2">
+ <details key={task.id} className="vx-inset px-4 py-3">
  <summary className="text-xs font-semibold text-text-secondary cursor-pointer">
  Proposal from {task.toolKey} — review before approving
  </summary>
@@ -189,7 +190,7 @@ export function AgentRunsPanel() {
  value={rejectReason}
  onChange={e => setRejectReason(e.target.value)}
  placeholder="Reason for rejection (optional)"
- className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-info"
+ className="w-full rounded-full shadow-sm px-4 py-2.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-info"
  />
  <div className="flex gap-2">
  <Button variant="primary" size="sm" disabled={decidingId !== null} onClick={() => decide(approval, 'REJECTED')}>
@@ -219,7 +220,7 @@ export function AgentRunsPanel() {
  </div>
 
  <div>
- <h3 className="text-sm font-semibold text-text-primary m-0 mb-2">Recent runs</h3>
+ <h3 className="font-display text-base font-bold tracking-tight text-text-primary m-0 mb-3">Recent runs</h3>
  <DataTable
  caption="Recent runs"
  rows={runs}
@@ -302,7 +303,7 @@ export function AgentRunsPanel() {
  <StatusChip tone={stateTone(task.state)} label={task.state} />
  {task.error && <span className="text-risk-critical">— {task.error}</span>}
  {task.output && (
- <details className="w-full rounded-md border border-border bg-surface px-3 py-2">
+ <details className="w-full rounded-[14px] border border-border bg-surface px-3 py-2">
  <summary className="text-xs font-semibold text-text-secondary cursor-pointer">Task output</summary>
  <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-text-secondary m-0">{prettyOutput(task.output)}</pre>
  </details>

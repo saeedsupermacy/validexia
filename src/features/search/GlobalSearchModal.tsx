@@ -141,7 +141,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
  <div className="fixed inset-0 bg-overlay backdrop-blur-sm transition-opacity" onClick={onClose} aria-hidden="true" />
  
  <div 
- className="relative w-full h-full sm:h-auto sm:max-h-[80vh] sm:max-w-3xl bg-surface sm:rounded-md shadow-2xl border border-border flex flex-col overflow-hidden animate-in fade-in sm:zoom-in-95 duration-200"
+ className="relative w-full h-full sm:h-auto sm:max-h-[80vh] sm:max-w-3xl bg-surface sm:rounded-[26px] shadow-pop border border-border-subtle flex flex-col overflow-hidden animate-in fade-in sm:zoom-in-95 duration-200"
  role="dialog"
  aria-label="Global Search"
  >
@@ -164,7 +164,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
  <button 
  type="button"
  onClick={onClose}
- className="p-1.5 rounded-md text-text-tertiary hover:bg-surface-hover hover:text-text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info"
+ className="p-1.5 rounded-full text-text-tertiary hover:bg-surface-hover hover:text-text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info"
  aria-label="Close search"
  >
  <X aria-hidden="true" size={18} strokeWidth={1.5} />
@@ -223,7 +223,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
  onClick={() => setQuery(recent)}
  role="option"
  aria-selected={selectedIndex === idx}
- className={`w-full flex items-center justify-between px-3 py-2.5 rounded-md text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-info ${
+ className={`w-full flex items-center justify-between px-3 py-2.5 rounded-full text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-info ${
  selectedIndex === idx ? 'bg-surface-hover text-text-primary font-medium' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'
  }`}
  >
@@ -250,13 +250,13 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
  data-index={idx}
  onMouseEnter={() => setSelectedIndex(idx)}
  onClick={() => { const parts = result.url.split('/'); const view = parts[1] as 'vendors' | 'assessments' | 'evidence' | 'risk-events' | 'monitoring' | 'remediation' | 'decisions' | 'audit-log'; const id = parts[2]; if (view === 'vendors' && id) navigateTo('vendors', { vendorId: id }); else navigateTo(view || 'command'); onClose(); }}
- className={`w-full flex items-start gap-3 p-3 rounded-md text-left transition-colors focus:outline-none focus:ring-2 focus:ring-info ${
+ className={`w-full flex items-start gap-3 p-3 rounded-[14px] text-left transition-colors focus:outline-none focus:ring-2 focus:ring-info ${
  isSelected ? 'bg-surface-hover border-transparent ring-1 ring-border-strong' : 'bg-transparent border border-transparent hover:bg-surface-hover'
  }`}
  role="option"
  aria-selected={isSelected}
  >
- <div aria-hidden="true" className={`mt-0.5 p-1.5 rounded-md ${isSelected ? 'bg-surface border border-border shadow-xs' : 'bg-base border border-transparent'}`}>
+ <div aria-hidden="true" className={`mt-0.5 p-1.5 rounded-[14px] ${isSelected ? 'bg-surface border border-border shadow-xs' : 'bg-base border border-transparent'}`}>
  <Icon size={16} strokeWidth={1.5} className={isSelected ? 'text-text-primary' : 'text-text-tertiary'} />
  </div>
  <div className="flex-1 min-w-0">

@@ -64,7 +64,7 @@ export function RemediationHealthCard() {
  </span>
  )}
  />
- <div className="border border-border bg-surface rounded-md p-4 flex flex-col space-y-4">
+ <div className="vx-panel p-5 flex flex-col space-y-4">
  <div>
  <div className="flex justify-between text-xs font-medium mb-1">
  <span className="text-text-secondary">Vulnerability aging distribution</span>

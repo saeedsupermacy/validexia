@@ -78,7 +78,7 @@ export function VendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
  if (resolution.phase === 'checking') {
  return (
  <div className="pb-28">
- <div role="status" className="flex items-center gap-2.5 rounded-md border border-border bg-surface px-4 py-3 text-sm text-text-secondary">
+ <div role="status" className="flex items-center gap-2.5 rounded-[14px] border border-border bg-surface px-4 py-3 text-sm text-text-secondary">
  <div aria-hidden="true" className="w-4 h-4 border-2 border-accent/25 border-t-accent rounded-full animate-spin"></div>
  Loading vendor record…
  </div>
@@ -98,7 +98,7 @@ export function VendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
  >
  ← Back to Vendor Portfolio
  </button>
- <div role="alert" className="rounded-md border border-border bg-surface px-5 py-6 text-center">
+ <div role="alert" className="rounded-[14px] border border-border bg-surface px-5 py-6 text-center">
  <p className="text-sm font-semibold text-text-primary m-0">Vendor not found</p>
  <p className="text-sm text-text-secondary mt-1 m-0">{resolution.message}</p>
  </div>
@@ -279,24 +279,24 @@ function FixtureVendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
  <ChevronDown size={16} strokeWidth={1.5} />
  </Button>
  {isActionsOpen && (
- <div role="menu" className="absolute right-0 mt-2 w-52 bg-surface border border-border-strong rounded-md shadow-pop z-50 p-1.5 space-y-0.5">
- <button role="menuitem" disabled={isTerminated} onClick={() => { setIsActionsOpen(false); navigateTo('evidence', { vendorName: vendor.name, openUpload: 'true', from: 'Vendor Profile' }); }} className="w-full text-left px-3 py-2 text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-surface-hover rounded-md flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-text-secondary">
+ <div role="menu" className="absolute right-0 mt-2 w-52 bg-surface border border-border-strong rounded-[14px] shadow-pop z-50 p-1.5 space-y-0.5">
+ <button role="menuitem" disabled={isTerminated} onClick={() => { setIsActionsOpen(false); navigateTo('evidence', { vendorName: vendor.name, openUpload: 'true', from: 'Vendor Profile' }); }} className="w-full text-left px-3 py-2 text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-surface-hover rounded-[14px] flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-text-secondary">
  <Upload size={16} strokeWidth={1.5} /> Upload Evidence
  </button>
- <button role="menuitem" disabled={isTerminated} onClick={() => { setIsActionsOpen(false); setIsRemediationOpen(true); }} className="w-full text-left px-3 py-2 text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-surface-hover rounded-md flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-text-secondary">
+ <button role="menuitem" disabled={isTerminated} onClick={() => { setIsActionsOpen(false); setIsRemediationOpen(true); }} className="w-full text-left px-3 py-2 text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-surface-hover rounded-[14px] flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-text-secondary">
  <Wrench size={16} strokeWidth={1.5} /> Create Remediation
  </button>
- <button role="menuitem" disabled={isTerminated} onClick={() => { setIsActionsOpen(false); setIsDecisionOpen(true); }} className="w-full text-left px-3 py-2 text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-surface-hover rounded-md flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-text-secondary">
+ <button role="menuitem" disabled={isTerminated} onClick={() => { setIsActionsOpen(false); setIsDecisionOpen(true); }} className="w-full text-left px-3 py-2 text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-surface-hover rounded-[14px] flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-text-secondary">
  <Gavel size={16} strokeWidth={1.5} /> Create Decision
  </button>
  <div className="h-px bg-border-subtle my-1" />
- <button role="menuitem" onClick={() => { setIsActionsOpen(false); if (vendor.domain) window.open(`https://${vendor.domain}`, '_blank', 'noopener'); }} className="w-full text-left px-3 py-2 text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-surface-hover rounded-md flex items-center gap-2">
+ <button role="menuitem" onClick={() => { setIsActionsOpen(false); if (vendor.domain) window.open(`https://${vendor.domain}`, '_blank', 'noopener'); }} className="w-full text-left px-3 py-2 text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-surface-hover rounded-[14px] flex items-center gap-2">
  <ExternalLink size={16} strokeWidth={1.5} /> Open Vendor Portal
  </button>
  {!isTerminated && (
  <>
  <div className="h-px bg-border-subtle my-1" />
- <button role="menuitem" onClick={() => { setIsActionsOpen(false); setIsOffboardOpen(true); setOffboardChecklist({ accessRevoked: false, dataDestroyed: false, contractsClosed: false }); }} className="w-full text-left px-3 py-2 text-xs font-medium text-risk-critical hover:bg-risk-critical/10 rounded-md flex items-center gap-2">
+ <button role="menuitem" onClick={() => { setIsActionsOpen(false); setIsOffboardOpen(true); setOffboardChecklist({ accessRevoked: false, dataDestroyed: false, contractsClosed: false }); }} className="w-full text-left px-3 py-2 text-xs font-medium text-risk-critical hover:bg-risk-critical/10 rounded-[14px] flex items-center gap-2">
  <UserX size={16} strokeWidth={1.5} /> Offboard Vendor
  </button>
  </>
@@ -494,7 +494,7 @@ function FixtureVendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
  { key: 'dataDestroyed', label: 'Confirm data destruction', desc: 'Vendor confirms deletion of your data per DPA' },
  { key: 'contractsClosed', label: 'Close contracts & billing', desc: 'Terminate agreements and settle final invoices' },
  ].map((item) => (
- <label key={item.key} className="flex items-start gap-3 p-3 rounded-md border border-border bg-base cursor-pointer hover:border-border-strong transition-colors">
+ <label key={item.key} className="flex items-start gap-3 p-3 vx-inset cursor-pointer hover:border-border-strong transition-colors">
  <input
  type="checkbox"
  checked={offboardChecklist[item.key as keyof typeof offboardChecklist]}
@@ -552,7 +552,7 @@ function FixtureVendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
  value={remediationForm.title}
  onChange={(e) => setRemediationForm({ ...remediationForm, title: e.target.value })}
  placeholder="e.g. Renew expired SOC 2 attestation"
- className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
+ className="w-full rounded-full shadow-sm px-4 py-2.5 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
  />
  </div>
  <div>
@@ -563,7 +563,7 @@ function FixtureVendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
  onChange={(e) => setRemediationForm({ ...remediationForm, issue: e.target.value })}
  placeholder="What needs to be fixed?"
  rows={3}
- className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info resize-y"
+ className="w-full rounded-full shadow-sm px-4 py-2.5 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info resize-y"
  />
  </div>
  <div className="grid grid-cols-2 gap-3">
@@ -573,7 +573,7 @@ function FixtureVendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
  id="rem-severity"
  value={remediationForm.severity}
  onChange={(e) => setRemediationForm({ ...remediationForm, severity: e.target.value as RemediationSeverity })}
- className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-info"
+ className="w-full rounded-full shadow-sm px-4 py-2.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-info"
  >
  <option value="Critical">Critical</option>
  <option value="High">High</option>
@@ -589,7 +589,7 @@ function FixtureVendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
  value={remediationForm.owner}
  onChange={(e) => setRemediationForm({ ...remediationForm, owner: e.target.value })}
  placeholder="Unassigned"
- className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
+ className="w-full rounded-full shadow-sm px-4 py-2.5 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
  />
  </div>
  </div>
@@ -614,7 +614,7 @@ function FixtureVendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
  value={decisionForm.title}
  onChange={(e) => setDecisionForm({ ...decisionForm, title: e.target.value })}
  placeholder="e.g. Approve conditional use pending evidence renewal"
- className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
+ className="w-full rounded-full shadow-sm px-4 py-2.5 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
  />
  </div>
  <div>
@@ -623,7 +623,7 @@ function FixtureVendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
  id="dec-type"
  value={decisionForm.type}
  onChange={(e) => setDecisionForm({ ...decisionForm, type: e.target.value as DecisionType })}
- className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-info"
+ className="w-full rounded-full shadow-sm px-4 py-2.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-info"
  >
  <option value="Approve">Approve</option>
  <option value="Approve with conditions">Approve with conditions</option>
@@ -641,7 +641,7 @@ function FixtureVendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
  onChange={(e) => setDecisionForm({ ...decisionForm, rationale: e.target.value })}
  placeholder="Why is this the right call? This becomes the audit trail."
  rows={3}
- className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info resize-y"
+ className="w-full rounded-full shadow-sm px-4 py-2.5 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info resize-y"
  />
  </div>
  <div className="flex items-center justify-end gap-2 pt-1">

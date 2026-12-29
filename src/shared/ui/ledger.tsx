@@ -16,8 +16,9 @@ export function PageHeader({ reference, title, description, actions }: {
  <div className="relative pb-2 mb-6"><div aria-hidden="true" className="vx-halftone absolute -top-6 right-0 w-72 h-28 pointer-events-none" />
  <div className="flex flex-wrap items-end justify-between gap-3">
  <div className="min-w-0">
- {reference && <p className="inline-flex rounded-full border border-border bg-surface px-2.5 py-1 font-mono text-xs text-text-secondary m-0 mb-3">{reference}</p>}
+ {reference && <p className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 font-mono text-xs text-text-secondary m-0 mb-3 shadow-sm"><span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-[#9bd84e]" />{reference}</p>}
  <h1 className="text-page-title m-0">{title}</h1>
+ <div aria-hidden="true" className="mt-3 h-[5px] w-16 rounded-full bg-[#c6f24e]" />
  {description && <p className="text-base text-text-secondary mt-2 m-0 max-w-3xl">{description}</p>}
  </div>
  {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}
@@ -26,15 +27,17 @@ export function PageHeader({ reference, title, description, actions }: {
  );
 }
 
-export function SectionHeading({ title, description, actions }: {
+export function SectionHeading({ title, description, actions, count }: {
  title: string;
  description?: string;
  actions?: React.ReactNode;
+ count?: number;
 }) {
  return (
- <div className="flex flex-wrap items-end justify-between gap-2 mb-2">
+ <div className="flex flex-wrap items-end justify-between gap-2 mb-3 mt-2">
  <div>
- <h2 className="font-display text-xl font-bold tracking-tight text-text-primary m-0">{title}</h2>
+ <div aria-hidden="true" className="mb-2 h-[4px] w-10 rounded-full bg-[#c6f24e]" />
+ <h2 className="font-display text-xl font-bold tracking-tight text-text-primary m-0 flex items-center gap-2.5">{title}{count !== undefined && <span className="rounded-full bg-interactive border border-border-subtle px-2 py-0.5 font-mono text-xs font-semibold text-text-secondary">{count}</span>}</h2>
  {description && <p className="text-sm text-text-secondary mt-0.5 m-0">{description}</p>}
  </div>
  {actions}
@@ -60,15 +63,17 @@ export function MetricStrip({ items, ariaLabel }: { items: MetricStripItem[]; ar
  success: 'text-status-success',
  };
  return (
- <div role="region" aria-label={ariaLabel} className="flex flex-wrap border border-border-subtle bg-surface rounded-2xl shadow-sm divide-x divide-border-subtle overflow-hidden">
+ <div role="region" aria-label={ariaLabel} className="flex flex-wrap border border-border-subtle bg-surface rounded-[22px] shadow-sm divide-x divide-border-subtle overflow-hidden">
  {items.map((item, i) => {
+ const ticks = { default: 'bg-border-strong', critical: 'bg-risk-critical', warning: 'bg-status-warning', success: 'bg-status-success' };
  const inner = (
  <>
+ <span aria-hidden="true" className={`absolute left-5 top-0 h-[4px] w-8 rounded-b-full ${ticks[item.tone ?? 'default']}`} />
  <span className={`block font-display text-[28px] font-bold tabular-nums tracking-tight leading-tight ${tones[item.tone ?? 'default']}`}>{item.value}</span>
  <span className="block text-xs text-text-secondary mt-0.5">{item.label}{item.detail ? <span className="text-text-tertiary"> · {item.detail}</span> : null}</span>
  </>
  );
- const cls = 'flex-1 min-w-[140px] px-5 py-4 text-left transition-colors duration-200';
+ const cls = 'relative flex-1 min-w-[140px] px-5 py-4 text-left transition-colors duration-200';
  return item.onClick ? (
  <button key={i} type="button" onClick={item.onClick} aria-label={item.ariaLabel} className={`${cls} hover:bg-surface-hover`}>
  {inner}
@@ -170,7 +175,7 @@ export function DataTable<Row>({ caption, columns, rows, rowKey, state = 'ready'
  rowLabel?: (row: Row) => string;
 }) {
  return (
- <div className="border border-border-subtle bg-surface rounded-2xl shadow-sm overflow-x-auto">
+ <div className="border border-border-subtle bg-surface rounded-[22px] shadow-sm overflow-x-auto">
  <table className="vx-table">
  <caption className="sr-only">{caption}</caption>
  <thead>
@@ -194,7 +199,7 @@ export function DataTable<Row>({ caption, columns, rows, rowKey, state = 'ready'
  <tr><td colSpan={columns.length} className="text-risk-critical" role="alert">{errorMessage ?? 'Records could not be loaded.'}</td></tr>
  )}
  {state === 'ready' && rows.length === 0 && (
- <tr><td colSpan={columns.length} className="text-text-secondary">{emptyMessage ?? 'No records match the current filters.'}</td></tr>
+ <tr><td colSpan={columns.length}><div className="relative px-2 py-8 text-center"><div aria-hidden="true" className="vx-halftone absolute inset-0 pointer-events-none opacity-60" /><p className="relative text-sm font-medium text-text-secondary m-0">{emptyMessage ?? 'No records match the current filters.'}</p></div></td></tr>
  )}
  {state === 'ready' && rows.map(row => (
  <tr
@@ -271,7 +276,7 @@ export function DetailDrawer({ open, title, reference, onClose, children }: {
  <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={title}>
  <button type="button" aria-label="Close detail panel" onClick={onClose} className="absolute inset-0 bg-overlay cursor-default" />
  <aside className="relative w-full max-w-[520px] h-full bg-surface border-l border-border shadow-pop overflow-y-auto rounded-l-3xl">
- <div className="sticky top-0 bg-surface border-b border-border px-4 py-3 flex items-start justify-between gap-3">
+ <div className="sticky top-0 bg-surface border-b border-border px-5 py-4 flex items-start justify-between gap-3 overflow-hidden"><div aria-hidden="true" className="vx-halftone absolute -top-4 right-10 w-44 h-20 pointer-events-none" />
  <div className="min-w-0">
  {reference && <p className="font-mono text-xs text-text-tertiary m-0">{reference}</p>}
  <h2 className="text-base font-semibold text-text-primary m-0 truncate">{title}</h2>
@@ -281,12 +286,12 @@ export function DetailDrawer({ open, title, reference, onClose, children }: {
  type="button"
  onClick={onClose}
  aria-label="Close detail panel"
- className="p-1.5 rounded hover:bg-surface-hover text-text-secondary hover:text-text-primary shrink-0"
+ className="relative p-1.5 rounded-full hover:bg-surface-hover text-text-secondary hover:text-text-primary shrink-0"
  >
  <X aria-hidden="true" size={16} strokeWidth={1.5} />
  </button>
  </div>
- <div className="px-4 py-4">{children}</div>
+ <div className="px-5 py-5">{children}</div>
  </aside>
  </div>
  );

@@ -319,7 +319,7 @@ export function EvidenceInspectorWorkspace({
 
   {/* LEFT: Document Viewer / Preview (5 cols) */}
   <div className="lg:col-span-5 space-y-4">
-   <section className="border border-border bg-surface rounded-md overflow-hidden h-[760px] flex flex-col">
+   <section className="vx-panel overflow-hidden h-[760px] flex flex-col">
     <div className="bg-surface border-b border-border px-4 py-3 flex items-center justify-between shrink-0">
      <div className="flex items-center gap-2">
       <FileText aria-hidden="true" size={16} className="text-text-secondary" />
@@ -329,7 +329,7 @@ export function EvidenceInspectorWorkspace({
     </div>
 
     <div className="flex-1 bg-surface-hover/50 p-6 overflow-y-auto flex flex-col items-center justify-start text-left space-y-4 font-mono text-xs text-text-secondary select-none">
-     <div className="w-full bg-surface p-6 rounded-md border border-border space-y-4">
+     <div className="w-full bg-surface p-6 rounded-[14px] border border-border space-y-4">
       <div className="border-b border-border-subtle pb-3">
        <h3 className="font-semibold text-text-primary text-sm m-0">{inspectionModel.previewHeading}</h3>
        <p className="text-xs text-text-tertiary mt-0.5 m-0">{vendorName}</p>
@@ -338,13 +338,13 @@ export function EvidenceInspectorWorkspace({
       <div className="space-y-2 text-xs leading-relaxed text-text-secondary">
        <p className="m-0"><strong className="text-text-primary">Scope:</strong> {inspectionModel.previewScope}</p>
        <p className="m-0"><strong className="text-text-primary">Opinion:</strong> {inspectionModel.previewOpinion}</p>
-       <p className="bg-info/5 p-2.5 rounded-md border border-info/20 text-text-primary font-medium m-0">
+       <p className="bg-info/5 p-2.5 rounded-[14px] border border-info/20 text-text-primary font-medium m-0">
         {inspectionModel.previewHighlight}
        </p>
       </div>
      </div>
 
-     <div className="w-full bg-surface p-6 rounded-md border border-border opacity-60 space-y-2">
+     <div className="w-full bg-surface p-6 rounded-[14px] border border-border opacity-60 space-y-2">
       <span className="text-xs font-medium text-text-tertiary block">[Page 2 preview - system configuration schedule]</span>
       <div className="h-4 w-3/4 bg-border rounded-sm" />
       <div className="h-4 w-1/2 bg-border rounded-sm" />
@@ -361,7 +361,7 @@ export function EvidenceInspectorWorkspace({
   {/* RIGHT: Metadata, Facts, Controls, Findings, Citations & Actions (7 cols) */}
   <div className="lg:col-span-7 space-y-6">
 
-  <section className="border border-border bg-surface rounded-md p-4">
+  <section className="vx-panel p-5">
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4">
      <div>
       <span className="text-xs font-medium text-text-tertiary block">Associated vendor</span>
@@ -395,7 +395,7 @@ export function EvidenceInspectorWorkspace({
 
   <section>
    <SectionHeading title="Extracted facts & telemetry" />
-   <div className="border border-border bg-surface rounded-md px-4">
+   <div className="vx-panel px-4">
     <ul className="m-0 p-0 list-none divide-y divide-border-subtle">
      {inspectionModel.extractedFacts.map((fact) => (
       <li key={fact.id} className="py-3 flex items-start justify-between gap-3">
@@ -411,7 +411,7 @@ export function EvidenceInspectorWorkspace({
 
   <section className="flex flex-col">
    <SectionHeading title="Control mappings" />
-   <div className="border border-border bg-surface rounded-md px-4 flex-1">
+   <div className="vx-panel px-4 flex-1">
     {inspectionModel.controlMappings.length > 0 ? (
      <ul className="m-0 p-0 list-none divide-y divide-border-subtle">
       {inspectionModel.controlMappings.map((ctrl, idx) => (
@@ -432,7 +432,7 @@ export function EvidenceInspectorWorkspace({
 
   <section className="flex flex-col">
    <SectionHeading title="Associated findings" />
-   <div className="border border-border bg-surface rounded-md px-4 flex-1">
+   <div className="vx-panel px-4 flex-1">
     {inspectionModel.findings.length > 0 ? (
      <ul className="m-0 p-0 list-none divide-y divide-border-subtle">
       {inspectionModel.findings.map((find) => (
@@ -450,7 +450,7 @@ export function EvidenceInspectorWorkspace({
 
   </div>
 
-  <section className="border border-border bg-surface rounded-md p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+  <section className="vx-panel p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
     <div>
      <span className="text-sm font-semibold text-text-primary block">Analyst governance decision</span>
      <p className="text-xs text-text-secondary m-0">Verify document validity to push citation into the Evidence Repository.</p>

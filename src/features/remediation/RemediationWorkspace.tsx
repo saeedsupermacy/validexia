@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, Clock, Plus, ShieldCheck, Wrench } from 'l
 import { Button, EmptyState } from '../../shared/ui/core';
 import { DataTable, DecisionStamp, DetailDrawer, FilterBar, MetadataList, MetricStrip, PageHeader, ReferenceId, SectionHeading, StatusChip } from '../../shared/ui/ledger';
 import { Input, Textarea } from '../../shared/ui/forms';
+import { Panel, QueueRow } from '../../shared/ui/interiors';
 import { Dialog } from '../../shared/ui/Dialog';
 import { showToast } from '../../shared/ui/toast';
 import type { TenantContext } from '../../shared/api/session';
@@ -37,7 +38,7 @@ import {
  * never proves resolution.
  */
 
-const selectCls = 'flex h-9 rounded-md border border-border-strong bg-surface px-3 py-1 text-body transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+const selectCls = 'flex h-10 rounded-full border border-border bg-surface px-4 py-1 text-sm shadow-sm transition-colors hover:border-border-strong';
 const labelCls = 'block text-xs font-medium text-text-secondary mb-1';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -129,8 +130,25 @@ export function RemediationWorkspace() {
  { label: 'Your role', value: <span className="capitalize text-base">{tenant?.role ?? '—'}</span> },
  ]} />
 
+ {plans !== null && pendingReview > 0 && (
+ <Panel kicker="Decision queue" title="Awaiting independent review" description="Submitted plans wait here for a human decision. Completed actions never close a plan by themselves.">
+ <div className="space-y-2.5">
+ {plans.filter(plan => plan.status === 'SUBMITTED_FOR_REVIEW').slice(0, 5).map(plan => (
+ <QueueRow
+ key={plan.id}
+ icon={<ShieldCheck aria-hidden="true" size={18} strokeWidth={1.5} />}
+ title={plan.title}
+ detail={`${plan.findingTitle} · due ${formatDate(plan.dueDate)}${plan.overdue ? ' · overdue' : ''}`}
+ meta={severityBadge(plan.severity)}
+ actions={<Button size="sm" variant="outline" onClick={() => void openDetail(plan.id)}>Review</Button>}
+ />
+ ))}
+ </div>
+ </Panel>
+ )}
+
  <section>
- <SectionHeading title="Portfolio" />
+ <SectionHeading title="Portfolio" count={plans?.length} />
  <FilterBar
  chips={[
  ...(statusFilter ? [{ label: `Status: ${PLAN_STATUS_LABELS[statusFilter] ?? statusFilter}`, onRemove: () => setStatusFilter('') }] : []),
@@ -425,7 +443,7 @@ function PlanDetail({ detail, tenant, busy, setBusy, onChanged, onClose }: {
  </div>
  {plan.description && <p className="text-sm text-text-secondary">{plan.description}</p>}
  {plan.status === 'SUBMITTED_FOR_REVIEW' && (
- <p className="text-sm rounded-md border border-border bg-surface-hover/50 px-3 py-2">
+ <p className="text-sm rounded-[14px] border border-border bg-surface-hover/50 px-3 py-2">
  <ShieldCheck size={16} strokeWidth={1.5} aria-hidden="true" className="inline mr-1.5" />
  Submission #{plan.submissionVersion} by {userLabel(plan.submittedByUserId, tenant)} at{' '}
  <span className="font-mono text-xs">{formatInstant(plan.submittedAt)}</span>. Evidence linked: {plan.evidenceCount}
@@ -434,7 +452,7 @@ function PlanDetail({ detail, tenant, busy, setBusy, onChanged, onClose }: {
  </p>
  )}
  {plan.status === 'RISK_ACCEPTED' && (
- <p className="text-sm rounded-md border border-border bg-surface-hover/50 px-3 py-2">
+ <p className="text-sm rounded-[14px] border border-border bg-surface-hover/50 px-3 py-2">
  <AlertTriangle size={16} strokeWidth={1.5} aria-hidden="true" className="inline mr-1.5" />
  Risk was accepted by a reviewer: the residual risk remains and the finding severity
  ({plan.severity}) is unchanged.

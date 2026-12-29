@@ -22,8 +22,7 @@ import { LatestRequestScope } from '../access-grants/latestRequest';
  * confirms anything.
  */
 
-const inputCls =
- 'flex w-full rounded border border-border-strong bg-surface px-3 py-2 text-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+const inputCls = 'flex h-10 rounded-full border border-border bg-surface px-4 py-1 text-sm shadow-sm transition-colors hover:border-border-strong';
 const labelCls = 'block text-xs font-semibold text-text-secondary mb-1';
 
 export interface ClaimActionsProps {
@@ -191,12 +190,12 @@ export function ClaimActions({
  )}
  </div>
  {error && (
- <div role="alert" className="rounded-md border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">
+ <div role="alert" className="vx-panel vx-panel-danger px-3 py-2 text-sm text-risk-critical">
  {error}
  </div>
  )}
  {evidenceOpen && (
- <div className="rounded-md border border-border bg-surface p-3 space-y-2">
+ <div className="rounded-[14px] border border-border bg-surface p-3 space-y-2">
  {evidence === null && <p className="text-xs text-text-tertiary m-0">Loading evidence…</p>}
  {evidence !== null && evidence.length === 0 && (
  <p className="text-xs text-text-tertiary m-0">
@@ -266,7 +265,7 @@ export function ClaimActions({
  />
  </div>
  {error && (
- <div role="alert" className="rounded-md border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">
+ <div role="alert" className="vx-panel vx-panel-danger px-3 py-2 text-sm text-risk-critical">
  {error}
  </div>
  )}

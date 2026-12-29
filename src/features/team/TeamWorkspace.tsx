@@ -254,7 +254,7 @@ export function TeamWorkspace() {
  aria-controls="users-panel"
  id="users-tab"
  onClick={() => setActiveTab('users')}
- className={`flex items-center gap-2 px-3 py-1.5 rounded-md border text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-info ${
+ className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-info ${
  activeTab === 'users'
  ? 'bg-interactive text-text-primary border-border-strong'
  : 'border-transparent text-text-secondary hover:text-text-primary hover:bg-surface-hover'
@@ -271,7 +271,7 @@ export function TeamWorkspace() {
  aria-controls="roles-panel"
  id="roles-tab"
  onClick={() => setActiveTab('roles')}
- className={`flex items-center gap-2 px-3 py-1.5 rounded-md border text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-info ${
+ className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-info ${
  activeTab === 'roles'
  ? 'bg-interactive text-text-primary border-border-strong'
  : 'border-transparent text-text-secondary hover:text-text-primary hover:bg-surface-hover'
@@ -298,7 +298,7 @@ export function TeamWorkspace() {
  value={searchQuery}
  onChange={(e) => setSearchQuery(e.target.value)}
  placeholder="Search by name, email, or role..."
- className="w-full bg-surface border border-border rounded-md pl-9 pr-4 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
+ className="w-full rounded-full shadow-sm pl-9 pr-4 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
  />
  </div>
  <span className="text-xs text-text-tertiary font-mono ml-auto">Backend RBAC Enforced</span>
@@ -335,7 +335,7 @@ export function TeamWorkspace() {
  type="button"
  onClick={(e) => { e.stopPropagation(); setSelectedUser(user); }}
  aria-label={`Configure permissions for ${user.name}`}
- className="inline-flex items-center gap-1 px-2.5 py-1 text-sm font-medium text-text-secondary bg-base hover:bg-surface-hover border border-border rounded-md transition-colors focus:ring-2 focus:ring-info focus:outline-none"
+ className="inline-flex items-center gap-1 px-2.5 py-1 text-sm font-medium text-text-secondary bg-base hover:bg-surface-hover vx-inset transition-colors focus:ring-2 focus:ring-info focus:outline-none"
  >
  Configure <ArrowRight aria-hidden="true" size={16} strokeWidth={1.5} />
  </button>
@@ -409,7 +409,7 @@ export function TeamWorkspace() {
  inviteButtonRef.current?.focus();
  }} 
  aria-label="Close invite modal"
- className="p-1.5 rounded-md hover:bg-surface-hover text-text-tertiary hover:text-text-primary transition-colors focus:outline-none focus:ring-2 focus:ring-info"
+ className="p-1.5 rounded-[14px] hover:bg-surface-hover text-text-tertiary hover:text-text-primary transition-colors focus:outline-none focus:ring-2 focus:ring-info"
  >
  <X aria-hidden="true" size={16} strokeWidth={1.5} />
  </button>
@@ -424,7 +424,7 @@ export function TeamWorkspace() {
  placeholder="colleague@enterprise.com"
  value={inviteEmail}
  onChange={(e) => setInviteEmail(e.target.value)}
- className="w-full bg-base border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
+ className="w-full bg-base vx-inset px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
  />
  </div>
 
@@ -434,7 +434,7 @@ export function TeamWorkspace() {
  id="inviteRoleSelect"
  value={selectedRole}
  onChange={(e) => setSelectedRole(e.target.value)}
- className="w-full bg-base border border-border rounded-md px-3 py-2 text-sm text-text-secondary font-medium focus:outline-none focus:ring-2 focus:ring-info"
+ className="w-full bg-base vx-inset px-3 py-2 text-sm text-text-secondary font-medium focus:outline-none focus:ring-2 focus:ring-info"
  >
  <option value="Analyst">Analyst (Core Operations)</option>
  <option value="Admin">Admin (Tenant Management)</option>
@@ -452,12 +452,12 @@ export function TeamWorkspace() {
  value={customRoleInput}
  onChange={(e) => setCustomRoleInput(e.target.value)}
  placeholder="e.g. External Auditor, Legal Counsel" 
- className="w-full bg-base border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
+ className="w-full bg-base vx-inset px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
  />
  </div>
  )}
 
- <div className="p-3 border border-border rounded-md text-text-secondary text-sm leading-relaxed">
+ <div className="p-3 vx-inset text-text-secondary text-sm leading-relaxed">
  <strong>Demo note:</strong> no email is sent. Invited members appear in the list with "Pending Invitation" status. Roles are illustrative only.
  </div>
  </div>
@@ -551,7 +551,7 @@ export function TeamWorkspace() {
  id="drawerRoleSelect"
  value={selectedUser.role}
  onChange={(e) => updateMember(selectedUser.id, { role: e.target.value as UserRole })}
- className="w-full bg-base border border-border rounded-md px-3 py-2 text-sm text-text-secondary font-medium focus:outline-none focus:ring-2 focus:ring-info"
+ className="w-full bg-base vx-inset px-3 py-2 text-sm text-text-secondary font-medium focus:outline-none focus:ring-2 focus:ring-info"
  >
  <option value="Admin">Admin (Tenant Management)</option>
  <option value="Analyst">Analyst (Core Operations)</option>

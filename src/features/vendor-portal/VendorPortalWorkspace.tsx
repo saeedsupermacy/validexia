@@ -149,7 +149,7 @@ export function VendorPortalWorkspace() {
           <select
             value={selectedVendorId}
             onChange={(e) => setSelectedVendorId(e.target.value)}
-            className="bg-surface border border-border rounded-md px-3 py-1.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-info"
+            className="rounded-full shadow-sm px-3 py-1.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-info"
             aria-label="Switch vendor view"
           >
             {vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
@@ -251,11 +251,11 @@ export function VendorPortalWorkspace() {
 
       <section>
         <SectionHeading title="Messages with Your Assessor" />
-        <div className="border border-border bg-surface rounded-md p-4 space-y-4">
+        <div className="vx-panel p-5 space-y-4">
           <div className="space-y-3 max-h-64 overflow-y-auto">
             {messages.map((msg, idx) => (
               <div key={idx} className={`flex ${msg.mine ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[75%] p-3 rounded-md border ${msg.mine ? 'bg-interactive border-border-strong' : 'bg-base border-border'}`}>
+                <div className={`max-w-[75%] p-3 rounded-[14px] border ${msg.mine ? 'bg-interactive border-border-strong' : 'bg-base border-border'}`}>
                   <p className="text-xs font-medium mb-1 text-text-tertiary">
                     {msg.from} • {msg.role}
                   </p>
@@ -272,7 +272,7 @@ export function VendorPortalWorkspace() {
               onChange={(e) => setMessageText(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
               placeholder="Write a message to your assessor..."
-              className="flex-1 bg-base border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
+              className="flex-1 bg-base vx-inset px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
             />
             <Button size="sm" variant="primary" onClick={sendMessage} disabled={!messageText.trim()} aria-label="Send message">
               <Send aria-hidden="true" size={16} strokeWidth={1.5} />
@@ -288,7 +288,7 @@ export function VendorPortalWorkspace() {
       {/* Questionnaire modal */}
       {openQuestionnaireId && createPortal(
         <div role="dialog" aria-modal="true" aria-labelledby="questionnaire-title" className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4 animate-in fade-in duration-200" onClick={closeQuestionnaire}>
-          <div className="bg-surface rounded-md max-w-lg w-full p-6 space-y-5" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-surface rounded-[14px] max-w-lg w-full p-6 space-y-5" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-xs font-medium text-text-secondary m-0">Questionnaire</p>
@@ -296,7 +296,7 @@ export function VendorPortalWorkspace() {
                   {requests.find(r => r.id === openQuestionnaireId)?.title}
                 </h2>
               </div>
-              <button type="button" onClick={closeQuestionnaire} className="p-1.5 rounded-md hover:bg-surface-hover text-text-tertiary hover:text-text-primary focus:outline-none focus:ring-2 focus:ring-info" aria-label="Close questionnaire">
+              <button type="button" onClick={closeQuestionnaire} className="p-1.5 rounded-[14px] hover:bg-surface-hover text-text-tertiary hover:text-text-primary focus:outline-none focus:ring-2 focus:ring-info" aria-label="Close questionnaire">
                 <X aria-hidden="true" size={16} strokeWidth={1.5} />
               </button>
             </div>
@@ -347,7 +347,7 @@ export function VendorPortalWorkspace() {
                 onChange={(e) => setAnswers(a => ({ ...a, notes: e.target.value }))}
                 rows={3}
                 placeholder="Anything the assessor should know..."
-                className="w-full bg-base border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
+                className="w-full bg-base vx-inset px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
               />
             </div>
 

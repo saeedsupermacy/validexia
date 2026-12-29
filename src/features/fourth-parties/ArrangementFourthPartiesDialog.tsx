@@ -22,8 +22,7 @@ import { LatestRequestScope } from '../access-grants/latestRequest';
  * confirms an association.
  */
 
-const inputCls =
- 'flex h-8 w-full rounded border border-border-strong bg-surface px-3 py-1 text-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+const inputCls = 'flex h-10 rounded-full border border-border bg-surface px-4 py-1 text-sm shadow-sm transition-colors hover:border-border-strong';
 const labelCls = 'block text-xs font-semibold text-text-secondary mb-1';
 
 async function loadAllCandidates(vendorId: string) {
@@ -138,7 +137,7 @@ export function ArrangementFourthPartiesDialog({
  relationship.
  </p>
  {error && (
- <div role="alert" className="rounded-md border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">
+ <div role="alert" className="vx-panel vx-panel-danger px-3 py-2 text-sm text-risk-critical">
  {error}
  </div>
  )}
@@ -151,7 +150,7 @@ export function ArrangementFourthPartiesDialog({
  </p>
  )}
  {associations?.map(association => (
- <div key={association.id} className="rounded-md border border-border bg-surface p-3.5 space-y-2">
+ <div key={association.id} className="rounded-[14px] border border-border bg-surface p-3.5 space-y-2">
  <div className="flex flex-wrap items-center justify-between gap-2">
  <span className="text-sm font-semibold text-text-primary">{association.fourthPartyName}</span>
  <span className="flex flex-wrap gap-1.5">
@@ -205,7 +204,7 @@ export function ArrangementFourthPartiesDialog({
  </Button>
  </div>
  {candidatesError && (
- <div role="alert" className="rounded-md border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">
+ <div role="alert" className="vx-panel vx-panel-danger px-3 py-2 text-sm text-risk-critical">
  Candidate relationships could not be loaded ({candidatesError}). This does not mean the
  vendor has none.
  </div>

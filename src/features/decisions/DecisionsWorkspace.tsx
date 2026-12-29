@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Scale } from 'lucide-react';
 import { EmptyState } from '../../shared/ui/core';
 import { DataTable, DecisionStamp, FilterBar, PageHeader, SectionHeading, StatusChip } from '../../shared/ui/ledger';
+import { HeatStrip, Panel } from '../../shared/ui/interiors';
 import type { TenantContext } from '../../shared/api/session';
 import type { ApiDecision } from '../remediation/api';
 import {
@@ -22,7 +23,7 @@ import { OutcomeAssessmentsPanel } from '../outcome-assessments/OutcomeAssessmen
  * deletes, or fabricates a decision. No demo data.
  */
 
-const selectCls = 'flex h-8 rounded-md border border-border-strong bg-surface px-3 py-1 text-body transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+const selectCls = 'flex h-10 rounded-full border border-border bg-surface px-4 py-1 text-sm shadow-sm transition-colors hover:border-border-strong';
 
 function decisionStamp(decisionType: string) {
  const tone = decisionType === 'CLOSE_COMPLETED' || decisionType === 'ACCEPT_RISK'
@@ -72,8 +73,21 @@ export function DecisionsWorkspace() {
  description="Read-only history of human remediation decisions — closure, risk acceptance, rejected submissions, and reopens — each with its reason, decider, and the submission it judged. Decisions are recorded in the Remediation workspace and are never edited or deleted."
  />
 
+ {visible.length > 0 && (
+ <Panel kicker="Human decisions" title="Outcome strip" description="One cell per decision shown, oldest judgement first in register order. Risk acceptance is a recorded human call, never a score.">
+ <HeatStrip
+ ariaLabel={`Decision outcomes: ${visible.map(d => `${d.planTitle} ${DECISION_LABELS[d.decisionType] ?? d.decisionType}`).join(', ')}`}
+ cells={visible.map(d => ({
+ label: DECISION_LABELS[d.decisionType] ?? d.decisionType,
+ tone: d.decisionType.includes('ACCEPT') ? 'warn' as const : d.decisionType.includes('REJECT') || d.decisionType.includes('REOPEN') ? 'bad' as const : 'ok' as const,
+ title: `${d.planTitle} — ${DECISION_LABELS[d.decisionType] ?? d.decisionType}`,
+ }))}
+ />
+ </Panel>
+ )}
+
  <section aria-label="Decision history">
- <SectionHeading title="Decision history" />
+ <SectionHeading title="Decision history" count={visible.length} />
  <FilterBar
  chips={[
  ...(typeFilter ? [{ label: `Decision: ${DECISION_LABELS[typeFilter] ?? typeFilter}`, onRemove: () => setTypeFilter('') }] : []),

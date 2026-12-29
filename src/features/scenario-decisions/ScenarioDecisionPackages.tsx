@@ -49,7 +49,7 @@ import { OutcomesReviewPanel } from '../outcomes-review/OutcomesReviewPanel';
  * server confirms them.
  */
 
-const selectCls = 'flex h-8 w-full rounded-md border border-border-strong bg-surface px-3 py-1 text-body transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info disabled:opacity-50';
+const selectCls = 'flex h-10 rounded-full border border-border bg-surface px-4 py-1 text-sm shadow-sm transition-colors hover:border-border-strong';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function statusMark(status: PackageStatus) {
@@ -386,7 +386,7 @@ export function ScenarioDecisionPackages({
 
  return (
  <div>
- <div className="border border-status-warning bg-surface rounded-md p-4 mb-4" role="note">
+ <div className="vx-panel vx-panel-warn p-5 mb-4" role="note">
  <p className="text-sm text-text-primary m-0 flex items-start gap-2">
  <FlaskConical aria-hidden="true" size={16} strokeWidth={1.5} className="mt-0.5 shrink-0" />
  <span>
@@ -482,13 +482,13 @@ export function ScenarioDecisionPackages({
  </section>
 
  {detailError && (
- <div className="border border-status-warning bg-surface rounded-md p-4 mt-4" role="alert">
+ <div className="vx-panel vx-panel-warn p-5 mt-4" role="alert">
  <p className="text-sm text-text-secondary m-0">Package could not be loaded: {detailError}</p>
  </div>
  )}
 
  {pkg && detail && snapshot && form && (
- <section aria-label={pkg.title} className="border border-border bg-surface rounded-md p-4 mt-4">
+ <section aria-label={pkg.title} className="vx-panel p-5 mt-4">
  <div className="flex flex-wrap items-center gap-3">
  <h2 className="text-base font-semibold text-text-primary m-0">{pkg.title}</h2>
  {statusMark(pkg.status)}
@@ -539,7 +539,7 @@ export function ScenarioDecisionPackages({
  )}
  <div className="grid gap-4 md:grid-cols-2 mt-4">
  {snapshot.scenarios.map(scenario => (
- <div key={scenario.scenarioId} className="border border-border bg-surface rounded-md p-4">
+ <div key={scenario.scenarioId} className="vx-panel p-5">
  <div className="flex flex-wrap items-center gap-2">
  <h4 className="text-sm font-semibold text-text-primary m-0">{scenario.name}</h4>
  {scenario.status === 'REFUSED'

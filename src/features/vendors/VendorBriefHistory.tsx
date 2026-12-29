@@ -63,9 +63,9 @@ export function VendorBriefHistory({ vendorId, vendorName }: { vendorId: string;
  </Button>
  )}
  />
- <div className="border border-border bg-surface rounded-md p-4 space-y-4">
+ <div className="vx-panel p-5 space-y-4">
  {error ? (
- <div role="alert" className="flex items-start gap-2.5 rounded-md border border-status-warning/30 bg-status-warning/10 px-3.5 py-3">
+ <div role="alert" className="flex items-start gap-2.5 vx-panel vx-panel-warn px-3.5 py-3">
  <AlertTriangle aria-hidden="true" size={16} className="text-status-warning shrink-0 mt-0.5" />
  <div>
  <p className="text-sm text-text-secondary m-0">Brief history could not be loaded ({error}).</p>
@@ -103,7 +103,7 @@ export function VendorBriefHistory({ vendorId, vendorName }: { vendorId: string;
  )}
  {run.state === 'SUCCEEDED' && outcome?.brief && <BriefResultView brief={outcome.brief} />}
  {run.state === 'SUCCEEDED' && !outcome?.brief && (
- <div className="flex items-start gap-2.5 rounded-md border border-status-warning/30 bg-status-warning/10 px-3.5 py-3">
+ <div className="flex items-start gap-2.5 vx-panel vx-panel-warn px-3.5 py-3">
  <AlertTriangle aria-hidden="true" size={16} className="text-status-warning shrink-0 mt-0.5" />
  <div>
  <p className="text-sm font-semibold text-text-primary m-0">The run finished, but its result is not a valid brief</p>

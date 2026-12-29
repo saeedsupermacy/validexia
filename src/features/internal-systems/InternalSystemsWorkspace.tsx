@@ -92,7 +92,7 @@ export function InternalSystemsWorkspace() {
  {loading && systems === null && <TableSkeleton rows={5} cols={5} />}
 
  {!loading && loadError && systems === null && (
- <section className="border border-border bg-surface rounded-md p-4" role="alert">
+ <section className="vx-panel p-5" role="alert">
  <h2 className="text-sm font-semibold text-text-primary m-0">Internal systems could not be loaded</h2>
  <p className="text-sm text-text-secondary mt-1">{loadError}</p>
  <Button type="button" variant="outline" size="sm" className="mt-4" onClick={() => load()}>
@@ -277,7 +277,7 @@ function SystemFormDialog({
  </div>
 
  {formError && (
- <p role="alert" className="mt-4 text-sm text-risk-critical bg-risk-critical/10 border border-risk-critical/30 rounded-md px-3 py-2">
+ <p role="alert" className="mt-4 text-sm text-risk-critical bg-risk-critical/10 border border-risk-critical/30 rounded-full px-3 py-2">
  {formError}
  </p>
  )}
@@ -396,7 +396,7 @@ function LifecycleConfirmDialog({
  </p>
  )}
  {error && (
- <p role="alert" className="mt-4 text-sm text-risk-critical bg-risk-critical/10 border border-risk-critical/30 rounded-md px-3 py-2">
+ <p role="alert" className="mt-4 text-sm text-risk-critical bg-risk-critical/10 border border-risk-critical/30 rounded-full px-3 py-2">
  {error}
  </p>
  )}

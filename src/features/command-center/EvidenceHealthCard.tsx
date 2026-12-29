@@ -79,7 +79,7 @@ export function EvidenceHealthCard() {
  return (
  <section>
  <SectionHeading title="Evidence sufficiency & confidence" description="Evaluating whether available documentation is sufficient to support decisions." />
- <div className="border border-border bg-surface rounded-md p-4 flex flex-col space-y-4">
+ <div className="vx-panel p-5 flex flex-col space-y-4">
  
  <div className="space-y-3">
  <div className="flex justify-between text-xs font-semibold">

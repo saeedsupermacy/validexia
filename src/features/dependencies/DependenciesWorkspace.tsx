@@ -29,7 +29,7 @@ import { apiErrorMessage, loadDetail, loadOverview } from './service';
  * local fallback: loading, empty and error states render honestly.
  */
 
-const selectCls = 'flex h-8 w-full rounded border border-border-strong bg-surface px-3 py-1 text-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+const selectCls = 'flex h-10 rounded-full border border-border bg-surface px-4 py-1 text-sm shadow-sm transition-colors hover:border-border-strong';
 
 const ENTITY_LABEL: Record<ApiEntityType, string> = {
  arrangement: 'Arrangement',
@@ -54,7 +54,7 @@ function entityCell(type: ApiEntityType, id: string, name: string, onSelect: (ty
  >
  {name}
  </button>
- <p className="text-xs text-text-secondary mt-0.5 m-0">{ENTITY_LABEL[type]}</p>
+ <p className="mt-1 m-0"><span className="inline-flex rounded-full border border-border-subtle bg-interactive px-2 py-0.5 font-mono text-[11px] font-semibold text-text-secondary">{ENTITY_LABEL[type]}</span></p>
  </>
  );
 }
@@ -85,7 +85,7 @@ function RelationshipTable({
  {
  key: 'to-arrow',
  header: '',
- render: () => <ArrowRight aria-hidden="true" size={16} strokeWidth={1.5} className="text-text-tertiary" />,
+ render: () => <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#c6f24e] text-[#10131f]"><ArrowRight aria-hidden="true" size={14} strokeWidth={2} /></span>,
  },
  {
  key: 'to',
@@ -205,7 +205,7 @@ export function DependenciesWorkspace() {
  {loading && overview === null && <TableSkeleton rows={5} cols={6} />}
 
  {!loading && loadError && overview === null && (
- <div className="border border-border bg-surface rounded-md p-4" role="alert">
+ <div className="vx-panel p-5" role="alert">
  <h2 className="text-sm font-semibold text-text-primary m-0">Dependency data could not be loaded</h2>
  <p className="text-sm text-text-secondary mt-1">{loadError}</p>
  <Button type="button" variant="outline" size="sm" className="mt-4" onClick={() => load(filters)}>
@@ -217,7 +217,7 @@ export function DependenciesWorkspace() {
  {overview !== null && counts && (
  <>
  {loadError && (
- <div className="border border-status-warning bg-surface rounded-md p-4 mb-4" role="alert">
+ <div className="vx-panel vx-panel-warn p-5 mb-4" role="alert">
  <p className="text-sm text-text-secondary m-0">
  The latest refresh failed ({loadError}). Showing the last successfully loaded data — it may be stale.
  <Button type="button" variant="outline" size="sm" className="ml-3" onClick={() => load(filters)}>
@@ -359,8 +359,9 @@ export function DependenciesWorkspace() {
 
  <section className="mt-4">
  <SectionHeading title="What this view cannot tell you yet" />
- <div className="border border-border bg-surface rounded-md p-4">
- <ul className="text-sm text-text-secondary m-0 pl-5">
+ <div className="vx-ink p-6"><div aria-hidden="true" className="vx-ink-glow" />
+ <p className="vx-kicker vx-kicker-lime relative m-0 mb-3">Known gaps · not filled in</p>
+ <ul className="relative text-sm text-text-secondary m-0 pl-5 space-y-1.5">
  {overview.gaps.map(gap => (
  <li key={gap}>{gap}</li>
  ))}
@@ -371,7 +372,7 @@ export function DependenciesWorkspace() {
  )}
 
  {detailError && (
- <div className="border border-status-warning bg-surface rounded-md p-4 mt-4" role="alert">
+ <div className="vx-panel vx-panel-warn p-5 mt-4" role="alert">
  <p className="text-sm text-text-secondary m-0">Detail could not be loaded: {detailError}</p>
  </div>
  )}
@@ -426,7 +427,7 @@ export function DependenciesWorkspace() {
  </div>
  )}
 
- <div className="border border-border bg-surface rounded-md p-4 mt-4">
+ <div className="vx-panel p-5 mt-4">
  <ul className="text-sm text-text-secondary m-0 pl-5">
  {detail.gaps.map(gap => (
  <li key={gap}>{gap}</li>

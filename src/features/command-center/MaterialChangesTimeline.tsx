@@ -18,7 +18,7 @@ export function MaterialChangesTimeline() {
  return (
  <section id="material-changes-feed">
  <SectionHeading title="Material changes & decision feed" description="What changed across your portfolio — risk scores, evidence, remediations, contracts — newest first. Things you do in the app appear here too." />
- <div className="border border-border bg-surface rounded-md p-4">
+ <div className="vx-panel p-5">
  <FilterBar
  chips={selectedFilter !== 'all' ? [{ label: selectedFilter === 'critical' ? 'Critical+High' : 'Risk Shifts', onRemove: () => setSelectedFilter('all') }] : []}
  onClearAll={selectedFilter !== 'all' ? () => setSelectedFilter('all') : undefined}
@@ -31,7 +31,7 @@ export function MaterialChangesTimeline() {
  type="button"
  onClick={() => setSelectedFilter('all')}
  aria-pressed={selectedFilter === 'all'}
- className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-info border ${
+ className={`px-2.5 py-1 rounded-[14px] text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-info border ${
  selectedFilter === 'all'
  ? 'bg-surface-hover text-text-primary border-border-strong'
  : 'bg-surface text-text-secondary border-border hover:text-text-primary hover:bg-surface-hover'
@@ -43,7 +43,7 @@ export function MaterialChangesTimeline() {
  type="button"
  onClick={() => setSelectedFilter('critical')}
  aria-pressed={selectedFilter === 'critical'}
- className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-info border ${
+ className={`px-2.5 py-1 rounded-[14px] text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-info border ${
  selectedFilter === 'critical'
  ? 'bg-surface-hover text-text-primary border-border-strong'
  : 'bg-surface text-text-secondary border-border hover:text-text-primary hover:bg-surface-hover'
@@ -55,7 +55,7 @@ export function MaterialChangesTimeline() {
  type="button"
  onClick={() => setSelectedFilter('risk_change')}
  aria-pressed={selectedFilter === 'risk_change'}
- className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-info border ${
+ className={`px-2.5 py-1 rounded-[14px] text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-info border ${
  selectedFilter === 'risk_change'
  ? 'bg-surface-hover text-text-primary border-border-strong'
  : 'bg-surface text-text-secondary border-border hover:text-text-primary hover:bg-surface-hover'

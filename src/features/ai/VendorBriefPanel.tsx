@@ -102,8 +102,9 @@ export function VendorBriefPanel({ initialVendorId }: { initialVendorId?: string
  const isRunning = !!run && (run.state === 'PENDING' || run.state === 'RUNNING');
 
  return (
- <section className="border border-border bg-surface rounded-md p-4">
+ <section className="vx-panel p-6">
  <div className="space-y-4">
+ <p className="vx-kicker m-0">AI workbench · cited facts only</p>
  <SectionHeading
  title="Vendor Intelligence Brief"
  description="Runs the vendor.intelligence agent on the existing engine against a real vendor record. Facts in the brief cite the record fields they came from; the agent invents no scores and claims no external verification."
@@ -111,7 +112,7 @@ export function VendorBriefPanel({ initialVendorId }: { initialVendorId?: string
  />
 
  {unavailable ? (
- <div role="alert" className="flex items-start gap-2.5 rounded-md border border-status-warning/30 bg-status-warning/10 px-3.5 py-3">
+ <div role="alert" className="flex items-start gap-2.5 vx-panel vx-panel-warn px-3.5 py-3">
  <AlertTriangle aria-hidden="true" size={16} className="text-status-warning shrink-0 mt-0.5" />
  <p className="text-sm text-text-secondary m-0">{unavailable}</p>
  </div>
@@ -126,7 +127,7 @@ export function VendorBriefPanel({ initialVendorId }: { initialVendorId?: string
  id="brief-vendor"
  value={selectedVendorId}
  onChange={e => setSelectedVendorId(e.target.value)}
- className="flex-1 bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-info"
+ className="flex-1 rounded-full shadow-sm px-4 py-2.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-info"
  >
  {vendors.map(v => (
  <option key={v.id} value={v.id}>{v.name} ({v.code}){v.status === 'Terminated' ? ' — Terminated' : ''}</option>
@@ -139,7 +140,7 @@ export function VendorBriefPanel({ initialVendorId }: { initialVendorId?: string
  )}
 
  {createError && (
- <div role="alert" className="flex items-start gap-2.5 rounded-md border border-risk-critical/30 bg-risk-critical/10 px-3.5 py-3">
+ <div role="alert" className="flex items-start gap-2.5 vx-panel vx-panel-danger px-3.5 py-3">
  <XCircle aria-hidden="true" size={16} className="text-risk-critical shrink-0 mt-0.5" />
  <div>
  <p className="text-sm font-semibold text-risk-critical m-0">The run could not be created</p>
@@ -149,7 +150,7 @@ export function VendorBriefPanel({ initialVendorId }: { initialVendorId?: string
  )}
 
  {run && (
- <div className="rounded-md border border-border bg-base p-4 space-y-4" aria-live="polite">
+ <div className="vx-inset p-4 space-y-4" aria-live="polite">
  <div className="flex flex-wrap items-center gap-2 text-xs">
  <span className="font-semibold text-text-primary">Run</span>
  <ReferenceId value={run.id} label={`${run.id.slice(0, 8)}…`} />
@@ -181,7 +182,7 @@ export function VendorBriefPanel({ initialVendorId }: { initialVendorId?: string
  )}
 
  {run.state === 'WAITING_APPROVAL' && (
- <div className="flex items-start gap-2.5 rounded-md border border-status-warning/30 bg-status-warning/10 px-3.5 py-3">
+ <div className="flex items-start gap-2.5 vx-panel vx-panel-warn px-3.5 py-3">
  <AlertTriangle aria-hidden="true" size={16} className="text-status-warning shrink-0 mt-0.5" />
  <p className="text-sm text-text-secondary m-0">
  This run is parked waiting for a human approval decision in the engine. It has not produced a brief.
@@ -190,7 +191,7 @@ export function VendorBriefPanel({ initialVendorId }: { initialVendorId?: string
  )}
 
  {run.state === 'FAILED' && (
- <div role="alert" className="flex items-start gap-2.5 rounded-md border border-risk-critical/30 bg-risk-critical/10 px-3.5 py-3">
+ <div role="alert" className="flex items-start gap-2.5 vx-panel vx-panel-danger px-3.5 py-3">
  <XCircle aria-hidden="true" size={16} className="text-risk-critical shrink-0 mt-0.5" />
  <div>
  <p className="text-sm font-semibold text-risk-critical m-0">Run failed — no brief was produced</p>
@@ -204,13 +205,13 @@ export function VendorBriefPanel({ initialVendorId }: { initialVendorId?: string
  )}
 
  {run.state === 'SUCCEEDED' && !brief && (
- <div role="alert" className="flex items-start gap-2.5 rounded-md border border-status-warning/30 bg-status-warning/10 px-3.5 py-3">
+ <div role="alert" className="flex items-start gap-2.5 vx-panel vx-panel-warn px-3.5 py-3">
  <AlertTriangle aria-hidden="true" size={16} className="text-status-warning shrink-0 mt-0.5" />
  <div>
  <p className="text-sm font-semibold text-text-primary m-0">The run finished, but its result is not a valid brief</p>
  <p className="text-sm text-text-secondary mt-0.5 m-0">The result is shown raw below and is NOT rendered as a brief.</p>
  {briefOutcome?.raw && (
- <pre className="mt-2 max-h-48 overflow-auto rounded-md bg-surface border border-border p-3 font-mono text-xs text-text-secondary whitespace-pre-wrap">{briefOutcome.raw}</pre>
+ <pre className="mt-2 max-h-48 overflow-auto rounded-[14px] bg-surface border border-border p-3 font-mono text-xs text-text-secondary whitespace-pre-wrap">{briefOutcome.raw}</pre>
  )}
  </div>
  </div>

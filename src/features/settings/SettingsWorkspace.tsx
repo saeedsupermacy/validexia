@@ -134,7 +134,7 @@ export function SettingsWorkspace() {
  title="Settings"
  description="Configure global risk thresholds, security policies, and administrative preferences."
  actions={savedToast ? (
- <div className="flex items-center gap-2 border border-status-success px-3 py-1.5 rounded-md text-xs font-medium text-status-success">
+ <div className="flex items-center gap-2 border border-status-success px-3 py-1.5 rounded-full text-xs font-medium text-status-success">
  <CheckCircle2 aria-hidden="true" size={16} strokeWidth={1.5} /> Settings updated successfully
  </div>
  ) : undefined}
@@ -143,16 +143,16 @@ export function SettingsWorkspace() {
  <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start">
  
  {/* Left Sub-Navigation Sidebar (1 col) */}
- <nav className="border border-border bg-surface rounded-md lg:sticky lg:top-6">
+ <nav className="vx-panel p-2 lg:sticky lg:top-6">
  <div className="p-2 space-y-1" role="group" aria-label="Settings Categories">
  {categories.map(cat => (
  <button
  key={cat.id}
  type="button"
  onClick={() => setActiveCategory(cat.id)}
- className={`w-full text-left px-3 py-2 rounded-md text-sm font-medium transition-colors flex items-center justify-between focus:outline-none focus:ring-2 focus:ring-info ${
+ className={`w-full text-left px-3 py-2 rounded-full text-sm font-medium transition-colors flex items-center justify-between focus:outline-none focus:ring-2 focus:ring-info ${
  activeCategory === cat.id
- ? 'bg-interactive text-text-primary border border-border-strong'
+ ? 'bg-[#10131f] text-[#fbfaf6] shadow-sm'
  : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'
  }`}
  >
@@ -175,7 +175,7 @@ export function SettingsWorkspace() {
  
  {/* 1. ORGANIZATION SETTINGS */}
  {activeCategory === 'Organization' && (
- <section className="border border-border bg-surface rounded-md p-4">
+ <section className="vx-panel p-5">
  <SectionHeading title="Organization & Tenant Profile" />
  <div className="space-y-4 text-sm">
  <div className="space-y-1.5">
@@ -185,18 +185,18 @@ export function SettingsWorkspace() {
  type="text" 
  value={orgName} 
  onChange={(e) => setOrgName(e.target.value)}
- className="w-full bg-base border border-border rounded-md px-3 py-2 text-sm text-text-primary font-medium focus:outline-none focus:ring-2 focus:ring-info"
+ className="w-full bg-base vx-inset px-3 py-2 text-sm text-text-primary font-medium focus:outline-none focus:ring-2 focus:ring-info"
  />
  </div>
 
  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
  <div className="space-y-1.5">
  <label htmlFor="tenantIdInput" className="text-xs font-medium text-text-secondary block">Tenant ID (UUID)</label>
- <input id="tenantIdInput" type="text" readOnly value="ten_994821a...77b" className="w-full bg-base border border-border rounded-md px-3 py-2 text-sm font-mono text-text-tertiary" />
+ <input id="tenantIdInput" type="text" readOnly value="ten_994821a...77b" className="w-full bg-base vx-inset px-3 py-2 text-sm font-mono text-text-tertiary" />
  </div>
  <div className="space-y-1.5">
  <label htmlFor="primaryComplianceSelect" className="text-xs font-medium text-text-secondary block">Primary Industry Compliance</label>
- <select id="primaryComplianceSelect" value={complianceProfile} onChange={(e) => setComplianceProfile(e.target.value)} className="w-full bg-base border border-border rounded-md px-3 py-2 text-sm text-text-secondary font-medium focus:outline-none focus:ring-2 focus:ring-info">
+ <select id="primaryComplianceSelect" value={complianceProfile} onChange={(e) => setComplianceProfile(e.target.value)} className="w-full bg-base vx-inset px-3 py-2 text-sm text-text-secondary font-medium focus:outline-none focus:ring-2 focus:ring-info">
  <option>SOC 2 Type II & GDPR</option>
  <option>HIPAA & HITRUST</option>
  <option>PCI-DSS Level 1</option>
@@ -215,7 +215,7 @@ export function SettingsWorkspace() {
 
  {/* 2. RISK MODEL SETTINGS */}
  {activeCategory === 'Risk model' && (
- <section className="border border-border bg-surface rounded-md p-4">
+ <section className="vx-panel p-5">
  <SectionHeading title="Quantitative Risk Scoring & Thresholds" />
  <div className="space-y-4 text-sm">
  <div className="space-y-1.5">
@@ -224,7 +224,7 @@ export function SettingsWorkspace() {
  id="riskToleranceSelect"
  value={riskTolerance}
  onChange={(e) => setRiskTolerance(e.target.value)}
- className="w-full bg-base border border-border rounded-md px-3 py-2 text-sm text-text-secondary font-medium focus:outline-none focus:ring-2 focus:ring-info"
+ className="w-full bg-base vx-inset px-3 py-2 text-sm text-text-secondary font-medium focus:outline-none focus:ring-2 focus:ring-info"
  >
  <option>Strict: flag vendors scoring 80+</option>
  <option>Balanced: flag vendors scoring 65+</option>
@@ -255,7 +255,7 @@ export function SettingsWorkspace() {
 
  {/* 3. POLICIES SETTINGS */}
  {activeCategory === 'Policies' && (
- <section className="border border-border bg-surface rounded-md p-4">
+ <section className="vx-panel p-5">
  <SectionHeading title="Enterprise Compliance Policies" />
  <div className="space-y-4 text-sm">
  <div className="space-y-3">
@@ -287,7 +287,7 @@ export function SettingsWorkspace() {
 
  {/* 4. NOTIFICATIONS SETTINGS */}
  {activeCategory === 'Notifications' && (
- <section className="border border-border bg-surface rounded-md p-4">
+ <section className="vx-panel p-5">
  <SectionHeading title="Alert & Signal Routing" />
  <div className="space-y-4 text-sm">
  <div className="space-y-3">
@@ -319,11 +319,11 @@ export function SettingsWorkspace() {
 
  {/* 5. SECURITY SETTINGS (HIGH-STAKES / SERIOUS) */}
  {activeCategory === 'Security' && (
- <section className="border border-border bg-surface rounded-md p-4">
+ <section className="vx-panel p-5">
  <SectionHeading title="Security & Strict Access Control (High-Stakes)" />
  <div className="space-y-6 text-sm">
  
- <div className="p-4 border border-status-warning rounded-md flex items-start gap-3">
+ <div className="p-4 border border-status-warning rounded-[14px] flex items-start gap-3">
  <AlertTriangle aria-hidden="true" size={16} strokeWidth={1.5} className="text-status-warning shrink-0 mt-0.5" />
  <div className="space-y-1">
  <strong className="text-text-primary font-semibold">Strict Tenant Isolation Enforced</strong>
@@ -353,7 +353,7 @@ export function SettingsWorkspace() {
  id="sessionTimeoutSelect"
  value={sessionTimeout}
  onChange={(e) => setSessionTimeout(e.target.value)}
- className="w-full bg-base border border-border rounded-md px-3 py-2 text-sm text-text-secondary font-medium focus:outline-none focus:ring-2 focus:ring-risk-critical"
+ className="w-full bg-base vx-inset px-3 py-2 text-sm text-text-secondary font-medium focus:outline-none focus:ring-2 focus:ring-risk-critical"
  >
  <option>15 Minutes of Inactivity</option>
  <option>30 Minutes of Inactivity</option>
@@ -369,7 +369,7 @@ export function SettingsWorkspace() {
  value={ipWhitelist}
  onChange={(e) => setIpWhitelist(e.target.value)}
  placeholder={"192.168.1.0/24\n10.0.4.0/22"}
- className="w-full bg-base border border-border rounded-md p-3 font-mono text-sm text-text-secondary focus:outline-none focus:ring-2 focus:ring-info"
+ className="w-full bg-base vx-inset p-3 font-mono text-sm text-text-secondary focus:outline-none focus:ring-2 focus:ring-info"
  />
  </div>
  </div>
@@ -385,13 +385,13 @@ export function SettingsWorkspace() {
 
  {/* 6. INTEGRATIONS SETTINGS */}
  {activeCategory === 'Integrations' && (
- <section className="border border-border bg-surface rounded-md p-4">
+ <section className="vx-panel p-5">
  <SectionHeading title="Global Webhook & API Keys" />
  <div className="space-y-4 text-sm">
  <div className="space-y-1.5">
  <label htmlFor="masterApiKeyInput" className="text-xs font-medium text-text-secondary block">Demo API Key <span className="normal-case font-medium">(not a real secret)</span></label>
  <div className="flex gap-2">
- <input id="masterApiKeyInput" type="password" readOnly value={apiKey} className="flex-1 bg-base border border-border rounded-md px-3 py-2 font-mono text-sm text-text-tertiary" />
+ <input id="masterApiKeyInput" type="password" readOnly value={apiKey} className="flex-1 bg-base vx-inset px-3 py-2 font-mono text-sm text-text-tertiary" />
  <Button type="button" variant="secondary" size="sm" onClick={regenerateApiKey}>Regenerate</Button>
  </div>
  </div>
@@ -407,14 +407,14 @@ export function SettingsWorkspace() {
 
  {/* 7. DATA SETTINGS (HIGH-STAKES / SERIOUS) */}
  {activeCategory === 'Data' && (
- <section className="border border-border bg-surface rounded-md p-4">
+ <section className="vx-panel p-5">
  <SectionHeading title="Data Residency & Immutable Retention (High-Stakes)" />
  <div className="space-y-6 text-sm">
  
  <div className="space-y-4">
  <div className="space-y-1.5">
  <label htmlFor="dataResidencySelect" className="text-xs font-medium text-text-secondary block">Primary Data Residency Jurisdiction</label>
- <select id="dataResidencySelect" value={dataResidency} onChange={(e) => setDataResidency(e.target.value)} className="w-full bg-base border border-border rounded-md px-3 py-2 text-sm text-text-secondary font-medium focus:outline-none focus:ring-2 focus:ring-risk-critical">
+ <select id="dataResidencySelect" value={dataResidency} onChange={(e) => setDataResidency(e.target.value)} className="w-full bg-base vx-inset px-3 py-2 text-sm text-text-secondary font-medium focus:outline-none focus:ring-2 focus:ring-risk-critical">
  <option>EU Central (Frankfurt - AWS eu-central-1)</option>
  <option>US East (N. Virginia - AWS us-east-1)</option>
  <option>Switzerland (Zurich - AWS ch-east-1)</option>
@@ -423,7 +423,7 @@ export function SettingsWorkspace() {
 
  <div className="space-y-1.5">
  <label htmlFor="retentionPeriodInput" className="text-xs font-medium text-text-secondary block">Audit Log Retention Period</label>
- <input id="retentionPeriodInput" type="text" readOnly value="7 Years (demo setting)" className="w-full bg-base border border-border rounded-md px-3 py-2 font-mono text-sm text-text-tertiary" />
+ <input id="retentionPeriodInput" type="text" readOnly value="7 Years (demo setting)" className="w-full bg-base vx-inset px-3 py-2 font-mono text-sm text-text-tertiary" />
  </div>
  </div>
 
@@ -438,7 +438,7 @@ export function SettingsWorkspace() {
 
  {/* 8. APPEARANCE SETTINGS (COSMETIC) */}
  {activeCategory === 'Appearance' && (
- <section className="border border-border bg-surface rounded-md p-4">
+ <section className="vx-panel p-5">
  <SectionHeading title="Appearance & Theme Preferences (Cosmetic)" />
  <div className="space-y-4 text-sm">
  <div className="space-y-1.5">
@@ -447,7 +447,7 @@ export function SettingsWorkspace() {
  id="colorThemeSelect"
  value={themeMode}
  onChange={(e) => { setThemeMode(e.target.value); applyThemeMode(e.target.value); }}
- className="w-full bg-base border border-border rounded-md px-3 py-2 text-sm text-text-secondary font-medium focus:outline-none focus:ring-2 focus:ring-info"
+ className="w-full bg-base vx-inset px-3 py-2 text-sm text-text-secondary font-medium focus:outline-none focus:ring-2 focus:ring-info"
  >
  <option>System Default (Dark / Light)</option>
  <option>Forced Dark Mode (High Contrast)</option>

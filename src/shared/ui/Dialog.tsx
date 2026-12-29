@@ -92,14 +92,14 @@ export function Dialog({ open, onClose, title, children, maxWidth = 'max-w-lg', 
       role="presentation"
       onClick={disableBackdropClose ? undefined : onClose}
     >
-      <div className="absolute inset-0 bg-black/50" aria-hidden="true" />
+      <div className="absolute inset-0 bg-[#10131f]/55 backdrop-blur-[3px]" aria-hidden="true" />
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className={`relative w-full ${maxWidth} rounded-md border border-border bg-surface shadow-xl outline-none`}
+        className={`relative w-full ${maxWidth} rounded-[26px] border border-border-subtle bg-surface shadow-pop outline-none overflow-hidden vx-camera`}
         onClick={e => e.stopPropagation()}
       >
         {children}

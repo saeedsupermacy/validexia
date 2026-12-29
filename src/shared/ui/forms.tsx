@@ -11,8 +11,8 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
  <div className="w-full">
  <input
  ref={ref}
- className={`flex h-8 w-full rounded border bg-surface px-3 py-1 text-body shadow-sm transition-colors placeholder:text-text-tertiary disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-info ${
- error ? 'border-risk-critical' : 'border-border-strong hover:border-text-secondary'
+ className={`flex h-10 w-full rounded-full border bg-surface px-4 py-1 text-body shadow-sm transition-colors placeholder:text-text-tertiary disabled:cursor-not-allowed disabled:opacity-50 ${
+ error ? 'border-risk-critical' : 'border-border hover:border-border-strong'
  } ${className}`}
  {...props}
  />
@@ -28,7 +28,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTML
  return (
  <textarea
  ref={ref}
- className={`flex min-h-[80px] w-full rounded border border-border-strong bg-surface px-3 py-2 text-body shadow-sm transition-colors placeholder:text-text-tertiary hover:border-text-secondary disabled:cursor-not-allowed disabled:opacity-50 resize-y focus:outline-none focus:ring-2 focus:ring-info ${className}`}
+ className={`flex min-h-[88px] w-full rounded-[18px] border border-border bg-surface px-4 py-3 text-body shadow-sm transition-colors placeholder:text-text-tertiary hover:border-border-strong disabled:cursor-not-allowed disabled:opacity-50 resize-y ${className}`}
  {...props}
  />
  );
@@ -42,7 +42,7 @@ export const Checkbox = React.forwardRef<HTMLInputElement, React.InputHTMLAttrib
  <input
  type="checkbox"
  ref={ref}
- className={`h-4 w-4 rounded-sm border border-border-strong bg-surface text-text-primary shadow-sm transition-colors checked:bg-text-primary checked:border-text-primary hover:border-text-secondary disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-info ${className}`}
+ className={`h-4 w-4 shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
  {...props}
  />
  );

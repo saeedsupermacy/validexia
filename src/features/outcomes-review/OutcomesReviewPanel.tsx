@@ -168,7 +168,7 @@ export function OutcomesReviewPanel({
 
  {review && context && summary && effectiveness && (
  <div className="space-y-6 mt-4">
- <section aria-label="Overview" className="border border-border bg-surface rounded-md p-4">
+ <section aria-label="Overview" className="vx-panel p-5">
  <h4 className="text-sm font-semibold text-text-primary m-0">Overview</h4>
  <p className="text-sm text-text-secondary mt-2 mb-0">
  Package status <span className="font-semibold text-text-primary">{context.packageStatus}</span>
@@ -219,7 +219,7 @@ export function OutcomesReviewPanel({
  </p>
  </section>
 
- <section aria-label="What changed, what is unknown, and causality" className="border border-border bg-surface rounded-md p-4">
+ <section aria-label="What changed, what is unknown, and causality" className="vx-panel p-5">
  <h4 className="text-sm font-semibold text-text-primary m-0">
  What changed, what is unknown, and causality
  </h4>
@@ -360,7 +360,7 @@ export function OutcomesReviewPanel({
  </p>
  )}
  {review.remediation.map(plan => (
- <div key={plan.planId} className="border border-border bg-surface rounded-md p-4 mt-3">
+ <div key={plan.planId} className="vx-panel p-5 mt-3">
  <p className="text-sm m-0">
  <span className="font-semibold text-text-primary">{plan.title}</span>{' '}
  <StatusChip
@@ -423,7 +423,7 @@ export function OutcomesReviewPanel({
  </p>
  )}
  {review.monitoring.map(record => (
- <div key={record.recordId} className="border border-border bg-surface rounded-md p-4 mt-3">
+ <div key={record.recordId} className="vx-panel p-5 mt-3">
  <p className="text-sm m-0">
  <span className="font-semibold text-text-primary">{record.targetLabel ?? record.targetType}</span>{' '}
  <StatusChip
@@ -527,7 +527,7 @@ export function OutcomesReviewPanel({
  </p>
  )}
  {review.assessments.map(item => (
- <div key={item.id} className="border border-border bg-surface rounded-md p-4 mt-3">
+ <div key={item.id} className="vx-panel p-5 mt-3">
  <p className="text-sm m-0">
  {assessmentMark(item.status, ASSESSMENT_STATUS_LABELS[item.status] ?? item.status)}{' '}
  {item.approvedConclusion

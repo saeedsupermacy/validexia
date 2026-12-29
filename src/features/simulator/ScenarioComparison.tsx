@@ -26,7 +26,7 @@ import { PrepareDecisionPackage } from '../scenario-decisions/PrepareDecisionPac
 export const COMPARISON_NOTICE =
  'Scenario comparisons are deterministic simulations based on currently stored Validexia records and explicit user-selected assumptions. They do not predict likelihood, establish financial loss or represent external monitoring.';
 
-const selectCls = 'flex h-9 w-full rounded-md border border-border-strong bg-surface px-3 py-1 text-body transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info disabled:opacity-50';
+const selectCls = 'flex h-10 rounded-full border border-border bg-surface px-4 py-1 text-sm shadow-sm transition-colors hover:border-border-strong';
 
 const MIN_SCENARIOS = 2;
 const MAX_SCENARIOS = 4;
@@ -329,14 +329,14 @@ export function ScenarioComparison({
 
  return (
  <div>
- <div className="border border-status-warning bg-surface rounded-md p-4 mb-4" role="note">
+ <div className="vx-panel vx-panel-warn p-5 mb-4" role="note">
  <p className="text-sm text-text-primary m-0 flex items-start gap-2">
  <FlaskConical aria-hidden="true" size={16} strokeWidth={1.5} className="mt-0.5 shrink-0" />
  <span>{COMPARISON_NOTICE}</span>
  </p>
  </div>
 
- <section className="border border-border bg-surface rounded-md p-4">
+ <section className="vx-panel p-5">
  <SectionHeading
  title={`Compare ${MIN_SCENARIOS}–${MAX_SCENARIOS} scenarios`}
  description="Each scenario is an independent single-change hypothetical over the same stored records. Scenarios are not combined or applied to one another, and nothing is changed or saved."
@@ -345,7 +345,7 @@ export function ScenarioComparison({
  {slots.map((slot, index) => {
  const scenario = scenarioFor(slot.scenarioType);
  return (
- <fieldset key={slot.key} className="border border-border-subtle rounded-md p-4 m-0">
+ <fieldset key={slot.key} className="vx-inset p-4 m-0">
  <legend className="text-sm font-semibold text-text-primary px-1">
  Scenario {index + 1}
  </legend>
@@ -491,7 +491,7 @@ export function ScenarioComparison({
  </section>
 
  {loading && (
- <div className="border border-border bg-surface rounded-md p-4 mt-4" role="status">
+ <div className="vx-panel p-5 mt-4" role="status">
  <p className="text-sm text-text-secondary m-0">
  Computing each scenario over the same stored records…
  </p>
@@ -499,7 +499,7 @@ export function ScenarioComparison({
  )}
 
  {error && !loading && (
- <section className="border border-status-warning bg-surface rounded-md p-4 mt-4" role="alert">
+ <section className="vx-panel vx-panel-warn p-5 mt-4" role="alert">
  <h2 className="text-sm font-semibold text-text-primary m-0">
  {error.code === 'VALIDATION_FAILED'
  ? 'The comparison request was not valid'
@@ -517,7 +517,7 @@ export function ScenarioComparison({
 
  {comparison && !loading && (
  <div className="mt-6">
- <div className="border border-status-warning bg-surface rounded-md p-4 mb-4" role="note">
+ <div className="vx-panel vx-panel-warn p-5 mb-4" role="note">
  <p className="text-sm text-text-primary m-0">{COMPARISON_NOTICE}</p>
  </div>
 
@@ -534,7 +534,7 @@ export function ScenarioComparison({
  </div>
 
  {!comparison.completeness.complete && (
- <div className="border border-status-warning bg-surface rounded-md p-4 mb-4" role="alert">
+ <div className="vx-panel vx-panel-warn p-5 mb-4" role="alert">
  <p className="text-sm text-text-primary m-0">
  <span className="font-semibold">This comparison is incomplete.</span>{' '}
  Refused scenarios were not evaluated (shown as not evaluated, never as zero), and
@@ -550,7 +550,7 @@ export function ScenarioComparison({
 
  <div className="grid gap-4 md:grid-cols-2">
  {comparison.scenarioResults.map(result => (
- <section key={result.scenarioId} className="border border-border bg-surface rounded-md p-4">
+ <section key={result.scenarioId} className="vx-panel p-5">
  <div className="flex flex-wrap items-center gap-2">
  <h3 className="text-sm font-semibold text-text-primary m-0">{result.name}</h3>
  {result.status === 'REFUSED' ? (
@@ -737,7 +737,7 @@ export function ScenarioComparison({
  />
  </section>
 
- <section className="border border-border bg-surface rounded-md p-4 mt-6">
+ <section className="vx-panel p-5 mt-6">
  <h3 className="text-sm font-semibold text-text-primary m-0">Source consistency</h3>
  <p className="text-sm text-text-secondary mt-1 mb-0">
  {comparison.sourceConsistency.description}

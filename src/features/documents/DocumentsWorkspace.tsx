@@ -45,7 +45,7 @@ const PAGE_SIZE = 25;
 const TARGET_TYPES: DocumentTargetType[] = ['VENDOR', 'ARRANGEMENT', 'ASSESSMENT', 'FOURTH_PARTY'];
 const MEDIA_TYPES = ['', 'application/pdf', 'text/plain', 'text/markdown', 'text/csv'];
 
-const selectCls = 'flex h-9 rounded-md border border-border-strong bg-surface px-3 py-1 text-body transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+const selectCls = 'flex h-10 rounded-full border border-border bg-surface px-4 py-1 text-sm shadow-sm transition-colors hover:border-border-strong';
 
 function statusTone(status: string): 'low' | 'moderate' | 'critical' | 'info' {
  if (status === 'Ready') return 'low';
@@ -143,7 +143,7 @@ export function DocumentsWorkspace() {
  )}
 
  {storage && (
- <div className="flex gap-3 rounded-md border border-border bg-surface-hover/50 px-4 py-3 mb-6" role="note">
+ <div className="flex gap-3 rounded-[14px] border border-border bg-surface-hover/50 px-4 py-3 mb-6" role="note">
  <AlertTriangle aria-hidden="true" size={18} strokeWidth={1.5} className="text-text-secondary shrink-0 mt-0.5" />
  <div className="text-sm">
  <p className="font-semibold text-text-primary m-0">
@@ -169,8 +169,8 @@ export function DocumentsWorkspace() {
  />
 
  <section className="mt-6">
- <SectionHeading title={`Documents${total > 0 ? ` (${total})` : ''}`} />
- <div className="border border-border bg-surface rounded-md p-4">
+ <SectionHeading title="Documents" count={total > 0 ? total : undefined} />
+ <div className="vx-panel p-5">
  <FilterBar
  chips={[
  ...(fileType ? [{ label: `Type: ${fileType}`, onRemove: () => setFileType('') }] : []),
@@ -211,7 +211,7 @@ export function DocumentsWorkspace() {
  </FilterBar>
 
  {loadError && (
- <div className="rounded-md border border-border px-4 py-3 mb-4" role="alert">
+ <div className="rounded-[14px] border border-border px-4 py-3 mb-4" role="alert">
  <p className="text-sm font-semibold text-text-primary m-0">Documents could not be loaded</p>
  <p className="text-sm text-text-secondary m-0 mt-1">{loadError}</p>
  <Button type="button" variant="secondary" size="sm" className="mt-3" onClick={() => reload(offset)}>
@@ -397,7 +397,7 @@ function UploadPanel({
  return (
  <section>
  <SectionHeading title="Upload document" />
- <div className="border border-border bg-surface rounded-md p-4">
+ <div className="vx-panel p-5">
  <div className="flex flex-wrap items-end gap-3">
  <label className="flex flex-col gap-1 text-xs font-medium text-text-secondary">
  File (PDF, .txt, .md, .csv)
@@ -547,7 +547,7 @@ function DocumentDetailDialog({
  </div>
 
  <div className="mt-6">
- <SectionHeading title={`Evidence links (${detail.links.length})`} />
+ <SectionHeading title="Evidence links" count={detail.links.length} />
  </div>
  {detail.links.length === 0 && (
  <p className="text-sm text-text-secondary m-0">
@@ -557,7 +557,7 @@ function DocumentDetailDialog({
  )}
  <ul className="m-0 p-0 list-none space-y-2">
  {detail.links.map(link => (
- <li key={link.id} className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2">
+ <li key={link.id} className="flex items-center justify-between gap-3 rounded-[14px] border border-border px-3 py-2">
  <span className="text-sm text-text-primary">
  {TARGET_TYPE_LABELS[link.targetType]} · {linkLabels[link.targetId] ?? (
  <span className="font-mono text-xs">{link.targetId.slice(0, 8)}…</span>

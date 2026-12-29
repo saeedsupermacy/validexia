@@ -39,7 +39,7 @@ import { ScenarioDecisionPackages } from '../scenario-decisions/ScenarioDecision
  * empty and error states render honestly, and zero is shown as zero.
  */
 
-const selectCls = 'flex h-9 w-full rounded-md border border-border-strong bg-surface px-3 py-1 text-body transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info disabled:opacity-50';
+const selectCls = 'flex h-10 rounded-full border border-border bg-surface px-4 py-1 text-sm shadow-sm transition-colors hover:border-border-strong';
 
 const COUNT_LABELS: { field: keyof ApiSimulatorCounts; label: string }[] = [
  { field: 'vendors', label: 'Vendors' },
@@ -107,9 +107,9 @@ function effectDestination(
 
 function HypotheticalBanner() {
  return (
- <div className="border border-status-warning bg-surface rounded-md p-4 mb-4" role="note">
- <p className="text-sm text-text-primary m-0 flex items-start gap-2">
- <FlaskConical aria-hidden="true" size={16} strokeWidth={1.5} className="mt-0.5 shrink-0" />
+ <div className="vx-ink p-5 mb-4" role="note"><div aria-hidden="true" className="vx-ink-glow" />
+ <p className="relative text-sm text-text-primary m-0 flex items-start gap-3">
+ <span className="vx-medallion" aria-hidden="true"><FlaskConical size={18} strokeWidth={1.5} /></span>
  <span>
  <span className="font-semibold">Hypothetical preview only.</span>{' '}
  Nothing here is changed, saved or applied. Running a preview does not alter any record,
@@ -383,7 +383,7 @@ export function SimulatorWorkspace() {
  {typesLoading && scenarioTypes === null && <TableSkeleton rows={4} cols={3} />}
 
  {!typesLoading && typesError && scenarioTypes === null && (
- <section className="border border-border bg-surface rounded-md p-4" role="alert">
+ <section className="vx-panel p-5" role="alert">
  <h2 className="text-sm font-semibold text-text-primary m-0">Scenarios could not be loaded</h2>
  <p className="text-sm text-text-secondary mt-1">{typesError}</p>
  <Button type="button" variant="outline" size="sm" className="mt-4" onClick={() => { setTypesLoading(true); void loadTypes(); }}>
@@ -403,7 +403,7 @@ export function SimulatorWorkspace() {
  )}
 
  {scenarioTypes !== null && scenarioTypes.length > 0 && (
- <div className="flex flex-wrap gap-3 mb-4" role="group" aria-label="Simulator mode">
+ <div className="inline-flex flex-wrap gap-1 p-1.5 mb-5 bg-surface border border-border-subtle rounded-full shadow-sm" role="group" aria-label="Simulator mode">
  <Button
  type="button"
  variant={mode === 'single' ? 'primary' : 'outline'}
@@ -450,7 +450,7 @@ export function SimulatorWorkspace() {
 
  {scenarioTypes !== null && scenarioTypes.length > 0 && mode === 'single' && (
  <>
- <section className="border border-border bg-surface rounded-md p-4">
+ <section className="vx-panel p-5">
  <div className="grid gap-5 md:grid-cols-2">
  <div>
  <label htmlFor="simulator-scenario" className="block text-sm font-semibold text-text-primary mb-2">
@@ -590,7 +590,7 @@ export function SimulatorWorkspace() {
  </section>
 
  {previewLoading && (
- <div className="border border-border bg-surface rounded-md p-4 mt-4" role="status">
+ <div className="vx-panel p-5 mt-4" role="status">
  <p className="text-sm text-text-secondary m-0">
  Computing the hypothetical preview from confirmed, active records…
  </p>
@@ -598,7 +598,7 @@ export function SimulatorWorkspace() {
  )}
 
  {previewError && !previewLoading && (
- <section className="border border-status-warning bg-surface rounded-md p-4 mt-4" role="alert">
+ <section className="vx-panel vx-panel-warn p-5 mt-4" role="alert">
  <h2 className="text-sm font-semibold text-text-primary m-0">
  {previewErrorHeading(previewError)}
  </h2>
@@ -662,7 +662,7 @@ export function SimulatorWorkspace() {
  </Button>
  </div>
 
- <section className="border border-border bg-surface rounded-md p-4">
+ <section className="vx-panel p-5">
  <p className="text-sm font-medium text-text-primary m-0">{preview.hypotheticalStatement}</p>
  {preview.assumptions.length > 0 && (
  <>
@@ -677,7 +677,7 @@ export function SimulatorWorkspace() {
  </section>
 
  {!preview.completeness.complete && (
- <div className="border border-status-warning bg-surface rounded-md p-4 mt-4" role="alert">
+ <div className="vx-panel vx-panel-warn p-5 mt-4" role="alert">
  <p className="text-sm text-text-primary m-0">
  <span className="font-semibold">This preview is incomplete.</span>{' '}
  It must not be read as the full recorded effect of the hypothetical change.
@@ -685,7 +685,7 @@ export function SimulatorWorkspace() {
  </div>
  )}
  {preview.completeness.limitations.length > 0 && (
- <section className="border border-border bg-surface rounded-md p-4 mt-4">
+ <section className="vx-panel p-5 mt-4">
  <h3 className="text-sm font-semibold text-text-primary m-0">Completeness and limitations</h3>
  <ul className="text-sm text-text-secondary mt-2 mb-0 pl-5">
  {preview.completeness.limitations.map((limitation, index) => (

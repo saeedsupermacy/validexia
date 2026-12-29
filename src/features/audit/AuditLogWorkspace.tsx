@@ -7,6 +7,7 @@ import { Button, EmptyState, Skeleton } from '../../shared/ui/core';
 import {
  DataTable, DetailDrawer, FilterBar, MetadataList, PageHeader, ReferenceId, SectionHeading, StatusChip,
 } from '../../shared/ui/ledger';
+import { LineageRail } from '../../shared/ui/interiors';
 import { Input } from '../../shared/ui/forms';
 import {
  AUDIT_NOTICE,
@@ -218,7 +219,7 @@ export function AuditLogWorkspace() {
  </p>
  </div>
 
- <section aria-label="Chain verification" className="border border-border bg-surface rounded-md p-4">
+ <section aria-label="Chain verification" className="vx-ink p-6"><div aria-hidden="true" className="vx-ink-glow" /><div className="relative"><p className="vx-kicker vx-kicker-lime m-0 mb-2">Hash chain · append-only</p>
  <SectionHeading
  title="Chain verification"
  actions={(
@@ -263,9 +264,9 @@ export function AuditLogWorkspace() {
  )
  )}
  </div>
- </section>
+ </div></section>
 
- <section aria-label="Filters" className="border border-border bg-surface rounded-md p-4">
+ <section aria-label="Filters" className="vx-panel p-5">
  <SectionHeading title="Filters" />
  <div className="space-y-4">
  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -289,7 +290,7 @@ export function AuditLogWorkspace() {
  </section>
 
  {loading ? (
- <div className="border border-border bg-surface rounded-md p-4 space-y-2" aria-busy="true">
+ <div className="vx-panel p-5 space-y-2" aria-busy="true">
  <Skeleton className="h-5 w-1/3" />
  <Skeleton className="h-5 w-full" />
  <Skeleton className="h-5 w-full" />
@@ -337,7 +338,7 @@ export function AuditLogWorkspace() {
  <button
  type="button"
  onClick={() => void openDetail(event.id)}
- className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-text-secondary bg-base hover:bg-surface-hover border border-border rounded-md transition-colors focus:ring-2 focus:ring-info outline-none"
+ className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-text-secondary bg-base hover:bg-surface-hover vx-inset transition-colors focus:ring-2 focus:ring-info outline-none"
  >
  Inspect <ArrowRight aria-hidden="true" size={16} strokeWidth={1.5} />
  </button>
@@ -428,18 +429,18 @@ export function AuditLogWorkspace() {
 
  <div>
  <h3 className="text-xs font-medium text-text-secondary m-0 mb-1">Recorded details</h3>
- <pre className="p-3 text-xs font-mono whitespace-pre-wrap break-all bg-base border border-border rounded-md text-text-primary m-0">
+ <pre className="p-3 text-xs font-mono whitespace-pre-wrap break-all bg-base vx-inset text-text-primary m-0">
  {JSON.stringify(selected.details, null, 2)}
  </pre>
  </div>
 
  <div className="space-y-2">
  <h3 className="text-xs font-medium text-text-secondary m-0">Chain context</h3>
- <div className="p-3 bg-base border border-border rounded-md font-mono text-xs space-y-1 break-all">
- <p className="m-0"><span className="text-text-tertiary">Previous hash:</span>{' '}
- <ReferenceId value={selected.prevHash} label={selected.prevHash} /></p>
- <p className="m-0"><span className="text-text-tertiary">Event hash:</span>{' '}
- <ReferenceId value={selected.eventHash} label={selected.eventHash} /></p>
+ <div className="vx-inset p-4">
+ <LineageRail ariaLabel="Hash chain lineage for this event" nodes={[
+ { title: 'Previous hash', tone: 'plain', detail: <span className="font-mono text-xs break-all"><ReferenceId value={selected.prevHash} label={selected.prevHash} /></span> },
+ { title: 'Event hash', tone: 'lime', meta: `seq ${selected.seq}`, detail: <span className="font-mono text-xs break-all"><ReferenceId value={selected.eventHash} label={selected.eventHash} /></span> },
+ ]} />
  </div>
  <p className="text-text-tertiary m-0">
  Hashes are shown as stored. Use Verify chain to recompute the whole tenant chain;

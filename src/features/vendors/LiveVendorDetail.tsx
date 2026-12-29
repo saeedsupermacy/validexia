@@ -169,7 +169,7 @@ export function LiveVendorDetail({ initialVendor, onBack }: { initialVendor: Api
  }
  };
 
- const inputCls = 'w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info';
+ const inputCls = 'flex h-10 rounded-full border border-border bg-surface px-4 py-1 text-sm shadow-sm transition-colors hover:border-border-strong';
  const labelCls = 'block text-xs font-medium text-text-secondary mb-1.5';
 
  return (
@@ -186,7 +186,7 @@ export function LiveVendorDetail({ initialVendor, onBack }: { initialVendor: Api
  </div>
 
  {pageError && (
- <div role="alert" className="rounded-md border border-risk-critical/30 bg-risk-critical/10 px-4 py-3 text-sm text-risk-critical">
+ <div role="alert" className="vx-panel vx-panel-danger px-4 py-3 text-sm text-risk-critical">
  {pageError}
  </div>
  )}
@@ -248,7 +248,7 @@ export function LiveVendorDetail({ initialVendor, onBack }: { initialVendor: Api
 
  <section>
  <SectionHeading title="Risk posture" />
- <div className="border border-border bg-surface rounded-md p-4">
+ <div className="vx-panel p-5">
  <p className="text-sm text-text-secondary m-0">
  Not assessed. This API record carries identity and lifecycle data only — risk scoring belongs to
  the assessments workflow and the scoring model, neither of which has run for this vendor. No score
@@ -264,9 +264,9 @@ export function LiveVendorDetail({ initialVendor, onBack }: { initialVendor: Api
  <Button variant="secondary" size="sm" onClick={openSystemsEditor}>Edit Systems</Button>
  ) : undefined}
  />
- <div className="border border-border bg-surface rounded-md p-4 space-y-4">
+ <div className="vx-panel p-5 space-y-4">
  {systemsError && (
- <div role="alert" className="rounded-md border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">{systemsError}</div>
+ <div role="alert" className="vx-panel vx-panel-danger px-3 py-2 text-sm text-risk-critical">{systemsError}</div>
  )}
  {systems === null && !systemsError && (
  <p className="text-xs text-text-tertiary m-0">Loading dependent systems…</p>
@@ -315,7 +315,7 @@ export function LiveVendorDetail({ initialVendor, onBack }: { initialVendor: Api
  <label className={labelCls} htmlFor={`sys-res-${idx}`}>Residency</label>
  <input id={`sys-res-${idx}`} className={inputCls} value={row.residency} onChange={e => setSystemRows(rows => rows.map((r, i) => i === idx ? { ...r, residency: e.target.value } : r))} placeholder="e.g. AWS eu-west-1" />
  </div>
- <button type="button" aria-label={`Remove system ${idx + 1}`} onClick={() => setSystemRows(rows => rows.filter((_, i) => i !== idx))} className="p-2 rounded-md border border-border text-text-tertiary hover:text-risk-critical hover:border-risk-critical/40 focus:outline-none focus:ring-2 focus:ring-info">
+ <button type="button" aria-label={`Remove system ${idx + 1}`} onClick={() => setSystemRows(rows => rows.filter((_, i) => i !== idx))} className="p-2 rounded-[14px] border border-border text-text-tertiary hover:text-risk-critical hover:border-risk-critical/40 focus:outline-none focus:ring-2 focus:ring-info">
  <Trash2 size={16} />
  </button>
  </div>
@@ -324,7 +324,7 @@ export function LiveVendorDetail({ initialVendor, onBack }: { initialVendor: Api
  <Plus size={16} /> Add a system
  </button>
  {systemsSaveError && (
- <div role="alert" className="rounded-md border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">{systemsSaveError}</div>
+ <div role="alert" className="vx-panel vx-panel-danger px-3 py-2 text-sm text-risk-critical">{systemsSaveError}</div>
  )}
  <p className="text-xs text-text-tertiary m-0">Saving replaces the full list for this vendor (the API stores dependent systems as a set).</p>
  <div className="flex justify-end gap-2">
@@ -418,7 +418,7 @@ export function LiveVendorDetail({ initialVendor, onBack }: { initialVendor: Api
  Tiering questionnaire completed
  </label>
  {editError && (
- <div role="alert" className="rounded-md border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">{editError}</div>
+ <div role="alert" className="vx-panel vx-panel-danger px-3 py-2 text-sm text-risk-critical">{editError}</div>
  )}
  <div className="flex justify-end gap-2 pt-1">
  <Button variant="secondary" size="sm" onClick={() => setIsEditOpen(false)}>Cancel</Button>

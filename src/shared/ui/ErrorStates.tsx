@@ -10,8 +10,8 @@ interface NetworkErrorBannerProps {
 
 export function NetworkErrorBanner({ onRetry }: NetworkErrorBannerProps) {
  return (
- <div role="alert" className="bg-risk-critical/10 border rounded-md p-4 flex items-start gap-3 shadow-sm animate-in fade-in duration-200 mb-6">
- <WifiOff aria-hidden="true" className="text-risk-critical shrink-0 mt-0.5" size={18} />
+ <div role="alert" className="vx-panel vx-panel-danger relative overflow-hidden p-5 flex items-start gap-4 mb-6">
+ <span className="vx-medallion" aria-hidden="true"><WifiOff size={18} /></span>
  <div className="flex-1 space-y-1">
  <div className="flex items-center justify-between">
  <span className="text-xs font-semibold uppercase tracking-wider text-risk-critical">Network Connection Lost</span>
@@ -54,14 +54,12 @@ export function PermissionErrorModal({ onClose }: PermissionErrorModalProps) {
  role="dialog"
  aria-modal="true"
  aria-labelledby="permissionModalTitle"
- className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4 animate-in fade-in duration-200"
+ className="fixed inset-0 z-[100] flex items-center justify-center bg-[#10131f]/55 backdrop-blur-[3px] p-4 animate-in fade-in duration-200"
  >
- <div className="bg-surface rounded-md max-w-md w-full p-6 space-y-4 shadow-none dark:shadow-none">
+ <div className="vx-panel relative overflow-hidden max-w-md w-full p-6 space-y-4 vx-camera">
  <div className="flex items-start justify-between">
  <div className="flex items-center gap-3 text-risk-critical">
- <div aria-hidden="true" className="p-2.5 rounded-md bg-risk-critical/10 border border-risk-critical/20">
- <ShieldAlert size={22} />
- </div>
+ <span aria-hidden="true" className="vx-medallion"><ShieldAlert size={20} /></span>
  <div>
  <span className="text-xs font-semibold uppercase tracking-wider text-risk-critical block">Access Denied</span>
  <h3 id="permissionModalTitle" className="text-base font-semibold text-text-primary m-0">Insufficient Privileges</h3>
@@ -79,7 +77,7 @@ export function PermissionErrorModal({ onClose }: PermissionErrorModalProps) {
  <p className="text-xs text-text-secondary leading-relaxed m-0">
  <strong>Action not completed:</strong> Your current profile does not grant permission to modify or sign off on this record.
  </p>
- <div className="p-3 bg-base border border-border rounded-md text-xs space-y-1">
+ <div className="vx-inset p-4 text-xs space-y-1">
  <span className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">What you can do next:</span>
  <p className="text-text-primary font-medium m-0">Request sign-off from a designated Compliance Officer or switch to an authorized role.</p>
  </div>
@@ -114,12 +112,10 @@ export function ExpiredSessionModal({ onReauth }: ExpiredSessionModalProps) {
  role="dialog"
  aria-modal="true"
  aria-labelledby="sessionExpiredTitle"
- className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-200"
+ className="fixed inset-0 z-[100] flex items-center justify-center bg-[#10131f]/55 p-4 backdrop-blur-[3px] animate-in fade-in duration-200"
  >
- <div className="bg-surface rounded-md max-w-sm w-full p-6 space-y-4 shadow-none dark:shadow-none text-center">
- <div aria-hidden="true" className="w-12 h-12 rounded-full bg-status-warning/10 border flex items-center justify-center mx-auto text-status-warning">
- <Clock size={24} />
- </div>
+ <div className="vx-panel relative overflow-hidden max-w-sm w-full p-6 space-y-4 text-center vx-camera">
+ <span aria-hidden="true" className="vx-medallion mx-auto"><Clock size={20} /></span>
  <div className="space-y-1">
  <h3 id="sessionExpiredTitle" className="text-base font-semibold text-text-primary m-0">Session Expired</h3>
  <p className="text-xs text-text-secondary m-0">

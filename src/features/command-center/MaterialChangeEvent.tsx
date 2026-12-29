@@ -87,7 +87,7 @@ export function MaterialChangeEvent({ event }: MaterialChangeEventProps) {
  <button
  type="button"
  onClick={handleCardClick}
- className="flex-1 text-left hover:bg-surface-hover transition-colors focus:outline-none focus:ring-2 focus:ring-info cursor-pointer rounded-md px-2 py-1 -my-1"
+ className="flex-1 text-left hover:bg-surface-hover transition-colors focus:outline-none focus:ring-2 focus:ring-info cursor-pointer rounded-[14px] px-2 py-1 -my-1"
  aria-label={`${event.changeSummary} for ${event.objectName}. View details. Severity: ${event.severity}.`}
  >
  <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">

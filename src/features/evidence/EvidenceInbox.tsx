@@ -186,7 +186,7 @@ export function EvidenceInbox() {
  value={searchQuery}
  onChange={(e) => setSearchQuery(e.target.value)}
  placeholder="Search documents or vendors..."
- className="w-full bg-surface border border-border rounded-md pl-10 pr-4 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
+ className="w-full rounded-full shadow-sm pl-10 pr-4 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
  />
  </div>
 
@@ -196,7 +196,7 @@ export function EvidenceInbox() {
  key={status}
  type="button"
  onClick={() => setStatusFilter(status)}
- className={`px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap transition-colors focus:outline-none focus:ring-2 focus:ring-info ${
+ className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors focus:outline-none focus:ring-2 focus:ring-info ${
  statusFilter === status
  ? 'bg-surface-hover text-text-primary font-semibold border border-border-strong'
  : 'bg-base border border-border text-text-secondary hover:text-text-primary hover:bg-surface-hover'
