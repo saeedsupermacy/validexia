@@ -99,7 +99,8 @@ public class AuthenticatedRateLimitFilter extends RateLimitFilterSupport {
     }
     if (verb.equals("GET")
         && ((path.startsWith("/api/v1/reports/") && path.endsWith("/export.csv"))
-            || (path.startsWith("/api/v1/documents/") && path.endsWith("/download")))) {
+            || (path.startsWith("/api/v1/documents/") && path.endsWith("/download"))
+            || path.equals("/api/v1/tenant-data-export"))) {
       return Category.EXPORT;
     }
     if (verb.equals("POST")
