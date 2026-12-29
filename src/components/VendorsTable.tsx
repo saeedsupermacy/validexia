@@ -565,7 +565,7 @@ export function VendorsTable() {
  value={filters.search}
  onChange={(e) => setFilters(prev => ({ ...prev, search: e.target.value }))}
  placeholder="Search vendors, codes, owners..."
- className="w-full bg-surface border border-border rounded-md pl-9 pr-3 py-1.5 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
+ className="w-full bg-surface border border-border-subtle shadow-sm rounded-full pl-10 pr-4 py-2.5 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
  />
  </div>
 
@@ -749,7 +749,7 @@ export function VendorsTable() {
  </FilterBar>
  </div>
 
- <div className="border border-border bg-surface rounded-md overflow-x-auto">
+ <div className="border border-border-subtle bg-surface rounded-2xl shadow-sm overflow-x-auto">
  <table className="vx-table whitespace-nowrap">
  <caption className="sr-only">Vendor Details and Risk Profiles</caption>
  <thead>

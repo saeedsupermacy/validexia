@@ -3,69 +3,68 @@
 @tailwind utilities;
 
 /*
- * Validexia "Ledger" design tokens (M3.22, docs/ui-ledger.md).
- * Warm-paper light / ink dark, one flat petrol accent, brass reserved for the
- * wordmark rule and decision stamps. Hairlines separate surfaces; shadow is
- * only for floating overlays. Components consume role tokens, never raw hex.
+ * Validexia reference-mix tokens (UI Phase 1, founder-approved 30 Dec).
+ * Habitat cream canvas, ink console sidebar, electric-lime brand accent,
+ * paper cards radius 20-26, soft depth. Components consume role tokens.
  */
 @layer base {
   :root {
-    --bg-base: #f7f6f3;
-    --bg-sidebar: #efeee9;
-    --bg-surface: #ffffff;
+    --bg-base: #f2efe6;
+    --bg-sidebar: #10131f;
+    --bg-surface: #fbfaf6;
     --bg-elevated: #ffffff;
-    --bg-interactive: #efeee9;
-    --bg-hover: #f1f0ea;
-    --bg-selected: #e6ebe9;
+    --bg-interactive: #ece9db;
+    --bg-hover: #f5f2e8;
+    --bg-selected: #eaf7d2;
     --bg-overlay: rgba(26, 29, 33, 0.45);
 
-    --border-subtle: #e3e1da;
-    --border-default: #d8d5cb;
-    --border-strong: #b9b5a8;
+    --border-subtle: #e3e0d4;
+    --border-default: #d8d2c2;
+    --border-strong: #a8a28f;
 
-    --text-primary: #1a1d21;
-    --text-secondary: #454c55;
-    --text-tertiary: #5f666f;
+    --text-primary: #141824;
+    --text-secondary: #4a5064;
+    --text-tertiary: #6d7285;
     --text-inverse: #ffffff;
-    --bg-inverse: #1a1d21;
+    --bg-inverse: #141824;
 
     --risk-critical: #c81e12;
     --risk-high: #d63d06;
     --risk-moderate: #b54708;
     --risk-low: #027a48;
-    --status-info: #0b5563;
+    --status-info: #4b3fd6;
     --status-success: #027a48;
     --status-warning: #b54708;
     --status-error: #c81e12;
 
     /* One flat accent: interactive elements only. */
-    --accent: #0b5563;
-    --accent-hover: #08434e;
-    --accent-solid: #0b5563;
-    --accent-muted: rgba(11, 85, 99, 0.09);
+    --accent: #5c8a12;
+    --accent-hover: #4c7310;
+    --accent-solid: #141824;
+    --accent-muted: rgba(198, 242, 78, 0.28);
     /* Signature only: wordmark rule + approved-decision stamps. */
-    --brass: #7a5f1f;
+    --brass: #9bd84e;
 
-    --shadow-card: none;
-    --shadow-pop: 0 4px 12px rgba(26, 29, 33, 0.1), 0 12px 32px -8px rgba(26, 29, 33, 0.18);
+    --shadow-card: 0 1px 2px rgba(20,24,36,.05), 0 12px 32px -18px rgba(20,24,36,.28);
+    --shadow-pop: 0 24px 56px -20px rgba(20,24,36,.38);
 
     --overlay: rgba(26, 29, 33, 0.45);
-    --focus-ring: #0b5563;
+    --focus-ring: #5c8a12;
     --risk-critical-rgb: 200 30 18;
     --risk-high-rgb: 214 61 6;
     --risk-moderate-rgb: 181 71 8;
     --risk-low-rgb: 2 122 72;
-    --status-info-rgb: 11 85 99;
+    --status-info-rgb: 75 63 214;
     --status-success-rgb: 2 122 72;
     --status-warning-rgb: 181 71 8;
     --status-error-rgb: 200 30 18;
-    --accent-rgb: 11 85 99;
-    --bg-base-rgb: 247 246 243;
-    --bg-surface-rgb: 255 255 255;
-    --bg-hover-rgb: 241 240 234;
-    --text-primary-rgb: 26 29 33;
-    --text-secondary-rgb: 69 76 85;
-    --text-tertiary-rgb: 95 102 111;
+    --accent-rgb: 92 138 18;
+    --bg-base-rgb: 242 239 230;
+    --bg-surface-rgb: 251 250 246;
+    --bg-hover-rgb: 245 242 232;
+    --text-primary-rgb: 20 24 36;
+    --text-secondary-rgb: 74 80 100;
+    --text-tertiary-rgb: 109 114 133;
   }
 
   .dark {
@@ -97,9 +96,9 @@
     --status-warning: #fbbf24;
     --status-error: #f87171;
 
-    --accent: #3fa7b8;
-    --accent-hover: #57b7c7;
-    --accent-solid: #14697a;
+    --accent: #c6f24e;
+    --accent-hover: #d8ff70;
+    --accent-solid: #c6f24e;
     --accent-muted: rgba(63, 167, 184, 0.14);
     --brass: #c9a44a;
 
@@ -107,7 +106,7 @@
     --shadow-pop: 0 16px 40px -12px rgba(0, 0, 0, 0.65);
 
     --overlay: rgba(0, 0, 0, 0.6);
-    --focus-ring: #3fa7b8;
+    --focus-ring: #c6f24e;
     --risk-critical-rgb: 248 113 113;
     --risk-high-rgb: 251 146 60;
     --risk-moderate-rgb: 251 191 36;
@@ -116,7 +115,7 @@
     --status-success-rgb: 52 211 153;
     --status-warning-rgb: 251 191 36;
     --status-error-rgb: 248 113 113;
-    --accent-rgb: 63 167 184;
+    --accent-rgb: 198 242 78;
     --bg-base-rgb: 16 18 20;
     --bg-surface-rgb: 22 25 29;
     --bg-hover-rgb: 30 35 42;
@@ -140,7 +139,7 @@
   body {
     background-color: var(--bg-base);
     color: var(--text-primary);
-    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    font-family: 'Instrument Sans', system-ui, sans-serif;
     font-size: 13px;
     font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
@@ -162,8 +161,8 @@
 
 @layer components {
   .text-display { @apply text-3xl font-semibold text-text-primary tracking-tight tabular-nums; }
-  .text-page-title { @apply text-2xl font-semibold text-text-primary tracking-tight; }
-  .text-section-title { @apply text-lg font-semibold text-text-primary tracking-tight; }
+  .text-page-title { @apply font-display text-[34px] leading-[1.05] font-bold text-text-primary tracking-[-0.03em]; }
+  .text-section-title { @apply font-display text-lg font-bold text-text-primary tracking-tight; }
   .text-card-title { @apply text-sm font-semibold text-text-primary; }
   .text-body { @apply text-sm font-normal text-text-primary; }
   .text-body-secondary { @apply text-sm font-normal text-text-secondary; }
@@ -173,16 +172,34 @@
   .text-technical { @apply font-mono text-xs text-text-secondary tabular-nums tracking-normal; }
 
   /* Ledger signature: 2px ink rule under page titles. */
-  .ledger-rule { border-bottom: 2px solid var(--text-primary); }
+  .ledger-rule { border-bottom: none; }
+  .vx-highlight { background-image: linear-gradient(transparent 62%, rgba(198,242,78,.85) 62%, rgba(198,242,78,.85) 94%, transparent 94%); background-repeat:no-repeat; background-size:0% 100%; animation: vx-highlight-draw .8s cubic-bezier(.22,1,.36,1) .25s forwards; }
+  @keyframes vx-highlight-draw { to { background-size:100% 100%; } }
+  .vx-halftone { background-image: radial-gradient(circle, rgba(20,24,36,.28) 1.4px, transparent 1.5px); background-size: 14px 14px; mask-image: radial-gradient(ellipse 90% 90% at 85% 10%, black 20%, transparent 72%); -webkit-mask-image: radial-gradient(ellipse 90% 90% at 85% 10%, black 20%, transparent 72%); }
+  .dark .vx-halftone { background-image: radial-gradient(circle, rgba(255,255,255,.22) 1.4px, transparent 1.5px); }
+  .vx-card { @apply bg-surface border border-border-subtle rounded-2xl shadow-sm; }
+  .vx-lift { transition: transform .22s cubic-bezier(.22,1,.36,1), box-shadow .22s; }
+  .vx-lift:hover { transform: translateY(-3px); box-shadow: 0 18px 40px -22px rgba(20,24,36,.4); }
+  .vx-enter > * { animation: vx-rise .68s cubic-bezier(.22,1,.36,1) both; }
+  .vx-enter > *:nth-child(2){animation-delay:.07s}.vx-enter > *:nth-child(3){animation-delay:.14s}.vx-enter > *:nth-child(4){animation-delay:.21s}.vx-enter > *:nth-child(5){animation-delay:.28s}.vx-enter > *:nth-child(n+6){animation-delay:.35s}
+  @keyframes vx-rise { from { opacity:0; transform: translateY(16px) scale(.992); } to { opacity:1; transform:none; } }
+  .vx-camera { animation: vx-camera .55s cubic-bezier(.22,1,.36,1) both; transform-origin: 50% 0; }
+  @keyframes vx-camera { from { opacity:.35; transform: perspective(1500px) translateY(18px) scale(.985) rotateX(1.4deg); } to { opacity:1; transform:none; } }
+  .vx-sidebar { color:#e8eaf2; position:relative; }
+  .vx-sidebar .text-text-primary{color:#fbfaf6}.vx-sidebar .text-text-secondary{color:#aab2c9}.vx-sidebar .text-text-tertiary{color:#8b93ad}
+  .vx-sidebar .border-border,.vx-sidebar .border-border-subtle{border-color:rgba(255,255,255,.09)}
+  .vx-sidebar-glow{position:absolute;inset:0;pointer-events:none;background:radial-gradient(320px circle at var(--glow-x,50%) var(--glow-y,20%),rgba(198,242,78,.13),transparent 65%);opacity:0;transition:opacity .25s}
+  .vx-sidebar:hover .vx-sidebar-glow{opacity:1}
+  .vx-donut{transition:--vx-p 1.15s cubic-bezier(.22,1,.36,1)}
+  @property --vx-p { syntax:'<percentage>'; inherits:false; initial-value:0%; }
+  input,select,textarea{border-radius:9999px}
+  textarea{border-radius:18px}
 
   /* Register table standard (opt-in via DataTable / .vx-table). */
   .vx-table { @apply w-full border-collapse text-sm; }
-  .vx-table thead th {
-    @apply text-left text-xs font-medium uppercase tracking-[0.05em] text-text-tertiary
-      px-3 py-2 border-b border-border-strong bg-surface sticky top-0;
-  }
-  .vx-table tbody td { @apply px-3 py-2 border-b border-border-subtle align-middle; }
-  .vx-table tbody tr { @apply h-9; }
+  .vx-table thead th { @apply text-left text-xs font-semibold uppercase tracking-[0.06em] text-text-tertiary px-4 py-3 border-b border-border bg-surface sticky top-0; }
+  .vx-table tbody td { @apply px-4 py-3 border-b border-border-subtle align-middle; }
+  .vx-table tbody tr { @apply h-12 transition-colors duration-150; }
   .vx-table tbody tr:hover { background-color: var(--bg-hover); }
   .vx-table .num { @apply text-right tabular-nums; }
   .vx-table th.num { @apply text-right; }

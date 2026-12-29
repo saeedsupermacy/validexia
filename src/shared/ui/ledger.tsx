@@ -13,12 +13,12 @@ export function PageHeader({ reference, title, description, actions }: {
  actions?: React.ReactNode;
 }) {
  return (
- <div className="ledger-rule pb-3 mb-4">
+ <div className="relative pb-2 mb-6"><div aria-hidden="true" className="vx-halftone absolute -top-6 right-0 w-72 h-28 pointer-events-none" />
  <div className="flex flex-wrap items-end justify-between gap-3">
  <div className="min-w-0">
- {reference && <p className="font-mono text-xs text-text-tertiary m-0 mb-1">{reference}</p>}
+ {reference && <p className="inline-flex rounded-full border border-border bg-surface px-2.5 py-1 font-mono text-xs text-text-secondary m-0 mb-3">{reference}</p>}
  <h1 className="text-page-title m-0">{title}</h1>
- {description && <p className="text-sm text-text-secondary mt-1 m-0 max-w-3xl">{description}</p>}
+ {description && <p className="text-base text-text-secondary mt-2 m-0 max-w-3xl">{description}</p>}
  </div>
  {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}
  </div>
@@ -34,7 +34,7 @@ export function SectionHeading({ title, description, actions }: {
  return (
  <div className="flex flex-wrap items-end justify-between gap-2 mb-2">
  <div>
- <h2 className="text-base font-semibold text-text-primary m-0">{title}</h2>
+ <h2 className="font-display text-xl font-bold tracking-tight text-text-primary m-0">{title}</h2>
  {description && <p className="text-sm text-text-secondary mt-0.5 m-0">{description}</p>}
  </div>
  {actions}
@@ -60,15 +60,15 @@ export function MetricStrip({ items, ariaLabel }: { items: MetricStripItem[]; ar
  success: 'text-status-success',
  };
  return (
- <div role="region" aria-label={ariaLabel} className="flex flex-wrap border border-border bg-surface rounded-md divide-x divide-border-subtle">
+ <div role="region" aria-label={ariaLabel} className="flex flex-wrap border border-border-subtle bg-surface rounded-2xl shadow-sm divide-x divide-border-subtle overflow-hidden">
  {items.map((item, i) => {
  const inner = (
  <>
- <span className={`block text-xl font-semibold tabular-nums leading-tight ${tones[item.tone ?? 'default']}`}>{item.value}</span>
+ <span className={`block font-display text-[28px] font-bold tabular-nums tracking-tight leading-tight ${tones[item.tone ?? 'default']}`}>{item.value}</span>
  <span className="block text-xs text-text-secondary mt-0.5">{item.label}{item.detail ? <span className="text-text-tertiary"> · {item.detail}</span> : null}</span>
  </>
  );
- const cls = 'flex-1 min-w-[140px] px-4 py-3 text-left';
+ const cls = 'flex-1 min-w-[140px] px-5 py-4 text-left transition-colors duration-200';
  return item.onClick ? (
  <button key={i} type="button" onClick={item.onClick} aria-label={item.ariaLabel} className={`${cls} hover:bg-surface-hover`}>
  {inner}
@@ -96,7 +96,7 @@ export function DecisionStamp({ label, tone = 'neutral' }: {
  neutral: 'text-text-secondary border-border-strong',
  };
  return (
- <span className={`inline-flex items-center rounded-sm border px-1.5 py-0.5 font-mono text-xs font-medium uppercase tracking-[0.05em] ${tones[tone]}`}>
+ <span className={`inline-flex items-center rounded-full border px-2.5 py-1 font-mono text-xs font-medium uppercase tracking-[0.05em] ${tones[tone]}`}>
  {label}
  </span>
  );
@@ -116,7 +116,7 @@ export function StatusChip({ label, tone = 'neutral' }: {
  neutral: 'bg-text-tertiary',
  };
  return (
- <span className="inline-flex items-center gap-1.5 rounded-sm border border-border-subtle bg-interactive px-1.5 py-0.5 text-xs font-medium text-text-primary">
+ <span className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-interactive px-2.5 py-1 text-xs font-semibold text-text-primary">
  <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${dots[tone]}`} />
  {label}
  </span>
@@ -170,7 +170,7 @@ export function DataTable<Row>({ caption, columns, rows, rowKey, state = 'ready'
  rowLabel?: (row: Row) => string;
 }) {
  return (
- <div className="border border-border bg-surface rounded-md overflow-x-auto">
+ <div className="border border-border-subtle bg-surface rounded-2xl shadow-sm overflow-x-auto">
  <table className="vx-table">
  <caption className="sr-only">{caption}</caption>
  <thead>
@@ -231,7 +231,7 @@ export function FilterBar({ children, chips, onClearAll }: {
  type="button"
  onClick={chip.onRemove}
  aria-label={`Remove filter ${chip.label}`}
- className="inline-flex items-center gap-1 rounded-sm border border-border bg-interactive px-1.5 py-0.5 text-xs text-text-primary hover:bg-selected"
+ className="inline-flex items-center gap-1 rounded-full border border-border bg-interactive px-2.5 py-1 text-xs text-text-primary hover:bg-selected"
  >
  {chip.label} <X aria-hidden="true" size={12} strokeWidth={1.5} />
  </button>
@@ -270,7 +270,7 @@ export function DetailDrawer({ open, title, reference, onClose, children }: {
  return (
  <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={title}>
  <button type="button" aria-label="Close detail panel" onClick={onClose} className="absolute inset-0 bg-overlay cursor-default" />
- <aside className="relative w-full max-w-[520px] h-full bg-surface border-l border-border shadow-pop overflow-y-auto">
+ <aside className="relative w-full max-w-[520px] h-full bg-surface border-l border-border shadow-pop overflow-y-auto rounded-l-3xl">
  <div className="sticky top-0 bg-surface border-b border-border px-4 py-3 flex items-start justify-between gap-3">
  <div className="min-w-0">
  {reference && <p className="font-mono text-xs text-text-tertiary m-0">{reference}</p>}
