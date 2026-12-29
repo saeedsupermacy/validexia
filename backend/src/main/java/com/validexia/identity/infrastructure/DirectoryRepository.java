@@ -30,7 +30,13 @@ public class DirectoryRepository {
       boolean deprovisioned,
       @Nullable Instant tokensValidAfter) {}
 
-  public record MembershipView(UUID tenantId, String tenantName, String role, String status) {}
+  public record MembershipView(
+      UUID tenantId,
+      String tenantName,
+      String role,
+      String status,
+      String tenantStatus,
+      boolean deletionPending) {}
 
   /** Result of the V37 bootstrap function; {@code created} false means idempotent replay. */
   public record BootstrapView(
@@ -63,13 +69,16 @@ public class DirectoryRepository {
 
   public List<MembershipView> listMemberships(String subject) {
     return jdbc.query(
-        "SELECT tenant_id, tenant_name, role, membership_status FROM public.list_memberships(?)",
+        "SELECT tenant_id, tenant_name, role, membership_status, tenant_status, deletion_pending"
+            + " FROM public.list_memberships(?)",
         (rs, rowNum) ->
             new MembershipView(
                 rs.getObject("tenant_id", UUID.class),
                 rs.getString("tenant_name"),
                 rs.getString("role"),
-                rs.getString("membership_status")),
+                rs.getString("membership_status"),
+                rs.getString("tenant_status"),
+                rs.getBoolean("deletion_pending")),
         subject);
   }
 
@@ -514,5 +523,89 @@ public class DirectoryRepository {
     } else {
       ps.setBoolean(index, value);
     }
+  }
+
+  /** One tenant deletion request row (V45); cancelledAt null while pending. */
+  public record DeletionView(
+      UUID requestId,
+      UUID tenantId,
+      String status,
+      Instant requestedAt,
+      Instant purgeAfter,
+      @Nullable Instant cancelledAt) {}
+
+  private static DeletionView mapDeletion(java.sql.ResultSet rs) throws java.sql.SQLException {
+    OffsetDateTime cancelled = rs.getObject("cancelled_at", OffsetDateTime.class);
+    return new DeletionView(
+        rs.getObject("request_id", UUID.class),
+        rs.getObject("tenant_id", UUID.class),
+        rs.getString("status"),
+        rs.getObject("requested_at", OffsetDateTime.class).toInstant(),
+        rs.getObject("purge_after", OffsetDateTime.class).toInstant(),
+        cancelled == null ? null : cancelled.toInstant());
+  }
+
+  /** Requests tenant deletion; owner/exact-name/grace rules enforced in the database. */
+  public DeletionView requestTenantDeletion(
+      String actorSubject, UUID tenantId, String confirmationName, String reason) {
+    List<DeletionView> rows =
+        jdbc.query(
+            "SELECT request_id, tenant_id, status, requested_at, purge_after,"
+                + " NULL::timestamptz AS cancelled_at"
+                + " FROM public.request_tenant_deletion(?, ?, ?, ?)",
+            (rs, rowNum) -> mapDeletion(rs),
+            actorSubject,
+            tenantId,
+            confirmationName,
+            reason);
+    return rows.stream()
+        .findFirst()
+        .orElseThrow(() -> new IllegalStateException("request deletion returned no row"));
+  }
+
+  /** Latest deletion request for the tenant, owner-only in the database; empty if none. */
+  public Optional<DeletionView> getTenantDeletion(String actorSubject, UUID tenantId) {
+    List<DeletionView> rows =
+        jdbc.query(
+            "SELECT request_id, tenant_id, status, requested_at, purge_after, cancelled_at"
+                + " FROM public.get_tenant_deletion(?, ?)",
+            (rs, rowNum) -> mapDeletion(rs),
+            actorSubject,
+            tenantId);
+    return rows.stream().findFirst();
+  }
+
+  /** Cancels a pending deletion during grace; owner-only in the database. */
+  public DeletionView cancelTenantDeletion(String actorSubject, UUID tenantId) {
+    List<DeletionView> rows =
+        jdbc.query(
+            "SELECT request_id, tenant_id, status, requested_at, purge_after, cancelled_at"
+                + " FROM public.cancel_tenant_deletion(?, ?)",
+            (rs, rowNum) -> mapDeletion(rs),
+            actorSubject,
+            tenantId);
+    return rows.stream()
+        .findFirst()
+        .orElseThrow(() -> new IllegalStateException("cancel deletion returned no row"));
+  }
+
+  /** One due tenant plus its document storage objects (JSON array) for the purge job. */
+  public record DueDeletionView(UUID tenantId, String documentsJson) {}
+
+  /** Tenants past grace, bounded; predicate hard-coded in the database function. */
+  public List<DueDeletionView> listDueTenantDeletions(int limit) {
+    return jdbc.query(
+        "SELECT tenant_id, documents::text AS documents"
+            + " FROM public.list_due_tenant_deletions(?)",
+        (rs, rowNum) ->
+            new DueDeletionView(rs.getObject("tenant_id", UUID.class), rs.getString("documents")),
+        limit);
+  }
+
+  /** Hard-deletes one due tenant; returns per-table counts JSON. Idempotent replay. */
+  public String purgeTenantData(UUID tenantId) {
+    String counts =
+        jdbc.queryForObject("SELECT public.purge_tenant_data(?)::text", String.class, tenantId);
+    return counts == null ? "{}" : counts;
   }
 }

@@ -139,6 +139,19 @@ public class ClerkAuthenticationFilter extends OncePerRequestFilter {
           directory.listMemberships(subject).stream()
               .filter(m -> m.tenantId().equals(selected) && "active".equals(m.status()))
               .findFirst();
+      // Grace period (M3.56): a deletion-pending tenant is read-only for the
+      // owner export/cancel surfaces and closed to everyone else.
+      if (membership.isPresent()
+          && membership.get().deletionPending()
+          && !deletionGraceAllowed(request)) {
+        writeError(
+            response,
+            HttpStatus.FORBIDDEN,
+            "TENANT_DELETION_PENDING",
+            "This workspace is pending deletion; only the owner may export data or cancel"
+                + " deletion during the grace period");
+        return;
+      }
       if (membership.isEmpty()) {
         writeError(
             response,
@@ -150,6 +163,30 @@ public class ClerkAuthenticationFilter extends OncePerRequestFilter {
       // The role rides along in the request context: reviewer authorization reads it from the
       // membership row that was just verified active, never from a caller-supplied value.
       tenantRole = membership.get().role();
+    }
+
+    if (tenantId == null) {
+      // Path-tenant endpoints (members/invitations/deletion) may omit the
+      // header; grace access still applies to the tenant named in the path.
+      UUID pathTenant = pathTenantId(request.getRequestURI());
+      if (pathTenant != null && !deletionGraceAllowed(request)) {
+        boolean pending =
+            directory.listMemberships(subject).stream()
+                .anyMatch(
+                    m ->
+                        m.tenantId().equals(pathTenant)
+                            && "active".equals(m.status())
+                            && m.deletionPending());
+        if (pending) {
+          writeError(
+              response,
+              HttpStatus.FORBIDDEN,
+              "TENANT_DELETION_PENDING",
+              "This workspace is pending deletion; only the owner may export data or cancel"
+                  + " deletion during the grace period");
+          return;
+        }
+      }
     }
 
     RequestContext.set(
@@ -164,6 +201,27 @@ public class ClerkAuthenticationFilter extends OncePerRequestFilter {
       chain.doFilter(request, response);
     } finally {
       RequestContext.clear();
+    }
+  }
+
+  /** Surfaces still reachable during the deletion grace period. */
+  private static boolean deletionGraceAllowed(HttpServletRequest request) {
+    String path = request.getRequestURI();
+    return path.equals("/api/v1/tenant-data-export")
+        || path.equals("/api/v1/session")
+        || path.matches("/api/v1/tenants/[^/]+/deletion-requests(/cancel)?");
+  }
+
+  private static java.util.@org.jspecify.annotations.Nullable UUID pathTenantId(String path) {
+    java.util.regex.Matcher matcher =
+        java.util.regex.Pattern.compile("^/api/v1/tenants/([^/]+)/.*$").matcher(path);
+    if (!matcher.matches()) {
+      return null;
+    }
+    try {
+      return UUID.fromString(matcher.group(1));
+    } catch (IllegalArgumentException e) {
+      return null;
     }
   }
 

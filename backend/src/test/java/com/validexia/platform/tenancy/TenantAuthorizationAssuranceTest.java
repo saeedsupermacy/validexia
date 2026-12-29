@@ -43,11 +43,10 @@ class TenantAuthorizationAssuranceTest {
   /**
    * Definer functions that legitimately run before/outside a tenant context: identity directory
    * (subject-keyed, trusted subject comes from the verified token), session/webhook bookkeeping,
-   * the hard-coded retention purge, the pure audit hash helpers, and the M3.18 package, M3.19
-   * execution, and M3.21 outcome-assessment immutability/append-only trigger guards (they only
-   * compare OLD/NEW or raise, access no tables, and are not executable by the app role). Anything
-   * else must reference {@code app.tenant_id} (fail-closed guard). Adding a name here requires a
-   * security review.
+   * the hard-coded retention purge, the pure audit hash helpers, and the M3.56 due-list (hard-coded
+   * pending+past-grace predicate). Immutability guards referenced the tenant context since M3.56
+   * (purge bypass) and are pinned non-executable below. Anything else must reference {@code
+   * app.tenant_id} (fail-closed guard). Adding a name here requires a security review.
    */
   private static final Set<String> CONTEXT_FREE_FUNCTIONS =
       Set.of(
@@ -60,6 +59,7 @@ class TenantAuthorizationAssuranceTest {
           "check_session_revoked",
           "claim_resync",
           "find_user_by_subject",
+          "list_due_tenant_deletions",
           "list_memberships",
           "mark_webhook_event",
           "merge_users",
@@ -68,21 +68,7 @@ class TenantAuthorizationAssuranceTest {
           "record_session_revocation",
           "record_webhook_event",
           "resolve_tenant_member_invitation",
-          "evidence_provenance_guard",
-          "monitoring_pause_periods_guard",
-          "risk_acceptances_guard",
-          "tenant_member_invitation_guard",
-          "scenario_decision_history_append_only_guard",
-          "scenario_decision_packages_immutable_guard",
-          "scenario_execution_history_append_only_guard",
-          "scenario_execution_instructions_guard",
-          "scenario_execution_plans_guard",
-          "outcome_assessment_history_append_only_guard",
-          "outcome_assessments_guard",
-          "sync_user_profile",
-          "vendor_control_append_only_guard",
-          "vendor_risk_input_append_only_guard",
-          "vendor_risk_input_value_guard");
+          "sync_user_profile");
 
   private JdbcTemplate appSession() throws Exception {
     Connection connection = TestDatabase.appDataSource().getConnection();
@@ -181,7 +167,8 @@ class TenantAuthorizationAssuranceTest {
         admin.queryForObject(
             "SELECT count(*) FROM pg_policies WHERE schemaname = 'public'"
                 + " AND tablename <> 'rls_probe'"
-                + " AND policyname NOT IN ('audit_owner_all', 'tenant_member_invitations_owner_all')"
+                + " AND policyname NOT IN ('audit_owner_all', 'tenant_member_invitations_owner_all',"
+                + " 'tenant_deletion_requests_owner_all', 'documents_purge_due_select')"
                 + " AND ((qual IS NOT NULL AND qual NOT LIKE '%app.tenant_id%')"
                 + "   OR (with_check IS NOT NULL AND with_check NOT LIKE '%app.tenant_id%'))",
             Integer.class);
@@ -216,6 +203,7 @@ class TenantAuthorizationAssuranceTest {
             "validexia_risk_acceptance_owner",
             "validexia_scenario_decision_owner",
             "validexia_scenario_execution_owner",
+            "validexia_tenant_purge_owner",
             "validexia_vendors_owner"),
         owners,
         "adding an owner role requires a security review and a doc update");
@@ -250,7 +238,9 @@ class TenantAuthorizationAssuranceTest {
    * M3.25 refresh: cross-module table grants to owner roles are SELECT-only (validation/read
    * requirements), except the four documented evidence-link column UPDATEs held by
    * validexia_documents_owner so link/unlink can bump the target's version/submission columns
-   * inside the guarded definer functions. Any new cross-module write grant fails here.
+   * inside the guarded definer functions. The M3.56 purge owner is the one reviewed exception:
+   * cross-module DELETE exists only behind tenant-context-keyed RLS policies and the due/grace
+   * checks inside purge_tenant_data. Any other new cross-module write grant fails here.
    */
   @Test
   void crossModuleGrantsAreSelectOnlyExceptDocumentedColumnUpdates() {
@@ -258,6 +248,7 @@ class TenantAuthorizationAssuranceTest {
         admin.queryForObject(
             "SELECT count(*) FROM information_schema.table_privileges tp"
                 + " WHERE tp.table_schema = 'public' AND tp.grantee LIKE 'validexia%_owner'"
+                + " AND tp.grantee <> 'validexia_tenant_purge_owner'"
                 + " AND tp.privilege_type <> 'SELECT'"
                 + " AND NOT EXISTS (SELECT 1 FROM pg_class c"
                 + "   JOIN pg_namespace n ON n.oid = c.relnamespace"
@@ -287,9 +278,10 @@ class TenantAuthorizationAssuranceTest {
             "risk_events.updated_at={validexia_documents_owner=w/validexia_monitoring_owner}",
             "risk_events.version={validexia_documents_owner=w/validexia_monitoring_owner}",
             "scenario_decision_packages.updated_at={validexia_documents_owner=w/validexia_scenario_decision_owner}",
-            "scenario_decision_packages.version={validexia_documents_owner=w/validexia_scenario_decision_owner}"),
+            "scenario_decision_packages.version={validexia_documents_owner=w/validexia_scenario_decision_owner}",
+            "tenants.status={validexia_tenant_purge_owner=w/validexia_directory_owner}"),
         columnGrants,
-        "only the documented evidence-link column UPDATEs may exist");
+        "only the documented evidence-link and tenant-deletion column UPDATEs may exist");
   }
 
   /**
@@ -367,6 +359,7 @@ class TenantAuthorizationAssuranceTest {
             "scenario_execution_history_append_only_guard",
             "scenario_execution_instructions_guard",
             "scenario_execution_plans_guard",
+            "tenant_deletion_require_owner",
             "tenant_member_invitation_guard",
             "vendor_control_append_only_guard",
             "vendor_risk_input_append_only_guard",

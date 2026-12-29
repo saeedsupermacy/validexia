@@ -22,7 +22,13 @@ public class SessionController {
 
   public record UserView(UUID id, String subject) {}
 
-  public record MembershipDto(UUID tenantId, String tenantName, String role, String status) {}
+  public record MembershipDto(
+      UUID tenantId,
+      String tenantName,
+      String role,
+      String status,
+      String tenantStatus,
+      boolean deletionPending) {}
 
   public record SessionResponse(
       UserView user, List<MembershipDto> memberships, @Nullable UUID activeTenantId) {}
@@ -102,6 +108,11 @@ public class SessionController {
 
   private static MembershipDto toDto(Membership membership) {
     return new MembershipDto(
-        membership.tenantId(), membership.tenantName(), membership.role(), membership.status());
+        membership.tenantId(),
+        membership.tenantName(),
+        membership.role(),
+        membership.status(),
+        membership.tenantStatus(),
+        membership.deletionPending());
   }
 }

@@ -103,11 +103,14 @@ request process and customer-notification commitment, subject to counsel.]`
 `[PLACEHOLDER: retention periods per data category, backup retention, and
 deletion timelines — founder/legal decision required.]`
 
-Known honest gaps at draft time: there is no self-service tenant deletion,
-data-export-everything, or account-erasure workflow in the product. Reporting
-CSV exports exist for defined report definitions, but they are not a complete
-data-portability export. Audit history is append-only by design, which must be
-reconciled with erasure rights before real customer data is accepted.
+Built since draft time (M3.54/M3.56): an owner-only structured JSON tenant
+data export (document file bytes excluded), and self-service tenant deletion
+with a 30-day grace period after which tenant rows, audit history, and stored
+documents are hard-deleted, leaving only a minimal non-personal tombstone
+(tenant id, purge time, record counts). Remaining honest gaps: no individual
+account-erasure workflow (directory/Clerk identities are not deleted by tenant
+deletion), and backup retention/erasure reconciliation is still required
+before real customer data is accepted.
 
 ## 7. Your rights
 

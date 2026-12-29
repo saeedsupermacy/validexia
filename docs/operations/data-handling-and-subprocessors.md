@@ -47,9 +47,12 @@
 
 ## Known gaps (honest)
 
-- **Deletion**: no self-service tenant deletion, account erasure, or
-  document-retention automation. Append-only audit history needs a lawful
-  retention/erasure reconciliation before real data.
+- **Deletion**: self-service tenant deletion exists (M3.56: owner-only,
+  exact-name confirmation, 30-day grace with owner export/cancel, then
+  storage-object deletion via the adapter and hard delete of tenant rows
+  including audit history, minimal non-personal tombstone). Still missing:
+  individual account erasure (Clerk/directory identities survive), backup
+  erasure reconciliation before real data.
 - **Export/portability**: report CSVs exist, and an owner-only structured
   JSON tenant data export exists (M3.54: manifest, counts, checksum,
   audited; document file bytes excluded — metadata and evidence quotes

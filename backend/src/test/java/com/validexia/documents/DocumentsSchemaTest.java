@@ -200,7 +200,11 @@ class DocumentsSchemaTest {
         admin.queryForList(
             "SELECT tablename, policyname, cmd, qual, with_check FROM pg_policies"
                 + " WHERE schemaname = 'public' AND tablename IN "
-                + TABLES);
+                + TABLES
+                // M3.56 purge policies are tenant-context-keyed and pinned in
+                // TenantAuthorizationAssuranceTest; this pin covers module policies.
+                + " AND policyname NOT LIKE '%\\_purge\\_delete'"
+                + " AND policyname <> 'documents_purge_due_select'");
     assertEquals(4, policies.size(), "expected exactly one policy per documents table");
     for (Map<String, Object> policy : policies) {
       String table = (String) policy.get("tablename");
