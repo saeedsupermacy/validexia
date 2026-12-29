@@ -50,8 +50,10 @@
 - **Deletion**: no self-service tenant deletion, account erasure, or
   document-retention automation. Append-only audit history needs a lawful
   retention/erasure reconciliation before real data.
-- **Export/portability**: report CSVs exist; a complete tenant data export
-  does not.
+- **Export/portability**: report CSVs exist, and an owner-only structured
+  JSON tenant data export exists (M3.54: manifest, counts, checksum,
+  audited; document file bytes excluded — metadata and evidence quotes
+  only). No import/restore path.
 - **Backups/restore**: no production backup or restore drill has been run;
   managed-Postgres bootstrap is unverified.
 - **Retention periods**: `[PLACEHOLDER: founder/legal decision per
