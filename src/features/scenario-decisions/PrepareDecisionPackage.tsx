@@ -73,7 +73,7 @@ export function PrepareDecisionPackage({
  };
 
  return (
- <section aria-label="Prepare decision package" className="border border-border bg-surface rounded-md p-4 mt-6">
+ <section aria-label="Prepare decision package" className="vx-panel p-5 mt-6">
  <h3 className="text-sm font-semibold text-text-primary m-0 flex items-center gap-2">
  <Scale aria-hidden="true" size={16} strokeWidth={1.5} />
  Prepare decision package

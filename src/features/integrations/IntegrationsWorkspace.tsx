@@ -197,7 +197,7 @@ export function IntegrationsWorkspace() {
  type="button"
  onClick={() => setSelectedCategory(cat)}
  aria-pressed={selectedCategory === cat}
- className={`px-3 py-1.5 rounded-md border text-sm font-medium whitespace-nowrap transition-colors focus:outline-none focus:ring-2 focus:ring-info ${
+ className={`px-3 py-1.5 rounded-full border text-sm font-medium whitespace-nowrap transition-colors focus:outline-none focus:ring-2 focus:ring-info ${
  selectedCategory === cat
  ? 'bg-interactive text-text-primary border-border-strong'
  : 'bg-surface border-border text-text-secondary hover:bg-surface-hover'
@@ -259,7 +259,7 @@ export function IntegrationsWorkspace() {
  type="button"
  onClick={(e) => { e.stopPropagation(); setSelectedIntegration(integration); }}
  aria-label={`Configure integration ${integration.name}`}
- className="inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline focus:outline-none focus:ring-2 focus:ring-info rounded-md px-1"
+ className="inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline focus:outline-none focus:ring-2 focus:ring-info rounded-[14px] px-1"
  >
  Configure <ArrowRight aria-hidden="true" size={16} strokeWidth={1.5} />
  </button>
@@ -292,7 +292,7 @@ export function IntegrationsWorkspace() {
  ]} />
 
  {!selectedIntegration.backendSupported && (
- <div className="p-3 border border-status-warning rounded-md text-text-secondary text-sm">
+ <div className="p-3 border border-status-warning rounded-[14px] text-text-secondary text-sm">
  <strong>Note:</strong> This connector is currently a development placeholder. Live ingestion endpoints for this service are not yet active in the current backend release.
  </div>
  )}
@@ -304,7 +304,7 @@ export function IntegrationsWorkspace() {
  type="text"
  readOnly
  value={`https://api.validexia.io/v1/integrations/${selectedIntegration.id}/webhook`}
- className="w-full bg-base border border-border rounded-md px-3 py-2 text-sm font-mono text-text-secondary focus:outline-none focus:ring-2 focus:ring-info"
+ className="w-full bg-base vx-inset px-3 py-2 text-sm font-mono text-text-secondary focus:outline-none focus:ring-2 focus:ring-info"
  />
  </div>
 

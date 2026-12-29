@@ -163,7 +163,7 @@ export function EvidenceConfidenceView() {
  description="Assess the reliability of our compliance data. A low-risk assessment built on low-confidence evidence represents a blind spot, whereas a high-risk assessment on high-confidence evidence represents a known, actionable threat."
  />
 
- <div className="bg-accent-muted border border-accent/25 p-4 rounded-md flex items-start gap-3">
+ <div className="bg-accent-muted border border-accent/25 p-4 rounded-[14px] flex items-start gap-3">
  <Activity aria-hidden="true" size={16} className="text-accent shrink-0 mt-0.5" />
  <div className="text-sm text-accent">
  <strong>Crucial Distinction:</strong> Do not confuse Risk with Confidence. The backend models calculate epistemic certainty strictly based on freshness, completeness, source provenance, AI parser certainty, and human sign-off.
@@ -174,7 +174,7 @@ export function EvidenceConfidenceView() {
 
  {/* LEFT: Portfolio Matrix & Vendor Selection (5 cols) */}
  <div className="lg:col-span-5 space-y-4">
- <section className="border border-border bg-surface rounded-md flex flex-col h-[700px]">
+ <section className="vx-panel flex flex-col h-[700px]">
  <div className="border-b border-border px-4 pt-4 shrink-0">
  <SectionHeading title="Portfolio evidence confidence" />
  <FilterBar>
@@ -187,7 +187,7 @@ export function EvidenceConfidenceView() {
  value={searchQuery}
  onChange={(e) => setSearchQuery(e.target.value)}
  placeholder="Search vendors..."
- className="w-full bg-surface border border-border rounded-md pl-9 pr-3 py-1.5 text-xs text-text-primary focus:outline-none focus:ring-2 focus:ring-info"
+ className="w-full rounded-full shadow-sm pl-9 pr-3 py-1.5 text-xs text-text-primary focus:outline-none focus:ring-2 focus:ring-info"
  />
  </div>
  </FilterBar>
@@ -207,7 +207,7 @@ export function EvidenceConfidenceView() {
  setSelectedProfile(profile);
  }
  }}
- className={`w-full text-left p-3 rounded-md border transition-colors focus:outline-none focus:ring-2 focus:ring-info ${
+ className={`w-full text-left p-3 rounded-[14px] border transition-colors focus:outline-none focus:ring-2 focus:ring-info ${
  isSelected
  ? 'bg-surface border-border-strong'
  : 'bg-surface border-transparent hover:border-border'
@@ -229,7 +229,7 @@ export function EvidenceConfidenceView() {
  {/* RIGHT: Selected Vendor Factor Breakdown (7 cols) */}
  <div className="lg:col-span-7 space-y-4">
 
- <section className="border border-border bg-surface rounded-md p-4">
+ <section className="vx-panel p-5">
  <div className="flex items-start justify-between border-b border-border-subtle pb-5 mb-5">
  <div>
  <span className="text-xs font-medium text-text-tertiary block">Epistemic profile</span>

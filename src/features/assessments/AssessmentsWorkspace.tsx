@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ClipboardList, Search, ArrowRight } from 'lucide-react';
 import { Button, EmptyState } from '../../shared/ui/core';
 import { PageHeader, MetricStrip, DecisionStamp, DataTable, FilterBar, ReferenceId } from '../../shared/ui/ledger';
+import { HeatStrip, Panel } from '../../shared/ui/interiors';
 import { getNavParams, clearNavParams, navigateTo } from '../../shared/navigation';
 import { showToast } from '../../shared/ui/toast';
 import { DeepLinkBanner } from '../../shared/ui/DeepLinkBanner';
@@ -219,7 +220,7 @@ export function AssessmentsWorkspace() {
  )}
 
  {assessments === null && loadError && (
- <div className="border border-border bg-surface rounded-md p-4 space-y-3">
+ <div className="vx-panel p-5 space-y-3">
  <p className="text-sm font-semibold text-text-primary m-0">Assessments could not be loaded</p>
  <p className="text-sm text-text-secondary m-0">{loadError}</p>
  <Button variant="primary" size="sm" onClick={() => load()}>Retry</Button>
@@ -227,14 +228,14 @@ export function AssessmentsWorkspace() {
  )}
 
  {assessments !== null && loadError && (
- <div role="alert" className="rounded-md border border-status-warning/40 bg-status-warning/10 px-4 py-3 text-sm text-text-primary flex flex-wrap items-center justify-between gap-3">
+ <div role="alert" className="vx-panel vx-panel-warn px-4 py-3 text-sm text-text-primary flex flex-wrap items-center justify-between gap-3">
  <span>The latest refresh failed ({loadError}). Showing the last successfully loaded data — it may be stale.</span>
  <Button variant="secondary" size="sm" onClick={() => load()}>Retry</Button>
  </div>
  )}
 
  {assessments === null && !loadError && (
- <div className="border border-border bg-surface rounded-md p-4">
+ <div className="vx-panel p-5">
  <p role="status" className="text-sm text-text-secondary m-0">Loading assessments…</p>
  </div>
  )}
@@ -250,6 +251,20 @@ export function AssessmentsWorkspace() {
  { label: 'Rejected', detail: `of ${assessments?.length ?? 0}`, value: counts.Rejected, tone: counts.Rejected > 0 ? 'critical' : 'default' },
  ]}
  />
+ )}
+
+ {counts && (assessments?.length ?? 0) > 0 && (
+ <Panel kicker="Lifecycle" title="Assessment pipeline" description="One cell per assessment record, grouped by recorded lifecycle status.">
+ <HeatStrip
+ ariaLabel={`Assessment lifecycle: ${counts.Draft} draft, ${counts['In Review']} in review, ${counts.Approved} approved, ${counts.Rejected} rejected`}
+ cells={[
+ ...Array.from({ length: counts.Draft }, () => ({ label: 'Draft', tone: 'none' as const })),
+ ...Array.from({ length: counts['In Review'] }, () => ({ label: 'In review', tone: 'info' as const })),
+ ...Array.from({ length: counts.Approved }, () => ({ label: 'Approved', tone: 'lime' as const })),
+ ...Array.from({ length: counts.Rejected }, () => ({ label: 'Rejected', tone: 'bad' as const })),
+ ]}
+ />
+ </Panel>
  )}
 
  {assessments !== null && (
@@ -270,7 +285,7 @@ export function AssessmentsWorkspace() {
  value={searchQuery}
  onChange={(e) => setSearchQuery(e.target.value)}
  placeholder="Search by vendor, assessment ID, or status…"
- className="w-full bg-surface border border-border rounded-md pl-9 pr-3 py-1.5 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
+ className="w-full rounded-full shadow-sm pl-9 pr-3 py-1.5 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
  />
  </div>
  <div className="flex items-center gap-2">
@@ -279,7 +294,7 @@ export function AssessmentsWorkspace() {
  id="statusFilterSelect"
  value={statusFilter}
  onChange={(e) => setStatusFilter(e.target.value as ApiAssessmentStatus | 'All')}
- className="bg-surface border border-border rounded-md px-2.5 py-1.5 text-sm text-text-primary focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 cursor-pointer"
+ className="rounded-full shadow-sm px-3.5 py-2 text-sm text-text-primary focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 cursor-pointer"
  >
  <option value="All">All Statuses</option>
  <option value="Draft">Draft</option>
@@ -377,7 +392,7 @@ export function AssessmentsWorkspace() {
  id="assess-vendor"
  value={launchVendorId}
  onChange={(e) => setLaunchVendorId(e.target.value)}
- className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-info"
+ className="w-full rounded-full shadow-sm px-4 py-2.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-info"
  >
  <option value="">Select a vendor…</option>
  {launchableVendors.map(v => (

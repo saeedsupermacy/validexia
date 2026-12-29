@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ClipboardList, Download, FileText, Network, Pencil, Plus } from 'lucide-react';
 import { Button, EmptyState } from '../../shared/ui/core';
 import { DataTable, FilterBar, MetricStrip, PageHeader, StatusChip } from '../../shared/ui/ledger';
+import { HeatStrip, Panel } from '../../shared/ui/interiors';
 import { Input, Textarea } from '../../shared/ui/forms';
 import { Dialog } from '../../shared/ui/Dialog';
 import { TableSkeleton } from '../../shared/ui/loading';
@@ -35,7 +36,7 @@ type FormState = { mode: 'create' } | { mode: 'edit'; arrangement: ApiArrangemen
 
 const UUID_PATTERN = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
-const selectCls = 'flex h-9 w-full rounded-md border border-border-strong bg-surface px-3 py-1 text-body transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+const selectCls = 'flex h-10 rounded-full border border-border bg-surface px-4 py-1 text-sm shadow-sm transition-colors hover:border-border-strong';
 
 export function ArrangementsWorkspace() {
  const [arrangements, setArrangements] = useState<ApiArrangement[] | null>(null);
@@ -119,7 +120,7 @@ export function ArrangementsWorkspace() {
  {loading && arrangements === null && <TableSkeleton rows={5} cols={6} />}
 
  {!loading && loadError && arrangements === null && (
- <div className="border border-border bg-surface rounded-md p-4" role="alert">
+ <div className="vx-panel p-5" role="alert">
  <h2 className="text-sm font-semibold text-text-primary m-0">The arrangements register could not be loaded</h2>
  <p className="text-sm text-text-secondary mt-1">{loadError}</p>
  <Button type="button" variant="outline" size="sm" className="mt-4" onClick={() => load()}>
@@ -131,7 +132,7 @@ export function ArrangementsWorkspace() {
  {arrangements !== null && (
  <>
  {staleError && (
- <div className="border border-status-warning bg-surface rounded-md p-4 mb-4" role="alert">
+ <div className="vx-panel vx-panel-warn p-5 mb-4" role="alert">
  <p className="text-sm text-text-secondary m-0">
  The latest refresh failed ({staleError}). Showing the last successfully loaded data — it may be stale.
  <Button type="button" variant="outline" size="sm" className="ml-3" onClick={() => load()}>
@@ -142,7 +143,7 @@ export function ArrangementsWorkspace() {
  )}
 
  {vendorsUnavailable && (
- <div className="border border-status-warning bg-surface rounded-md p-4 mb-4">
+ <div className="vx-panel vx-panel-warn p-5 mb-4">
  <p className="text-sm text-text-secondary m-0">
  Vendor names could not be loaded, so vendors are shown by short ID for now. The arrangements themselves loaded normally.
  <Button type="button" variant="outline" size="sm" className="ml-3" onClick={() => load()}>
@@ -161,6 +162,20 @@ export function ArrangementsWorkspace() {
  { label: 'Active', value: counts.active, detail: `of ${arrangements.length}` },
  ]}
  />
+ {arrangements.length > 0 && (
+ <div className="mt-4">
+ <Panel kicker="Materiality register" title="Your determinations at a glance" description="One cell per arrangement, labelled with your firm's stored materiality determination — recorded here, never calculated.">
+ <HeatStrip
+ ariaLabel={`Arrangement materiality: ${counts.material} material, ${counts.notMaterial} not material, of ${arrangements.length}`}
+ cells={visible.map(a => ({
+ label: a.materiality,
+ tone: a.materiality === 'Material' ? 'warn' as const : 'ok' as const,
+ title: `${a.serviceName} — ${a.materiality}, ${a.status}`,
+ }))}
+ />
+ </Panel>
+ </div>
+ )}
  <div className="mt-4">
  <FilterBar
  chips={[

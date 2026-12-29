@@ -117,7 +117,7 @@ export function AssessmentDetailWorkspace({ assessmentId, onBack }: AssessmentDe
  </div>
 
  {assessment === null && loadError && (
- <div className="border border-border bg-surface rounded-md p-4 space-y-3">
+ <div className="vx-panel p-5 space-y-3">
  <p className="text-sm font-semibold text-text-primary m-0">This assessment could not be loaded</p>
  <p className="text-sm text-text-secondary m-0">{loadError}</p>
  <Button variant="primary" size="sm" onClick={() => load()}>Retry</Button>
@@ -125,7 +125,7 @@ export function AssessmentDetailWorkspace({ assessmentId, onBack }: AssessmentDe
  )}
 
  {assessment === null && !loadError && (
- <div className="border border-border bg-surface rounded-md p-4">
+ <div className="vx-panel p-5">
  <p role="status" className="text-sm text-text-secondary m-0">Loading assessment…</p>
  </div>
  )}
@@ -141,7 +141,7 @@ export function AssessmentDetailWorkspace({ assessmentId, onBack }: AssessmentDe
  ]} />
 
  {loadError && (
- <div role="alert" className="rounded-md border border-status-warning/40 bg-status-warning/10 px-4 py-3 text-sm text-text-primary flex flex-wrap items-center justify-between gap-3">
+ <div role="alert" className="vx-panel vx-panel-warn px-4 py-3 text-sm text-text-primary flex flex-wrap items-center justify-between gap-3">
  <span>The latest refresh failed ({loadError}). Showing the last successfully loaded data — it may be stale.</span>
  <Button variant="secondary" size="sm" onClick={() => load()}>Retry</Button>
  </div>
@@ -149,7 +149,7 @@ export function AssessmentDetailWorkspace({ assessmentId, onBack }: AssessmentDe
 
  <section>
  <SectionHeading title="Lifecycle" />
- <div className="border border-border bg-surface rounded-md p-4 space-y-4">
+ <div className="vx-panel p-5 space-y-4">
  <div className="flex items-center gap-3">
  <span className="text-xs font-medium text-text-secondary">Status</span>
  <StatusBadge status={assessment.status} />
@@ -181,7 +181,7 @@ export function AssessmentDetailWorkspace({ assessmentId, onBack }: AssessmentDe
 
  <section>
  <SectionHeading title={`Claims (${claims?.length ?? 0})`} />
- <div className="border border-border bg-surface rounded-md p-4">
+ <div className="vx-panel p-5">
  {claims === null ? (
  <p className="text-sm text-text-secondary">Loading claims…</p>
  ) : claims.length === 0 ? (
@@ -205,7 +205,7 @@ export function AssessmentDetailWorkspace({ assessmentId, onBack }: AssessmentDe
 
  <section>
  <SectionHeading title={`Findings (${findings?.length ?? 0})`} />
- <div className="border border-border bg-surface rounded-md p-4">
+ <div className="vx-panel p-5">
  {findings === null ? (
  <p className="text-sm text-text-secondary">Loading findings…</p>
  ) : findings.length === 0 ? (

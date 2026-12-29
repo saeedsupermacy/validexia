@@ -11,7 +11,7 @@ import type { ParsedBrief } from './briefParsing';
 export function BriefResultView({ brief }: { brief: ParsedBrief }) {
  if (brief.abstained) {
  return (
- <div className="flex items-start gap-2.5 rounded-md border border-status-warning/30 bg-status-warning/10 px-3.5 py-3">
+ <div className="flex items-start gap-2.5 vx-panel vx-panel-warn px-3.5 py-3">
  <Ban aria-hidden="true" size={16} className="text-status-warning shrink-0 mt-0.5" />
  <div>
  <p className="text-sm font-semibold text-text-primary m-0">The agent abstained</p>

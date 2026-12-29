@@ -65,11 +65,11 @@ export function CopyButton({ textToCopy, label }: { textToCopy: string; label?: 
 }
 
 export function Card({ className = '', ...props }: React.HTMLAttributes<HTMLDivElement>) {
- return <div className={`bg-surface border border-border-subtle rounded-2xl overflow-hidden shadow-sm vx-lift ${className}`} {...props} />;
+ return <div className={`vx-panel overflow-hidden vx-lift ${className}`} {...props} />;
 }
 
 export function CardHeader({ className = '', ...props }: React.HTMLAttributes<HTMLDivElement>) {
- return <div className={`flex flex-col space-y-1 px-4 pt-4 pb-3 ${className}`} {...props} />;
+ return <div className={`flex flex-col space-y-1 px-5 pt-5 pb-3 ${className}`} {...props} />;
 }
 
 export function CardTitle({ className = '', ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
@@ -77,7 +77,7 @@ export function CardTitle({ className = '', ...props }: React.HTMLAttributes<HTM
 }
 
 export function CardContent({ className = '', ...props }: React.HTMLAttributes<HTMLDivElement>) {
- return <div className={`px-4 pb-4 pt-0 ${className}`} {...props} />;
+ return <div className={`px-5 pb-5 pt-0 ${className}`} {...props} />;
 }
 
 export function Badge({ className = '', children, ...props }: React.HTMLAttributes<HTMLSpanElement>) {
@@ -112,7 +112,7 @@ export function Divider({ className = '' }: { className?: string }) {
 }
 
 export function Skeleton({ className = '', ...props }: React.HTMLAttributes<HTMLDivElement>) {
- return <div className={`animate-pulse rounded-md bg-surface-hover ${className}`} {...props} />;
+ return <div className={`animate-pulse rounded-[14px] bg-interactive ${className}`} {...props} />;
 }
 
 interface EmptyStateProps {
@@ -128,11 +128,12 @@ interface EmptyStateProps {
 /* Ledger empty state: left-aligned, in place, one explanation + one action. */
 export function EmptyState({ icon: Icon, title, description, whatItIs, whyItsEmpty, actionLabel, onAction }: EmptyStateProps) {
  return (
- <div className="border border-border-subtle bg-surface rounded-2xl shadow-sm px-5 py-6 my-4">
- <div className="flex items-start gap-3">
- <Icon aria-hidden="true" size={16} strokeWidth={1.5} className="text-text-tertiary mt-0.5 shrink-0" />
+ <div className="vx-panel relative overflow-hidden px-6 py-7 my-4">
+ <div aria-hidden="true" className="vx-halftone absolute -top-4 right-0 w-56 h-24 pointer-events-none" />
+ <div className="relative flex items-start gap-4">
+ <span className="vx-medallion" aria-hidden="true"><Icon size={18} strokeWidth={1.5} /></span>
  <div className="min-w-0">
- <h3 className="text-sm font-semibold text-text-primary m-0">{title}</h3>
+ <h3 className="font-display text-base font-bold tracking-tight text-text-primary m-0">{title}</h3>
  <p className="text-sm text-text-secondary mt-1 m-0">{description}</p>
  <dl className="mt-3 space-y-1.5 text-sm">
  <div className="flex gap-2"><dt className="text-text-tertiary shrink-0">What this area is</dt><dd className="text-text-primary m-0">{whatItIs}</dd></div>

@@ -3,6 +3,7 @@ import { CalendarClock, Plus } from 'lucide-react';
 import { Button, EmptyState } from '../../shared/ui/core';
 import { DataTable, DetailDrawer, FilterBar, MetadataList, MetricStrip, PageHeader, SectionHeading, StatusChip } from '../../shared/ui/ledger';
 import { Input, Textarea } from '../../shared/ui/forms';
+import { HeatStrip, Panel } from '../../shared/ui/interiors';
 import { Dialog } from '../../shared/ui/Dialog';
 import { showToast } from '../../shared/ui/toast';
 import type { TenantContext } from '../../shared/api/session';
@@ -38,7 +39,7 @@ import {
  * External continuous monitoring is not enabled.
  */
 
-const selectCls = 'flex h-9 rounded-md border border-border-strong bg-surface px-3 py-1 text-body transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+const selectCls = 'flex h-10 rounded-full border border-border bg-surface px-4 py-1 text-sm shadow-sm transition-colors hover:border-border-strong';
 const labelCls = 'block text-xs font-medium text-text-secondary mb-1';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -112,8 +113,21 @@ export function MonitoringWorkspace() {
  { label: 'Your role', value: <span className="capitalize text-base">{tenant?.role ?? '—'}</span> },
  ]} />
 
+ {records !== null && records.length > 0 && (
+ <Panel kicker="Review cadence" title={overdueCount > 0 ? `${overdueCount} overdue review${overdueCount === 1 ? '' : 's'}` : 'All reviews inside cadence'} description="One cell per record shown: cadence label, red when the next review date has passed.">
+ <HeatStrip
+ ariaLabel={`Monitoring cadence: ${records.map(r => `${r.targetLabel ?? r.targetId.slice(0, 8)} ${CADENCE_LABELS[r.cadence] ?? r.cadence}${r.overdue ? ' overdue' : ''}`).join(', ')}`}
+ cells={records.map(r => ({
+ label: r.overdue ? 'Overdue' : (CADENCE_LABELS[r.cadence] ?? r.cadence),
+ tone: r.overdue ? 'bad' as const : r.openEventCount > 0 ? 'warn' as const : 'ok' as const,
+ title: `${r.targetLabel ?? r.targetId.slice(0, 8)} — next review ${formatDate(r.nextReviewAt)}${r.overdue ? ' (overdue)' : ''}`,
+ }))}
+ />
+ </Panel>
+ )}
+
  <section>
- <SectionHeading title="Portfolio" />
+ <SectionHeading title="Portfolio" count={records?.length} />
  <FilterBar
  chips={[
  ...(targetTypeFilter ? [{ label: `Target type: ${TARGET_TYPE_LABELS[targetTypeFilter] ?? targetTypeFilter}`, onRemove: () => setTargetTypeFilter('') }] : []),

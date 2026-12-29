@@ -34,7 +34,7 @@ interface LinkedDocument {
  linkId: string | null;
 }
 
-const selectCls = 'flex h-9 rounded-md border border-border-strong bg-surface px-3 py-1 text-body transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+const selectCls = 'flex h-10 rounded-full border border-border bg-surface px-4 py-1 text-sm shadow-sm transition-colors hover:border-border-strong';
 
 export function DocumentEvidenceSection({
  targetType,
@@ -121,7 +121,7 @@ export function DocumentEvidenceSection({
  </Button>
  )}
  />
- <div className="border border-border bg-surface rounded-md p-4">
+ <div className="vx-panel p-5">
  <p className="text-sm text-text-secondary m-0 mb-4">
  Documents linked as evidence for this {TARGET_TYPE_LABELS[targetType].toLowerCase()}.
  Linking records evidence only — it never confirms or approves this record. Files are kept

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Eye, KeyRound, Plus } from 'lucide-react';
 import { Badge, Button, EmptyState } from '../../shared/ui/core';
 import { DataTable, DetailDrawer, FilterBar, MetadataList, MetricStrip, PageHeader, SectionHeading, StatusChip } from '../../shared/ui/ledger';
+import { HeatStrip, Panel } from '../../shared/ui/interiors';
 import { Textarea } from '../../shared/ui/forms';
 import { Dialog } from '../../shared/ui/Dialog';
 import { TableSkeleton } from '../../shared/ui/loading';
@@ -68,8 +69,7 @@ interface FilterState {
 type TransitionKind = 'confirm' | 'reject' | 'suspend' | 'reinstate' | 'revoke';
 type TransitionState = { kind: TransitionKind; grant: ApiAccessGrant };
 
-const selectCls =
- 'w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-info';
+const selectCls = 'flex h-10 rounded-full border border-border bg-surface px-4 py-1 text-sm shadow-sm transition-colors hover:border-border-strong';
 const labelCls = 'block text-xs font-medium text-text-secondary mb-1.5';
 
 function formatInstant(iso: string | null): string {
@@ -226,6 +226,21 @@ export function AccessGrantsWorkspace() {
  ]} />
  </div>
 
+ {grants !== null && grants.length > 0 && (
+ <div className="mb-4">
+ <Panel kicker="Verification" title="Grant verification strip" description="One cell per grant shown. Unverified access is shown as unverified — it is not proof of access, and not proof of its absence.">
+ <HeatStrip
+ ariaLabel={`Grant verification: ${grants.map(g => g.verificationStatus).join(', ')}`}
+ cells={grants.map(g => ({
+ label: g.lifecycleStatus === 'Revoked' ? 'Revoked' : g.verificationStatus,
+ tone: g.lifecycleStatus === 'Revoked' ? 'bad' as const : g.verificationStatus === 'Confirmed' ? 'lime' as const : g.verificationStatus === 'Unverified' ? 'warn' as const : 'none' as const,
+ title: `${vendorName(g.vendorId)} → ${systemName(g.internalSystemId)} — ${g.verificationStatus}, ${g.lifecycleStatus}`,
+ }))}
+ />
+ </Panel>
+ </div>
+ )}
+
  <FilterBar
  chips={[
  ...(filters.vendorId ? [{ label: `Vendor: ${vendorName(filters.vendorId)}`, onRemove: () => setFilters(f => ({ ...f, vendorId: '' })) }] : []),
@@ -273,7 +288,7 @@ export function AccessGrantsWorkspace() {
  {loading && grants === null && <TableSkeleton rows={5} cols={6} />}
 
  {!loading && loadError && grants === null && (
- <section className="border border-border bg-surface rounded-md p-4" role="alert">
+ <section className="vx-panel p-5" role="alert">
  <h2 className="text-sm font-semibold text-text-primary m-0">Access grants could not be loaded</h2>
  <p className="text-sm text-text-secondary mt-1">{loadError}</p>
  <Button type="button" variant="outline" size="sm" className="mt-4" onClick={() => setLoadNonce(n => n + 1)}>
@@ -283,7 +298,7 @@ export function AccessGrantsWorkspace() {
  )}
 
  {loadError && grants !== null && (
- <p role="alert" className="mb-4 text-sm text-risk-critical bg-risk-critical/10 border border-risk-critical/30 rounded-md px-3 py-2">
+ <p role="alert" className="mb-4 text-sm text-risk-critical bg-risk-critical/10 border border-risk-critical/30 rounded-full px-3 py-2">
  The list could not be refreshed: {loadError}
  </p>
  )}
@@ -301,7 +316,7 @@ export function AccessGrantsWorkspace() {
  )}
 
  {grants !== null && grants.length === 0 && hasFilters && (
- <section className="border border-border bg-surface rounded-md p-4">
+ <section className="vx-panel p-5">
  <h2 className="text-sm font-semibold text-text-primary m-0">No grants match these filters</h2>
  <p className="text-sm text-text-secondary mt-1">Try a different combination, or clear the filters to see every grant.</p>
  <Button type="button" variant="outline" size="sm" className="mt-4" onClick={() => setFilters({ vendorId: '', internalSystemId: '', lifecycleStatus: '', verificationStatus: '' })}>
@@ -436,11 +451,11 @@ function GrantFormDialog({
  {mode === 'discovery' ? 'Record a discovered grant' : 'Record an access grant'}
  </h2>
 
- <div className="mt-4 inline-flex items-center gap-1 p-1 bg-surface-hover/50 border border-border rounded-md" role="tablist" aria-label="Grant kind">
- <button type="button" role="tab" aria-selected={mode === 'create'} onClick={() => setMode('create')} className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all focus:outline-none focus:ring-2 focus:ring-info ${mode === 'create' ? 'bg-surface text-text-primary ring-1 ring-border' : 'text-text-secondary hover:text-text-primary'}`}>
+ <div className="mt-4 inline-flex items-center gap-1 p-1 bg-surface-hover/50 vx-inset" role="tablist" aria-label="Grant kind">
+ <button type="button" role="tab" aria-selected={mode === 'create'} onClick={() => setMode('create')} className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all focus:outline-none focus:ring-2 focus:ring-info ${mode === 'create' ? 'bg-surface text-text-primary ring-1 ring-border' : 'text-text-secondary hover:text-text-primary'}`}>
  New grant
  </button>
- <button type="button" role="tab" aria-selected={mode === 'discovery'} onClick={() => setMode('discovery')} className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all focus:outline-none focus:ring-2 focus:ring-info ${mode === 'discovery' ? 'bg-surface text-text-primary ring-1 ring-border' : 'text-text-secondary hover:text-text-primary'}`}>
+ <button type="button" role="tab" aria-selected={mode === 'discovery'} onClick={() => setMode('discovery')} className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all focus:outline-none focus:ring-2 focus:ring-info ${mode === 'discovery' ? 'bg-surface text-text-primary ring-1 ring-border' : 'text-text-secondary hover:text-text-primary'}`}>
  Discovery
  </button>
  </div>
@@ -509,7 +524,7 @@ function GrantFormDialog({
  </div>
 
  {formError && (
- <p role="alert" className="mt-4 text-sm text-risk-critical bg-risk-critical/10 border border-risk-critical/30 rounded-md px-3 py-2">
+ <p role="alert" className="mt-4 text-sm text-risk-critical bg-risk-critical/10 border border-risk-critical/30 rounded-full px-3 py-2">
  {formError}
  </p>
  )}
@@ -766,7 +781,7 @@ function GrantEvidenceSection({ grant, vendorName }: { grant: ApiAccessGrant; ve
  )}
 
  {evidenceError && (
- <div role="alert" className="mt-3 text-sm text-risk-critical bg-risk-critical/10 border border-risk-critical/30 rounded-md px-3 py-2">
+ <div role="alert" className="mt-3 text-sm text-risk-critical bg-risk-critical/10 border border-risk-critical/30 rounded-full px-3 py-2">
  <p className="m-0">{links === null ? 'Evidence could not be loaded' : 'The evidence list could not be refreshed'}: {evidenceError}</p>
  <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => setEvidenceNonce(n => n + 1)}>
  Try again
@@ -809,7 +824,7 @@ function GrantEvidenceSection({ grant, vendorName }: { grant: ApiAccessGrant; ve
  )}
 
  {unlinkTarget && (
- <div className="mt-3 border border-border bg-surface rounded-md p-4">
+ <div className="mt-3 vx-panel p-5">
  <p className="text-sm text-text-primary m-0">
  Unlink <span className="font-medium">{documentName(unlinkTarget.documentId)}</span> from this grant?
  </p>
@@ -817,7 +832,7 @@ function GrantEvidenceSection({ grant, vendorName }: { grant: ApiAccessGrant; ve
  The link is not deleted — it stays in this list as an unlinked historical record.
  </p>
  {mutationError && (
- <p role="alert" className="mt-3 text-sm text-risk-critical bg-risk-critical/10 border border-risk-critical/30 rounded-md px-3 py-2">
+ <p role="alert" className="mt-3 text-sm text-risk-critical bg-risk-critical/10 border border-risk-critical/30 rounded-full px-3 py-2">
  {mutationError}
  </p>
  )}
@@ -846,7 +861,7 @@ function GrantEvidenceSection({ grant, vendorName }: { grant: ApiAccessGrant; ve
  )}
 
  {documentsError && (
- <div role="alert" className="mt-3 text-sm text-risk-critical bg-risk-critical/10 border border-risk-critical/30 rounded-md px-3 py-2">
+ <div role="alert" className="mt-3 text-sm text-risk-critical bg-risk-critical/10 border border-risk-critical/30 rounded-full px-3 py-2">
  <p className="m-0">Documents could not be loaded: {documentsError}</p>
  <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => setDocumentsNonce(n => n + 1)}>
  Try again
@@ -875,7 +890,7 @@ function GrantEvidenceSection({ grant, vendorName }: { grant: ApiAccessGrant; ve
  aria-pressed={selectedDocumentId === doc.id}
  disabled={busy !== null}
  onClick={() => setSelectedDocumentId(doc.id)}
- className={`w-full text-left border rounded-md px-3 py-2.5 transition-colors focus:outline-none focus:ring-2 focus:ring-info ${selectedDocumentId === doc.id ? 'border-info bg-info/10' : 'border-border-subtle hover:bg-surface-hover/50'}`}
+ className={`w-full text-left border rounded-full px-3 py-2.5 transition-colors focus:outline-none focus:ring-2 focus:ring-info ${selectedDocumentId === doc.id ? 'border-info bg-info/10' : 'border-border-subtle hover:bg-surface-hover/50'}`}
  >
  <span className="block text-sm font-medium text-text-primary truncate">{doc.fileName}</span>
  <span className="block text-xs text-text-secondary mt-0.5">
@@ -888,7 +903,7 @@ function GrantEvidenceSection({ grant, vendorName }: { grant: ApiAccessGrant; ve
  )}
 
  {mutationError && (
- <p role="alert" className="mt-3 text-sm text-risk-critical bg-risk-critical/10 border border-risk-critical/30 rounded-md px-3 py-2">
+ <p role="alert" className="mt-3 text-sm text-risk-critical bg-risk-critical/10 border border-risk-critical/30 rounded-full px-3 py-2">
  {mutationError}
  </p>
  )}
@@ -1007,7 +1022,7 @@ function TransitionDialog({
  )}
 
  {error && (
- <p role="alert" className="mt-4 text-sm text-risk-critical bg-risk-critical/10 border border-risk-critical/30 rounded-md px-3 py-2">
+ <p role="alert" className="mt-4 text-sm text-risk-critical bg-risk-critical/10 border border-risk-critical/30 rounded-full px-3 py-2">
  {error}
  </p>
  )}

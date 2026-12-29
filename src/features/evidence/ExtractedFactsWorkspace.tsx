@@ -133,7 +133,7 @@ export function ExtractedFactsWorkspace() {
  />
 
  {/* Epistemic Provenance Notice */}
- <div className="bg-base border border-border p-4 rounded-md flex items-start gap-3 text-xs text-text-secondary">
+ <div className="bg-base border border-border p-4 rounded-[14px] flex items-start gap-3 text-xs text-text-secondary">
  <Info aria-hidden="true" size={16} className="text-info shrink-0 mt-0.5" />
  <p className="m-0">
  <strong className="text-text-primary">Epistemic Rule:</strong> AI-extracted compliance facts are unverified assertions until explicitly reviewed and tied to a verified control mapping. Provenance citations are mandatory for all risk model ingestions.
@@ -153,7 +153,7 @@ export function ExtractedFactsWorkspace() {
  value={searchQuery}
  onChange={(e) => setSearchQuery(e.target.value)}
  placeholder="Search facts, vendors, controls..."
- className="w-full bg-surface border border-border rounded-md pl-10 pr-4 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
+ className="w-full rounded-full shadow-sm pl-10 pr-4 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
  />
  </div>
 
@@ -163,7 +163,7 @@ export function ExtractedFactsWorkspace() {
  key={st}
  type="button"
  onClick={() => setStatusFilter(st)}
- className={`px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap transition-colors focus:outline-none focus:ring-2 focus:ring-info ${
+ className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors focus:outline-none focus:ring-2 focus:ring-info ${
  statusFilter === st
  ? 'bg-surface-hover text-text-primary font-semibold border border-border-strong'
  : 'bg-base border border-border text-text-secondary hover:text-text-primary hover:bg-surface-hover'
@@ -239,14 +239,14 @@ export function ExtractedFactsWorkspace() {
  <button
  type="button"
  onClick={() => navigateTo('evidence', { vendorName: fact.vendorName })}
- className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md text-xs font-semibold text-accent bg-accent-muted hover:bg-accent-muted transition-colors focus:outline-none focus:ring-2 focus:ring-info"
+ className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[14px] text-xs font-semibold text-accent bg-accent-muted hover:bg-accent-muted transition-colors focus:outline-none focus:ring-2 focus:ring-info"
  >
  <Link aria-hidden="true" size={12} className="opacity-70" /> Show Citation
  </button>
  <button
  type="button"
  onClick={() => handleUpdateStatus(fact.id, 'Verified')}
- className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-all focus:outline-none focus:ring-2 focus:ring-info ${
+ className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-[14px] text-xs font-semibold transition-all focus:outline-none focus:ring-2 focus:ring-info ${
  fact.reviewerStatus === 'Verified'
  ? 'bg-status-success text-white border border-transparent'
  : 'bg-status-success/10 text-status-success border border-transparent hover:bg-status-success/15 dark:text-status-success'
@@ -258,7 +258,7 @@ export function ExtractedFactsWorkspace() {
  <button
  type="button"
  onClick={() => handleUpdateStatus(fact.id, 'Flagged')}
- className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-all focus:outline-none focus:ring-2 focus:ring-info ${
+ className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-[14px] text-xs font-semibold transition-all focus:outline-none focus:ring-2 focus:ring-info ${
  fact.reviewerStatus === 'Flagged'
  ? 'bg-risk-critical text-white border border-transparent'
  : 'bg-risk-critical/10 text-risk-critical border border-transparent hover:bg-risk-critical/15 dark:text-risk-critical'

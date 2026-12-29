@@ -155,7 +155,7 @@ export function AnalystReviewWorkspace({ onBack, onOpenAssessment }: AnalystRevi
  />
 
  {queue === null && loadError && (
- <div className="border border-border bg-surface rounded-md p-4 space-y-3">
+ <div className="vx-panel p-5 space-y-3">
  <p className="text-sm font-semibold text-text-primary m-0">The review queue could not be loaded</p>
  <p className="text-sm text-text-secondary m-0">{loadError}</p>
  <Button variant="primary" size="sm" onClick={() => load()}>Retry</Button>
@@ -163,14 +163,14 @@ export function AnalystReviewWorkspace({ onBack, onOpenAssessment }: AnalystRevi
  )}
 
  {queue !== null && loadError && (
- <div role="alert" className="rounded-md border border-status-warning/40 bg-status-warning/10 px-4 py-3 text-sm text-text-primary flex flex-wrap items-center justify-between gap-3">
+ <div role="alert" className="vx-panel vx-panel-warn px-4 py-3 text-sm text-text-primary flex flex-wrap items-center justify-between gap-3">
  <span>The latest refresh failed ({loadError}). Showing the last successfully loaded data — it may be stale.</span>
  <Button variant="secondary" size="sm" onClick={() => load()}>Retry</Button>
  </div>
  )}
 
  {queue === null && !loadError && (
- <div className="border border-border bg-surface rounded-md p-4">
+ <div className="vx-panel p-5">
  <p role="status" className="text-sm text-text-secondary m-0">Loading the review queue…</p>
  </div>
  )}
@@ -199,7 +199,7 @@ export function AnalystReviewWorkspace({ onBack, onOpenAssessment }: AnalystRevi
  const isDraftOpen = draft?.findingId === finding.id;
  const busy = decidingId === finding.id;
  return (
- <article key={finding.id} className="border border-border bg-surface rounded-md p-4 space-y-3">
+ <article key={finding.id} className="vx-panel p-5 space-y-3">
  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-text-secondary">
  <span className="font-semibold text-text-primary text-sm">{item.vendorName}</span>
  <span>Assessment <ReferenceId value={item.assessmentId} label={shortId(item.assessmentId)} /></span>
@@ -246,7 +246,7 @@ export function AnalystReviewWorkspace({ onBack, onOpenAssessment }: AnalystRevi
  onChange={(e) => setDraft({ ...draft, reason: e.target.value })}
  rows={2}
  placeholder="Why is this decision right? Recorded with the decision."
- className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
+ className="w-full rounded-full shadow-sm px-4 py-2.5 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info"
  />
  </div>
  {itemErrors.get(finding.id) && (
@@ -301,7 +301,7 @@ export function AnalystReviewWorkspace({ onBack, onOpenAssessment }: AnalystRevi
  <div className="space-y-4">
  <SectionHeading title={`Decided in this session (${decided.length})`} />
  {decided.map(receipt => (
- <article key={receipt.finding.id} className="border border-border bg-surface rounded-md p-4 space-y-2.5">
+ <article key={receipt.finding.id} className="vx-panel p-5 space-y-2.5">
  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-text-secondary">
  <span className="font-semibold text-text-primary text-sm">{receipt.vendorName}</span>
  <span>Assessment <ReferenceId value={receipt.assessmentId} label={shortId(receipt.assessmentId)} /></span>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, Plus } from 'lucide-react';
 import { Button, EmptyState } from '../../shared/ui/core';
 import { DataTable, DecisionStamp, DetailDrawer, FilterBar, MetadataList, MetricStrip, PageHeader, SectionHeading, StatusChip } from '../../shared/ui/ledger';
+import { HeatStrip, Panel } from '../../shared/ui/interiors';
 import { Input, Textarea } from '../../shared/ui/forms';
 import { Dialog } from '../../shared/ui/Dialog';
 import { showToast } from '../../shared/ui/toast';
@@ -40,7 +41,7 @@ import {
  * user-reported and are not verified; evidence never proves an event.
  */
 
-const selectCls = 'flex h-9 rounded-md border border-border-strong bg-surface px-3 py-1 text-body transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+const selectCls = 'flex h-10 rounded-full border border-border bg-surface px-4 py-1 text-sm shadow-sm transition-colors hover:border-border-strong';
 const labelCls = 'block text-xs font-medium text-text-secondary mb-1';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TERMINAL = ['RESOLVED', 'ACCEPTED', 'FALSE_POSITIVE'];
@@ -128,8 +129,21 @@ export function RiskEventsWorkspace() {
  { label: 'Your role', value: <span className="capitalize text-base">{tenant?.role ?? '—'}</span> },
  ]} />
 
+ {events !== null && events.length > 0 && (
+ <Panel kicker="Severity at a glance" title={unassessed > 0 ? `${unassessed} open event${unassessed === 1 ? '' : 's'} unassessed` : 'Every open event assessed'} description="One cell per event shown, labelled with its recorded severity. Unassessed is shown as unassessed — never as low.">
+ <HeatStrip
+ ariaLabel={`Risk event severities: ${events.map(e => SEVERITY_LABELS[e.severity] ?? e.severity).join(', ')}`}
+ cells={events.map(e => ({
+ label: SEVERITY_LABELS[e.severity] ?? e.severity,
+ tone: e.severity === 'CRITICAL' || e.severity === 'HIGH' ? 'bad' as const : e.severity === 'MEDIUM' ? 'warn' as const : e.severity === 'LOW' ? 'ok' as const : 'none' as const,
+ title: `${EVENT_TYPE_LABELS[e.eventType] ?? e.eventType} — ${SEVERITY_LABELS[e.severity] ?? e.severity}, ${EVENT_STATUS_LABELS[e.status] ?? e.status}`,
+ }))}
+ />
+ </Panel>
+ )}
+
  <section>
- <SectionHeading title="Portfolio" />
+ <SectionHeading title="Portfolio" count={events?.length} />
  <FilterBar
  chips={[
  ...(statusFilter ? [{ label: `Status: ${EVENT_STATUS_LABELS[statusFilter] ?? statusFilter}`, onRemove: () => setStatusFilter('') }] : []),

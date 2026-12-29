@@ -45,8 +45,7 @@ import { clearNavParams, getNavParams } from '../../shared/navigation';
  * fallback, no invented criticality or scores.
  */
 
-const inputCls =
- 'flex h-8 w-full rounded border border-border-strong bg-surface px-3 py-1 text-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+const inputCls = 'flex h-10 rounded-full border border-border bg-surface px-4 py-1 text-sm shadow-sm transition-colors hover:border-border-strong';
 const labelCls = 'block text-xs font-semibold text-text-secondary mb-1';
 
 const PARTY_TYPES = Object.keys(PARTY_TYPE_LABELS) as ApiPartyType[];
@@ -218,7 +217,7 @@ export function FourthPartiesWorkspace() {
  if (loadError && !hasLoaded) {
  return (
  <div className="p-6">
- <div className="border border-border bg-surface rounded-md p-4" role="alert">
+ <div className="vx-panel p-5" role="alert">
  <h2 className="text-base font-semibold text-text-primary m-0">Fourth parties could not be loaded</h2>
  <p className="text-sm text-text-secondary mt-2">{loadError}</p>
  <Button variant="primary" size="sm" onClick={() => void load()}>
@@ -248,7 +247,7 @@ export function FourthPartiesWorkspace() {
  />
 
  {staleError && (
- <div className="border border-status-warning bg-surface rounded-md p-4" role="alert">
+ <div className="vx-panel vx-panel-warn p-5" role="alert">
  <p className="text-sm text-text-secondary m-0">
  Refresh failed ({staleError}); showing the last loaded records.
  </p>
@@ -276,7 +275,7 @@ export function FourthPartiesWorkspace() {
  )}
 
  {overview && overview.dependentSystemNames > 0 && (
- <div className="border border-status-warning bg-surface rounded-md p-4">
+ <div className="vx-panel vx-panel-warn p-5">
  <p className="text-sm text-text-secondary m-0">
  {overview.dependentSystemNames} dependent-system name(s) are recorded on vendors. A name is
  an unverified dependent-system name — not a confirmed fourth-party record. Promote a name
@@ -488,7 +487,7 @@ export function FourthPartiesWorkspace() {
  </section>
 
  {detailError && (
- <div className="border border-border bg-surface rounded-md p-4" role="alert">
+ <div className="vx-panel p-5" role="alert">
  <p className="text-sm text-risk-critical m-0">{detailError}</p>
  </div>
  )}
@@ -536,7 +535,7 @@ export function FourthPartiesWorkspace() {
  </p>
  )}
  {detail.associations.map(association => (
- <div key={association.id} className="rounded-md border border-border bg-surface p-3.5 space-y-2 mb-2">
+ <div key={association.id} className="rounded-[14px] border border-border bg-surface p-3.5 space-y-2 mb-2">
  <p className="flex flex-wrap items-center gap-2 text-sm text-text-secondary m-0">
  <span>
  {association.arrangementServiceName} ({association.arrangementMateriality})
@@ -659,7 +658,7 @@ function EntityFormDialog({
  <textarea id="fp-description" className={inputCls} rows={3} value={description} onChange={event => setDescription(event.target.value)} />
  </div>
  {error && (
- <div role="alert" className="rounded-md border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">
+ <div role="alert" className="vx-panel vx-panel-danger px-3 py-2 text-sm text-risk-critical">
  {error}
  </div>
  )}
@@ -802,7 +801,7 @@ export function RelationshipFormDialog({
  </div>
  )}
  {error && (
- <div role="alert" className="rounded-md border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">
+ <div role="alert" className="vx-panel vx-panel-danger px-3 py-2 text-sm text-risk-critical">
  {error}
  </div>
  )}

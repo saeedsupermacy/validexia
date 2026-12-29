@@ -495,14 +495,14 @@ export function VendorsTable() {
  )}
 
  {portfolioPhase === 'loading' && (
- <div role="status" className="flex items-center gap-2.5 rounded-md border border-border bg-surface px-4 py-3 text-sm text-text-secondary">
+ <div role="status" className="flex items-center gap-2.5 rounded-[14px] border border-border bg-surface px-4 py-3 text-sm text-text-secondary">
  <div aria-hidden="true" className="w-4 h-4 border-2 border-accent/25 border-t-accent rounded-full animate-spin"></div>
  Loading vendors from the Validexia API…
  </div>
  )}
 
  {portfolioPhase === 'ready' && portfolioSource === 'demo' && portfolioError && (
- <div role="alert" className="flex flex-wrap items-center gap-3 rounded-md border border-status-warning/30 bg-status-warning/10 px-4 py-3">
+ <div role="alert" className="flex flex-wrap items-center gap-3 rounded-[14px] border border-status-warning/30 bg-status-warning/10 px-4 py-3">
  <StatusChip label="Demo data" tone="moderate" />
  <p className="text-sm text-text-secondary m-0 flex-1 min-w-[220px]">
  The live API could not be reached ({portfolioError}). You are viewing the built-in demo portfolio — none of these records are real.
@@ -590,7 +590,7 @@ export function VendorsTable() {
  </Button>
 
  {isFilterOpen && (
- <div id="filterDropdown" role="dialog" aria-label="Filter Options" className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-80 sm:w-96 bg-surface border border-border-strong rounded-md shadow-pop z-50 p-4 space-y-4">
+ <div id="filterDropdown" role="dialog" aria-label="Filter Options" className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-80 sm:w-96 bg-surface border border-border-strong rounded-[14px] shadow-pop z-50 p-4 space-y-4">
  <div className="flex items-center justify-between border-b border-border pb-3">
  <h2 className="text-sm font-semibold text-text-primary m-0">Advanced filters</h2>
  <button 
@@ -613,7 +613,7 @@ export function VendorsTable() {
  type="button"
  aria-pressed={active}
  onClick={() => toggleArrayFilter('riskLevels', risk)}
- className={`px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${
+ className={`px-2.5 py-1 rounded-[14px] text-xs font-semibold border transition-colors ${
  active ? 'bg-surface-hover text-text-primary border-border-strong font-semibold' : 'bg-surface text-text-secondary border-border hover:bg-surface-hover'
  }`}
  >
@@ -635,7 +635,7 @@ export function VendorsTable() {
  type="button"
  aria-pressed={active}
  onClick={() => toggleArrayFilter('criticalities', tier)}
- className={`px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${
+ className={`px-2.5 py-1 rounded-[14px] text-xs font-semibold border transition-colors ${
  active ? 'bg-surface-hover text-text-primary border-border-strong font-semibold' : 'bg-surface text-text-secondary border-border hover:bg-surface-hover'
  }`}
  >
@@ -657,7 +657,7 @@ export function VendorsTable() {
  type="button"
  aria-pressed={active}
  onClick={() => toggleArrayFilter('evidenceStatuses', status)}
- className={`px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${
+ className={`px-2.5 py-1 rounded-[14px] text-xs font-semibold border transition-colors ${
  active ? 'bg-surface-hover text-text-primary border-border-strong font-semibold' : 'bg-surface text-text-secondary border-border hover:bg-surface-hover'
  }`}
  >
@@ -679,7 +679,7 @@ export function VendorsTable() {
  type="button"
  aria-pressed={active}
  onClick={() => toggleArrayFilter('owners', owner)}
- className={`px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${
+ className={`px-2.5 py-1 rounded-[14px] text-xs font-semibold border transition-colors ${
  active ? 'bg-surface-hover text-text-primary border-border-strong font-semibold' : 'bg-surface text-text-secondary border-border hover:bg-surface-hover'
  }`}
  >
@@ -701,7 +701,7 @@ export function VendorsTable() {
  type="button"
  aria-pressed={active}
  onClick={() => toggleArrayFilter('statuses', status)}
- className={`px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${
+ className={`px-2.5 py-1 rounded-[14px] text-xs font-semibold border transition-colors ${
  active ? 'bg-surface-hover text-text-primary border-border-strong font-semibold' : 'bg-surface text-text-secondary border-border hover:bg-surface-hover'
  }`}
  >
@@ -726,21 +726,21 @@ export function VendorsTable() {
  <button
  type="button"
  onClick={() => applyPresetView('critical_stale')}
- className="px-2.5 py-1 rounded-md text-xs font-medium bg-base border border-border hover:border-border-strong text-text-secondary transition-colors focus:ring-2 focus:ring-info outline-none"
+ className="px-2.5 py-1 rounded-[14px] text-xs font-medium bg-base border border-border hover:border-border-strong text-text-secondary transition-colors focus:ring-2 focus:ring-info outline-none"
  >
  Critical + Stale Evidence
  </button>
  <button
  type="button"
  onClick={() => applyPresetView('tier1_unreviewed')}
- className="px-2.5 py-1 rounded-md text-xs font-medium bg-base border border-border hover:border-border-strong text-text-secondary transition-colors focus:ring-2 focus:ring-info outline-none"
+ className="px-2.5 py-1 rounded-[14px] text-xs font-medium bg-base border border-border hover:border-border-strong text-text-secondary transition-colors focus:ring-2 focus:ring-info outline-none"
  >
  Tier 1 Unreviewed
  </button>
  <button
  type="button"
  onClick={() => applyPresetView('needs_attention')}
- className="px-2.5 py-1 rounded-md text-xs font-medium bg-base border border-border hover:border-border-strong text-text-secondary transition-colors focus:ring-2 focus:ring-info outline-none"
+ className="px-2.5 py-1 rounded-[14px] text-xs font-medium bg-base border border-border hover:border-border-strong text-text-secondary transition-colors focus:ring-2 focus:ring-info outline-none"
  title="High/critical risk or missing evidence"
  >
  Needs Attention
@@ -885,7 +885,7 @@ export function VendorsTable() {
  <span>{vendor.source === 'live' ? '—' : vendor.lastMaterialChange}</span>
  <button 
  type="button"
- className="inline-flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-accent hover:underline rounded-md transition-colors opacity-0 group-hover:opacity-100 group-focus:opacity-100 focus:opacity-100 focus:ring-2 focus:ring-accent outline-none"
+ className="inline-flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-accent hover:underline rounded-[14px] transition-colors opacity-0 group-hover:opacity-100 group-focus:opacity-100 focus:opacity-100 focus:ring-2 focus:ring-accent outline-none"
  onClick={(e) => {
  e.stopPropagation();
  navigateTo('ai-playground', { vendorName: vendor.name });
@@ -925,52 +925,52 @@ export function VendorsTable() {
  <h2 id="add-vendor-title" className="text-base font-semibold text-text-primary m-0">Add vendor</h2>
  <p className="text-sm text-text-secondary mt-1">Register a new vendor in the portfolio.</p>
  </div>
- <button type="button" onClick={() => setIsAddVendorOpen(false)} className="p-1.5 rounded-md hover:bg-surface-hover text-text-tertiary hover:text-text-primary focus:outline-none focus:ring-2 focus:ring-info" aria-label="Close">
+ <button type="button" onClick={() => setIsAddVendorOpen(false)} className="p-1.5 rounded-[14px] hover:bg-surface-hover text-text-tertiary hover:text-text-primary focus:outline-none focus:ring-2 focus:ring-info" aria-label="Close">
  <X size={16} />
  </button>
  </div>
  <div className="space-y-4">
  <div>
  <label htmlFor="vendor-name" className="block text-xs font-semibold text-text-secondary mb-1.5">Vendor name</label>
- <input id="vendor-name" type="text" value={newVendorName} onChange={(e) => setNewVendorName(e.target.value)} placeholder="e.g. Acme Cloud Services" className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info" />
+ <input id="vendor-name" type="text" value={newVendorName} onChange={(e) => setNewVendorName(e.target.value)} placeholder="e.g. Acme Cloud Services" className="w-full rounded-full shadow-sm px-4 py-2.5 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info" />
  </div>
  {isLive && (
  <>
  <div>
  <label htmlFor="vendor-code" className="block text-xs font-semibold text-text-secondary mb-1.5">Vendor code <span className="font-normal text-text-tertiary">(unique in your tenant, required)</span></label>
- <input id="vendor-code" type="text" value={newVendorCode} onChange={(e) => setNewVendorCode(e.target.value)} placeholder="e.g. VND-101" className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info" />
+ <input id="vendor-code" type="text" value={newVendorCode} onChange={(e) => setNewVendorCode(e.target.value)} placeholder="e.g. VND-101" className="w-full rounded-full shadow-sm px-4 py-2.5 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info" />
  </div>
  <div className="grid grid-cols-2 gap-3">
  <div>
  <label htmlFor="vendor-legal-name" className="block text-xs font-semibold text-text-secondary mb-1.5">Legal name <span className="font-normal text-text-tertiary">(optional)</span></label>
- <input id="vendor-legal-name" type="text" value={newVendorLegalName} onChange={(e) => setNewVendorLegalName(e.target.value)} placeholder="Registered legal entity" className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info" />
+ <input id="vendor-legal-name" type="text" value={newVendorLegalName} onChange={(e) => setNewVendorLegalName(e.target.value)} placeholder="Registered legal entity" className="w-full rounded-full shadow-sm px-4 py-2.5 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info" />
  </div>
  <div>
  <label htmlFor="vendor-jurisdiction" className="block text-xs font-semibold text-text-secondary mb-1.5">Jurisdiction <span className="font-normal text-text-tertiary">(optional)</span></label>
- <input id="vendor-jurisdiction" type="text" value={newVendorJurisdiction} onChange={(e) => setNewVendorJurisdiction(e.target.value)} placeholder="e.g. Delaware, US" className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info" />
+ <input id="vendor-jurisdiction" type="text" value={newVendorJurisdiction} onChange={(e) => setNewVendorJurisdiction(e.target.value)} placeholder="e.g. Delaware, US" className="w-full rounded-full shadow-sm px-4 py-2.5 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info" />
  </div>
  </div>
  <div className="grid grid-cols-2 gap-3">
  <div>
  <label htmlFor="vendor-lei" className="block text-xs font-semibold text-text-secondary mb-1.5">LEI <span className="font-normal text-text-tertiary">(optional, 20 characters)</span></label>
- <input id="vendor-lei" type="text" value={newVendorLei} onChange={(e) => setNewVendorLei(e.target.value)} placeholder="Legal Entity Identifier" className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info" />
+ <input id="vendor-lei" type="text" value={newVendorLei} onChange={(e) => setNewVendorLei(e.target.value)} placeholder="Legal Entity Identifier" className="w-full rounded-full shadow-sm px-4 py-2.5 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info" />
  </div>
  <div>
  <label htmlFor="vendor-category" className="block text-xs font-semibold text-text-secondary mb-1.5">Category <span className="font-normal text-text-tertiary">(optional)</span></label>
- <input id="vendor-category" type="text" value={newVendorCategory} onChange={(e) => setNewVendorCategory(e.target.value)} placeholder="e.g. Cloud & Hosting" className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info" />
+ <input id="vendor-category" type="text" value={newVendorCategory} onChange={(e) => setNewVendorCategory(e.target.value)} placeholder="e.g. Cloud & Hosting" className="w-full rounded-full shadow-sm px-4 py-2.5 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info" />
  </div>
  </div>
  <div>
  <label htmlFor="vendor-domain" className="block text-xs font-semibold text-text-secondary mb-1.5">Domain <span className="font-normal text-text-tertiary">(optional)</span></label>
- <input id="vendor-domain" type="text" value={newVendorDomain} onChange={(e) => setNewVendorDomain(e.target.value)} placeholder="e.g. acmecloud.com" className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info" />
+ <input id="vendor-domain" type="text" value={newVendorDomain} onChange={(e) => setNewVendorDomain(e.target.value)} placeholder="e.g. acmecloud.com" className="w-full rounded-full shadow-sm px-4 py-2.5 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info" />
  </div>
  </>
  )}
- <div className="p-3.5 rounded-md border border-border bg-base space-y-3">
+ <div className="p-3.5 rounded-[14px] border border-border bg-base space-y-3">
  <p className="text-xs font-semibold text-text-primary m-0">Quick tiering <span className="font-normal text-text-tertiary">— answer 2 questions, we'll suggest a tier</span></p>
  <div>
  <label htmlFor="tier-data" className="block text-xs font-medium text-text-secondary mb-1.5">What data will they access?</label>
- <select id="tier-data" value={tierDataAccess} onChange={(e) => { setTierDataAccess(e.target.value); const t = e.target.value === 'pii' ? 'Tier 1' : e.target.value === 'internal' ? 'Tier 2' : e.target.value === 'public' ? 'Tier 3' : null; if (t) setNewVendorTier(t as 'Tier 1' | 'Tier 2' | 'Tier 3'); }} className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-info">
+ <select id="tier-data" value={tierDataAccess} onChange={(e) => { setTierDataAccess(e.target.value); const t = e.target.value === 'pii' ? 'Tier 1' : e.target.value === 'internal' ? 'Tier 2' : e.target.value === 'public' ? 'Tier 3' : null; if (t) setNewVendorTier(t as 'Tier 1' | 'Tier 2' | 'Tier 3'); }} className="w-full rounded-full shadow-sm px-4 py-2.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-info">
  <option value="">Select...</option>
  <option value="pii">Customer PII, financial, or health data</option>
  <option value="internal">Internal business data only</option>
@@ -979,7 +979,7 @@ export function VendorsTable() {
  </div>
  <div>
  <label htmlFor="tier-crit" className="block text-xs font-medium text-text-secondary mb-1.5">If they went down for 24 hours?</label>
- <select id="tier-crit" value={tierCriticality} onChange={(e) => { setTierCriticality(e.target.value); const t = e.target.value === 'stops' ? 'Tier 1' : e.target.value === 'major' ? 'Tier 2' : e.target.value === 'minor' ? 'Tier 3' : null; if (t) { const cur = newVendorTier; const scores: Record<string, number> = { 'Tier 1': 3, 'Tier 2': 2, 'Tier 3': 1 }; if (scores[t] > scores[cur]) setNewVendorTier(t as 'Tier 1' | 'Tier 2' | 'Tier 3'); } }} className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-info">
+ <select id="tier-crit" value={tierCriticality} onChange={(e) => { setTierCriticality(e.target.value); const t = e.target.value === 'stops' ? 'Tier 1' : e.target.value === 'major' ? 'Tier 2' : e.target.value === 'minor' ? 'Tier 3' : null; if (t) { const cur = newVendorTier; const scores: Record<string, number> = { 'Tier 1': 3, 'Tier 2': 2, 'Tier 3': 1 }; if (scores[t] > scores[cur]) setNewVendorTier(t as 'Tier 1' | 'Tier 2' | 'Tier 3'); } }} className="w-full rounded-full shadow-sm px-4 py-2.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-info">
  <option value="">Select...</option>
  <option value="stops">Business stops completely</option>
  <option value="major">Major disruption</option>
@@ -992,7 +992,7 @@ export function VendorsTable() {
  </div>
  <div>
  <label htmlFor="vendor-tier" className="block text-xs font-semibold text-text-secondary mb-1.5">Criticality tier</label>
- <select id="vendor-tier" value={newVendorTier} onChange={(e) => setNewVendorTier(e.target.value as 'Tier 1' | 'Tier 2' | 'Tier 3')} className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-info">
+ <select id="vendor-tier" value={newVendorTier} onChange={(e) => setNewVendorTier(e.target.value as 'Tier 1' | 'Tier 2' | 'Tier 3')} className="w-full rounded-full shadow-sm px-4 py-2.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-info">
  <option value="Tier 1">Tier 1 — Critical</option>
  <option value="Tier 2">Tier 2 — Important</option>
  <option value="Tier 3">Tier 3 — Standard</option>
@@ -1000,27 +1000,27 @@ export function VendorsTable() {
  </div>
  <div>
  <label htmlFor="vendor-owner" className="block text-xs font-semibold text-text-secondary mb-1.5">{isLive ? 'Owner user ID (optional)' : 'Owner'}</label>
- <input id="vendor-owner" type="text" value={newVendorOwner} onChange={(e) => setNewVendorOwner(e.target.value)} placeholder={isLive ? 'A tenant member’s user UUID' : 'e.g. Sarah Jenkins'} className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info" />
+ <input id="vendor-owner" type="text" value={newVendorOwner} onChange={(e) => setNewVendorOwner(e.target.value)} placeholder={isLive ? 'A tenant member’s user UUID' : 'e.g. Sarah Jenkins'} className="w-full rounded-full shadow-sm px-4 py-2.5 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info" />
  {isLive && <p className="text-xs text-text-tertiary mt-1 m-0">The API stores the owner as a user ID and checks tenant membership — display names are not accepted.</p>}
  </div>
  <div>
  <label htmlFor="vendor-website" className="block text-xs font-semibold text-text-secondary mb-1.5">Website</label>
- <input id="vendor-website" type="text" value={newVendorWebsite} onChange={(e) => setNewVendorWebsite(e.target.value)} placeholder="e.g. acmecloud.com" className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info" />
+ <input id="vendor-website" type="text" value={newVendorWebsite} onChange={(e) => setNewVendorWebsite(e.target.value)} placeholder="e.g. acmecloud.com" className="w-full rounded-full shadow-sm px-4 py-2.5 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info" />
  </div>
  <div>
  <label htmlFor="vendor-desc" className="block text-xs font-semibold text-text-secondary mb-1.5">What do they do? <span className="font-normal text-text-tertiary">(optional)</span></label>
- <input id="vendor-desc" type="text" value={newVendorDesc} onChange={(e) => setNewVendorDesc(e.target.value)} placeholder="e.g. Cloud hosting and CDN services" className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info" />
+ <input id="vendor-desc" type="text" value={newVendorDesc} onChange={(e) => setNewVendorDesc(e.target.value)} placeholder="e.g. Cloud hosting and CDN services" className="w-full rounded-full shadow-sm px-4 py-2.5 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-info" />
  </div>
  {isLive && (
  <>
  <div className="grid grid-cols-2 gap-3">
  <div>
  <label htmlFor="vendor-contract-start" className="block text-xs font-semibold text-text-secondary mb-1.5">Contract start <span className="font-normal text-text-tertiary">(optional)</span></label>
- <input id="vendor-contract-start" type="date" value={newVendorContractStart} onChange={(e) => setNewVendorContractStart(e.target.value)} className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-info" />
+ <input id="vendor-contract-start" type="date" value={newVendorContractStart} onChange={(e) => setNewVendorContractStart(e.target.value)} className="w-full rounded-full shadow-sm px-4 py-2.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-info" />
  </div>
  <div>
  <label htmlFor="vendor-contract-end" className="block text-xs font-semibold text-text-secondary mb-1.5">Contract end <span className="font-normal text-text-tertiary">(optional)</span></label>
- <input id="vendor-contract-end" type="date" value={newVendorContractEnd} onChange={(e) => setNewVendorContractEnd(e.target.value)} className="w-full bg-surface border border-border rounded-md px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-info" />
+ <input id="vendor-contract-end" type="date" value={newVendorContractEnd} onChange={(e) => setNewVendorContractEnd(e.target.value)} className="w-full rounded-full shadow-sm px-4 py-2.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-info" />
  </div>
  </div>
  <label className="flex items-center gap-2.5 text-sm text-text-secondary cursor-pointer">
@@ -1030,7 +1030,7 @@ export function VendorsTable() {
  </>
  )}
  {addFormError && (
- <div role="alert" className="rounded-md border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">
+ <div role="alert" className="rounded-[14px] border border-risk-critical/30 bg-risk-critical/10 px-3 py-2 text-sm text-risk-critical">
  {addFormError}
  </div>
  )}

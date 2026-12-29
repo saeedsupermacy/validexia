@@ -40,7 +40,7 @@ import {
  * actions are shown as not executable, never simulated.
  */
 
-const selectCls = 'flex h-8 w-full rounded-md border border-border-strong bg-surface px-3 py-1 text-body transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info disabled:opacity-50';
+const selectCls = 'flex h-10 rounded-full border border-border bg-surface px-4 py-1 text-sm shadow-sm transition-colors hover:border-border-strong';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CADENCES = ['WEEKLY', 'MONTHLY', 'QUARTERLY', 'SEMIANNUALLY', 'ANNUALLY'];
 const REVIEW_OUTCOMES = ['NO_CHANGE', 'ISSUE_IDENTIFIED', 'FOLLOW_UP_REQUIRED'];
@@ -332,7 +332,7 @@ export function ExecutionPanel({
  return (
  <div className="mt-8">
  <h3 className="text-sm font-semibold text-text-primary m-0">Decision execution and follow-through</h3>
- <div className="border border-status-warning bg-surface rounded-md p-4 mt-3" role="note">
+ <div className="vx-panel vx-panel-warn p-5 mt-3" role="note">
  <p className="text-sm text-text-primary m-0">{EXECUTION_NOTICE}</p>
  <p className="text-xs text-text-secondary mt-2 mb-0">
  Nothing executes on approval or on authorization. Each instruction is proposed, separately
@@ -462,7 +462,7 @@ export function ExecutionPanel({
  const canExecute = ['AUTHORIZED', 'FAILED', 'BLOCKED'].includes(instruction.status);
  const canCancel = ['PROPOSED', 'AUTHORIZED', 'FAILED', 'BLOCKED'].includes(instruction.status);
  return (
- <section key={instruction.id} aria-label={ACTION_LABELS[instruction.actionType] ?? instruction.actionType} className="border border-border bg-surface rounded-md p-4 mt-3">
+ <section key={instruction.id} aria-label={ACTION_LABELS[instruction.actionType] ?? instruction.actionType} className="vx-panel p-5 mt-3">
  <div className="flex flex-wrap items-center gap-2">
  <span className="font-medium text-text-primary">
  {ACTION_LABELS[instruction.actionType] ?? instruction.actionType}

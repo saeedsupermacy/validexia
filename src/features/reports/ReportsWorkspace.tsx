@@ -30,7 +30,7 @@ import {
  * exactly the report and applied filters on screen.
  */
 
-const selectCls = 'flex h-8 w-full rounded-md border border-border-strong bg-surface px-3 py-1 text-body transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+const selectCls = 'flex h-10 rounded-full border border-border bg-surface px-4 py-1 text-sm shadow-sm transition-colors hover:border-border-strong';
 const labelCls = 'block text-xs font-medium text-text-secondary mb-1';
 const UUID_FILTERS = new Set(['vendorId', 'arrangementId', 'fourthPartyId', 'systemId', 'ownerUserId']);
 
@@ -175,7 +175,7 @@ export function ReportsWorkspace() {
  description="Deterministic counts of records stored in this AI third-party risk management platform, each with its definition, denominator and coverage."
  />
  {catalogue && (
- <p className="text-xs text-text-secondary border border-border rounded-md px-3 py-2 bg-surface">
+ <p className="text-xs text-text-secondary vx-inset px-3 py-2 bg-surface">
  {catalogue.disclaimer}
  </p>
  )}
@@ -204,7 +204,7 @@ export function ReportsWorkspace() {
  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
  <section aria-label="Reports">
  <SectionHeading title="Reports" />
- <div className="border border-border bg-surface rounded-md divide-y divide-border-subtle" role="group" aria-label="Report catalogue">
+ <div className="vx-panel divide-y divide-border-subtle" role="group" aria-label="Report catalogue">
  {catalogue.reports.map((item) => (
  <button
  key={item.slug}
@@ -226,7 +226,7 @@ export function ReportsWorkspace() {
 
  <div className="lg:col-span-2 space-y-6">
  {entry && (
- <section aria-label="Filters" className="border border-border bg-surface rounded-md p-4">
+ <section aria-label="Filters" className="vx-panel p-5">
  <SectionHeading title="Filters" />
  <div className="space-y-4">
  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -312,7 +312,7 @@ export function ReportsWorkspace() {
 
  {report && !loading && (
  <>
- <section aria-label={report.title} className="border border-border bg-surface rounded-md p-4">
+ <section aria-label={report.title} className="vx-panel p-5">
  <SectionHeading title={report.title} actions={coverageChip(report.coverage)} />
  <div className="space-y-3">
  <p className="text-xs text-text-secondary">{report.description}</p>
@@ -320,11 +320,11 @@ export function ReportsWorkspace() {
  Generated {formatGenerated(report.generatedAt)} · Coverage {report.coverage} — counts
  cover records entered in Validexia; completeness depends on the data entered.
  </p>
- <p className="text-xs text-text-secondary border border-border rounded-md px-3 py-2">
+ <p className="text-xs text-text-secondary vx-inset px-3 py-2">
  {report.disclaimer}
  </p>
  {report.notice && (
- <p className="text-xs text-text-secondary border border-border rounded-md px-3 py-2">
+ <p className="text-xs text-text-secondary vx-inset px-3 py-2">
  {report.notice}
  </p>
  )}
@@ -390,7 +390,7 @@ export function ReportsWorkspace() {
  </section>
  ))}
 
- <section aria-label="Limitations" className="border border-border bg-surface rounded-md p-4">
+ <section aria-label="Limitations" className="vx-panel p-5">
  <SectionHeading title="Limitations" />
  <ul className="list-disc pl-5 space-y-1 text-xs text-text-secondary m-0">
  {report.limitations.map((limitation) => (

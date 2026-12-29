@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Network } from 'lucide-react';
 import { Button, EmptyState } from '../../shared/ui/core';
 import { DataTable, DetailDrawer, FilterBar, MetricStrip, SectionHeading, StatusChip } from '../../shared/ui/ledger';
+import { HeatStrip } from '../../shared/ui/interiors';
 import { TableSkeleton } from '../../shared/ui/loading';
 import { navigateTo } from '../../shared/navigation';
 import type {
@@ -33,8 +34,7 @@ import { LatestRequestScope } from '../access-grants/latestRequest';
  * context, explicitly not fourth-party access. Real API only.
  */
 
-const inputCls =
- 'flex h-8 rounded border border-border-strong bg-surface px-3 py-1 text-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+const inputCls = 'flex h-10 rounded-full border border-border bg-surface px-4 py-1 text-sm shadow-sm transition-colors hover:border-border-strong';
 const PAGE_SIZE = 25;
 
 function shareText(entry: ApiConcentrationEntries['entries'][number]): string {
@@ -120,7 +120,7 @@ export function ConcentrationSection({ refreshKey }: { refreshKey: number }) {
  title="Dependency impact & concentration"
  description="Confirmed records only: distinct vendors and arrangements behind each fourth party. Unverified, revoked and ended claims are excluded from every count and shown separately as incomplete. Ranking is most connected by recorded counts — not highest risk, and no score is computed."
  />
- <div className="border border-border bg-surface rounded-md p-4 space-y-4">
+ <div className="vx-panel p-5 space-y-4">
  {loading && !result && <TableSkeleton />}
  {error && !result && (
  <div role="alert" className="space-y-2">
@@ -166,17 +166,27 @@ export function ConcentrationSection({ refreshKey }: { refreshKey: number }) {
  )}
 
  {overview && overview.materialityDistribution.length > 0 && (
- <p className="text-xs text-text-secondary m-0">
- Confirmed arrangements by stored materiality:{' '}
- {overview.materialityDistribution
- .map(count => `${count.arrangements} ${count.materiality}`)
- .join(' · ')}
- . Materiality is the firm&apos;s recorded determination, shown as stored.
+ <div>
+ <p className="vx-kicker m-0 mb-2">Confirmed arrangements by stored materiality</p>
+ <HeatStrip
+ ariaLabel={`Materiality distribution: ${overview.materialityDistribution.map(c => `${c.arrangements} ${c.materiality}`).join(', ')}`}
+ cells={overview.materialityDistribution.flatMap(count =>
+ Array.from({ length: Math.min(count.arrangements, 24) }, () => ({
+ label: count.materiality,
+ tone: count.materiality === 'Material' ? 'warn' as const : count.materiality === 'Unknown' ? 'none' as const : 'ok' as const,
+ title: `${count.arrangements} confirmed arrangement${count.arrangements === 1 ? '' : 's'} stored as ${count.materiality}`,
+ })),
+ )}
+ />
+ <p className="text-xs text-text-tertiary mt-2 m-0">
+ One cell per confirmed arrangement (capped at 24 per materiality for display; counts above are exact).
+ Materiality is the firm&apos;s recorded determination, shown as stored.
  </p>
+ </div>
  )}
 
  {noConfirmed && (
- <div className="border border-status-warning bg-surface rounded-md p-4">
+ <div className="vx-panel vx-panel-warn p-5">
  <p className="text-sm text-text-secondary m-0">
  No confirmed vendor relationship is recorded yet, so every count below is zero. Unverified
  claims are listed as incomplete — missing confirmation is not proof a dependency does not
@@ -367,7 +377,7 @@ export function ConcentrationSection({ refreshKey }: { refreshKey: number }) {
  </section>
 
  {impactError && (
- <div className="border border-border bg-surface rounded-md p-4" role="alert">
+ <div className="vx-panel p-5" role="alert">
  <p className="text-sm text-risk-critical m-0">{impactError}</p>
  </div>
  )}
@@ -432,7 +442,7 @@ export function ConcentrationSection({ refreshKey }: { refreshKey: number }) {
  {impact.confirmedArrangements.map(arrangement => (
  <div
  key={arrangement.associationId}
- className="rounded-md border border-border bg-surface p-3.5 space-y-1 mb-2"
+ className="rounded-[14px] border border-border bg-surface p-3.5 space-y-1 mb-2"
  >
  <div className="flex flex-wrap items-center justify-between gap-2">
  <p className="text-sm font-semibold text-text-primary m-0">

@@ -19,7 +19,7 @@ function RiskMatrixCell({ data }: { data: PortfolioCell }) {
  return (
  <button 
  type="button"
- className={`relative group flex flex-col items-center justify-center p-3 border rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info w-full h-full min-h-[72px] ${bgColors[data.risk]}`}
+ className={`relative group flex flex-col items-center justify-center p-3 border rounded-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info w-full h-full min-h-[72px] ${bgColors[data.risk]}`}
  onClick={() => navigateTo('vendors', { riskLevels: data.risk, criticalities: data.tier })}
  aria-label={`${data.count} vendors in ${data.tier} with ${riskLabel} risk. ${data.unverified} unverified. View filtered.`}
  >
@@ -34,7 +34,7 @@ function RiskMatrixCell({ data }: { data: PortfolioCell }) {
  )}
  </div>
 
- <div className="absolute z-20 hidden group-hover:block bottom-full left-1/2 -translate-x-1/2 mb-2 w-52 bg-surface border border-border-strong rounded-md shadow-pop p-3 text-left cursor-default pointer-events-none">
+ <div className="absolute z-20 hidden group-hover:block bottom-full left-1/2 -translate-x-1/2 mb-2 w-52 bg-surface border border-border-strong rounded-[14px] shadow-pop p-3 text-left cursor-default pointer-events-none">
  <p className="text-xs font-semibold text-text-primary mb-2 border-b border-border pb-1.5">{data.tier} / {riskLabel} Risk</p>
  <div className="text-xs text-text-secondary space-y-1.5">
  <div className="flex justify-between"><span>Total Vendors:</span> <span className="font-semibold text-text-primary tabular-nums">{data.count}</span></div>
@@ -54,7 +54,7 @@ export function PortfolioRiskCard() {
  return (
  <section>
  <SectionHeading title="Portfolio exposure & concentration" />
- <div className="border border-border bg-surface rounded-md p-4 flex flex-col space-y-4">
+ <div className="vx-panel p-5 flex flex-col space-y-4">
  <p className="text-xs text-text-secondary flex items-start gap-1.5 leading-relaxed m-0">
  <Info aria-hidden="true" size={16} strokeWidth={1.5} className="text-info shrink-0 mt-0.5" />
  <span>

@@ -65,9 +65,9 @@ export interface ScopeOptions {
  monitoring: { recordId: string; label: string; status: string }[];
 }
 
-const selectCls = 'flex h-8 w-full rounded-md border border-border-strong bg-surface px-3 py-1 text-body transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info disabled:opacity-50';
+const selectCls = 'flex h-10 rounded-full border border-border bg-surface px-4 py-1 text-sm shadow-sm transition-colors hover:border-border-strong';
 const inputCls = selectCls;
-const textareaCls = 'w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-body transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info disabled:opacity-50';
+const textareaCls = 'w-full rounded-[14px] border border-border-strong bg-surface px-3 py-2 text-body transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info disabled:opacity-50';
 const labelCls = 'block text-xs text-text-secondary mt-3';
 
 interface SourceForm {
@@ -265,7 +265,7 @@ function SourceFields({
  disabled: boolean;
 }) {
  return (
- <fieldset className="border border-border rounded-md p-3 mt-3">
+ <fieldset className="vx-inset p-3 mt-3">
  <legend className="text-xs font-semibold text-text-primary px-1">{title}</legend>
  <label className="flex items-center gap-2 text-sm text-text-secondary">
  <input
@@ -631,7 +631,7 @@ export function OutcomeAssessmentsPanel({
  )}
 
  {followUpForm && (
- <section aria-label="Start follow-up reassessment" className="border border-border bg-surface rounded-md p-4 mt-3">
+ <section aria-label="Start follow-up reassessment" className="vx-panel p-5 mt-3">
  <h4 className="text-sm font-semibold text-text-primary m-0">
  Start follow-up reassessment
  </h4>
@@ -740,7 +740,7 @@ export function OutcomeAssessmentsPanel({
  )}
 
  {form && (packageId || form.isFollowUp) && (
- <section aria-label="Assessment form" className="border border-border bg-surface rounded-md p-4 mt-3">
+ <section aria-label="Assessment form" className="vx-panel p-5 mt-3">
  <h4 className="text-sm font-semibold text-text-primary m-0">
  {form.isFollowUp
  ? 'Follow-up reassessment draft'
@@ -977,7 +977,7 @@ export function OutcomeAssessmentsPanel({
  )}
 
  {detail && assessment && (
- <section aria-label="Assessment detail" className="border border-border bg-surface rounded-md p-4 mt-3">
+ <section aria-label="Assessment detail" className="vx-panel p-5 mt-3">
  <h4 className="text-sm font-semibold text-text-primary m-0">
  Assessment detail {statusMark(assessment)}
  </h4>
@@ -1292,7 +1292,7 @@ export function OutcomeAssessmentsPanel({
  )}
 
  {confirmingSubmit && assessment.status === 'DRAFT' && (
- <div className="border border-border rounded-md p-3 mt-3">
+ <div className="vx-inset p-3 mt-3">
  <h5 className="text-xs font-semibold text-text-primary m-0">Confirm submission</h5>
  <p className="text-xs text-text-secondary mt-1 mb-0">
  Scope {SCOPE_LABELS[assessment.scopeType]} (
@@ -1333,7 +1333,7 @@ export function OutcomeAssessmentsPanel({
  </p>
  )}
  {canDecide && (
- <div className="border border-border rounded-md p-3 mt-3">
+ <div className="vx-inset p-3 mt-3">
  <h5 className="text-xs font-semibold text-text-primary m-0">
  Independent review of submission #{assessment.submissionVersion}
  </h5>

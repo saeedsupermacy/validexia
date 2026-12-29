@@ -30,8 +30,7 @@ import { LatestRequestScope } from '../access-grants/latestRequest';
  * No score, no forecast, no demo history.
  */
 
-const inputCls =
- 'flex h-8 rounded border border-border-strong bg-surface px-3 py-1 text-sm transition-colors hover:border-text-secondary focus:outline-none focus:ring-2 focus:ring-info';
+const inputCls = 'flex h-10 rounded-full border border-border bg-surface px-4 py-1 text-sm shadow-sm transition-colors hover:border-border-strong';
 const PAGE_SIZE = 25;
 
 const METRICS: { value: TrajectoryMetric; label: string }[] = [
@@ -177,7 +176,7 @@ export function TrajectorySection({ refreshKey }: { refreshKey: number }) {
  title="Risk trajectory — recorded history"
  description="Historical counts replayed from audit events. Current counts are labelled current; a trend appears only when history is complete. This is recorded history, not a forecast or risk score."
  />
- <div className="border border-border bg-surface rounded-md p-4 space-y-4">
+ <div className="vx-panel p-5 space-y-4">
  {loading && !overview && <TableSkeleton />}
  {error && (
  <div role="alert" className="space-y-2">
@@ -194,7 +193,7 @@ export function TrajectorySection({ refreshKey }: { refreshKey: number }) {
  {overview && coverage && (
  <>
  <div
- className={`rounded-md border p-3.5 text-sm ${
+ className={`rounded-[14px] border p-3.5 text-sm ${
  coverage.complete
  ? 'border-border bg-surface text-text-secondary'
  : 'border-risk-critical bg-surface text-text-secondary'

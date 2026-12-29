@@ -114,7 +114,7 @@ export function WhyThisExposure({ model = DEFAULT_FALLBACK_MODEL, vendorName }: 
  </span>
  )}
  />
- <div className="border border-border bg-surface rounded-md p-4 space-y-4">
+ <div className="vx-panel p-5 space-y-4">
  <div className="border-l-2 border-border-strong pl-3 space-y-1">
  <span className="text-xs font-medium text-text-tertiary">Synthesized risk driver rationale</span>
  <p className="text-sm font-medium text-text-primary leading-relaxed m-0">

@@ -225,7 +225,7 @@ const toggleTheme = () => {
 
  return (
 <div className="flex h-screen w-full bg-base overflow-hidden text-text-primary font-sans">
- <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:z-[100] focus:top-4 focus:left-4 bg-surface text-info px-4 py-2 rounded-md font-semibold shadow-md outline-none focus:ring-2 focus:ring-info">
+ <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:z-[100] focus:top-4 focus:left-4 bg-surface text-info px-4 py-2 rounded-full font-semibold shadow-md outline-none focus:ring-2 focus:ring-info">
  Skip to main content
  </a>
 
@@ -254,7 +254,7 @@ const toggleTheme = () => {
     </p>
    )}
    <div className="flex justify-end pt-2">
-    <button type="button" onClick={() => setHelpDialog(null)} className="px-3 py-2 rounded-lg border border-border text-sm font-semibold text-text-primary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-info">Close</button>
+    <button type="button" onClick={() => setHelpDialog(null)} className="px-3 py-2 rounded-[16px] border border-border text-sm font-semibold text-text-primary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-info">Close</button>
    </div>
   </div>
  </Dialog>
@@ -282,7 +282,7 @@ const toggleTheme = () => {
  {isMobileMenuOpen && (
  <button 
  type="button"
- className="absolute top-3 -right-12 p-2 text-white bg-surface-hover/20 rounded-md md:hidden focus:outline-none focus:ring-2 focus:ring-info" 
+ className="absolute top-3 -right-12 p-2 text-white bg-surface-hover/20 rounded-[14px] md:hidden focus:outline-none focus:ring-2 focus:ring-info" 
  onClick={() => setIsMobileMenuOpen(false)}
  aria-label="Close mobile menu"
  >
@@ -416,7 +416,7 @@ const toggleTheme = () => {
  <button 
  type="button"
  onClick={() => setOpenMenu(openMenu === 'profile' ? null : 'profile')}
- className="flex items-center gap-2 p-1 rounded-md hover:bg-surface-hover transition-colors focus:outline-none focus:ring-2 focus:ring-info"
+ className="flex items-center gap-2 p-1 rounded-[14px] hover:bg-surface-hover transition-colors focus:outline-none focus:ring-2 focus:ring-info"
  aria-label="User Profile menu"
  aria-haspopup="true"
  aria-expanded={openMenu === 'profile'}
