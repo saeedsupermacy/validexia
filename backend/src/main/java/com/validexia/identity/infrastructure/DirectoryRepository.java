@@ -433,12 +433,38 @@ public class DirectoryRepository {
     return Boolean.TRUE.equals(revoked);
   }
 
-  /** Returns true only for the first delivery of a webhook event. */
-  public boolean recordWebhookEvent(String svixId, String eventType) {
-    Boolean first =
+  public enum WebhookRecordResult {
+    FIRST,
+    DUPLICATE,
+    CONFLICT
+  }
+
+  /**
+   * Insert-first webhook idempotency (M3.55): FIRST only for the first delivery; DUPLICATE for a
+   * byte-identical redelivery; CONFLICT when the event id was reused with a different type or
+   * payload digest.
+   */
+  public WebhookRecordResult recordWebhookEvent(
+      String svixId, String eventType, String payloadSha256, Instant svixTimestamp) {
+    String result =
         jdbc.queryForObject(
-            "SELECT public.record_webhook_event(?, ?)", Boolean.class, svixId, eventType);
-    return Boolean.TRUE.equals(first);
+            "SELECT public.record_webhook_event(?, ?, ?, ?)",
+            String.class,
+            svixId,
+            eventType,
+            payloadSha256,
+            toOffset(svixTimestamp));
+    return switch (result == null ? "" : result) {
+      case "first" -> WebhookRecordResult.FIRST;
+      case "duplicate" -> WebhookRecordResult.DUPLICATE;
+      case "conflict" -> WebhookRecordResult.CONFLICT;
+      default -> throw new IllegalStateException("unknown webhook record result");
+    };
+  }
+
+  /** Bounded retention purge (expired revocations; webhook events older than 30 days). */
+  public void purgeExpiredSecurityRows() {
+    callVoid("SELECT public.purge_expired_security_rows()", ps -> {});
   }
 
   public void markWebhookEvent(String svixId, String outcome) {
