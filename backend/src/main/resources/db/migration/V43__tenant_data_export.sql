@@ -81,93 +81,93 @@ BEGIN
         'tenant', (SELECT pg_catalog.to_jsonb(t) FROM (
             SELECT id, name, slug, status, bootstrap_owner_user_id, created_at
             FROM public.tenants WHERE id = p_tenant_id) t),
-        'members', (SELECT pg_catalog.coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
+        'members', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
             FROM (SELECT m.id, m.tenant_id, m.user_id, u.email, u.display_name,
                          m.role, m.status, m.created_at
                   FROM public.memberships m
                   JOIN public.users u ON u.id = m.user_id
                   WHERE m.tenant_id = p_tenant_id
                   ORDER BY m.created_at, m.id LIMIT p_max_rows + 1) x),
-        'invitations', (SELECT pg_catalog.coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
+        'invitations', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
             FROM (SELECT id, tenant_id, invited_by_user_id, role, status, created_at,
                          expires_at, accepted_at, accepted_user_id, revoked_at,
                          revoked_by_user_id
                   FROM public.tenant_member_invitations
                   WHERE tenant_id = p_tenant_id
                   ORDER BY created_at, id LIMIT p_max_rows + 1) x),
-        'vendors', (SELECT pg_catalog.coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
+        'vendors', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
             FROM (SELECT id, tenant_id, name, legal_name, lei, jurisdiction, code, category, domain, website, description, criticality, criticality_explicit, owner_user_id, status, contract_start, contract_end, tiering_complete, created_at, updated_at FROM public.vendors
                   WHERE tenant_id = p_tenant_id ORDER BY created_at, id LIMIT p_max_rows + 1) x),
-        'arrangements', (SELECT pg_catalog.coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
+        'arrangements', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
             FROM (SELECT id, tenant_id, vendor_id, service_name, business_function, description, materiality, materiality_basis, owner_user_id, status, start_date, end_date, created_at, updated_at FROM public.third_party_arrangements
                   WHERE tenant_id = p_tenant_id ORDER BY created_at, id LIMIT p_max_rows + 1) x),
-        'assessments', (SELECT pg_catalog.coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
+        'assessments', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
             FROM (SELECT id, tenant_id, vendor_id, status, created_by_user_id, created_at, updated_at FROM public.assessments
                   WHERE tenant_id = p_tenant_id ORDER BY created_at, id LIMIT p_max_rows + 1) x),
-        'assessmentClaims', (SELECT pg_catalog.coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
+        'assessmentClaims', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
             FROM (SELECT id, tenant_id, assessment_id, question_text, answer_text, created_at FROM public.assessment_claims
                   WHERE tenant_id = p_tenant_id ORDER BY created_at, id LIMIT p_max_rows + 1) x),
-        'assessmentFindings', (SELECT pg_catalog.coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
+        'assessmentFindings', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
             FROM (SELECT id, tenant_id, assessment_id, claim_id, finding_type, severity, title, explanation, evidence_record_id, evidence_page_number, status, decided_by_user_id, decided_at, decision_reason, created_at, updated_at FROM public.assessment_findings
                   WHERE tenant_id = p_tenant_id ORDER BY created_at, id LIMIT p_max_rows + 1) x),
-        'documents', (SELECT pg_catalog.coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
+        'documents', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
             FROM (SELECT id, tenant_id, vendor_id, file_name, file_type, file_size, sha256, processing_status, page_count, uploaded_by_user_id, created_at, updated_at FROM public.documents
                   WHERE tenant_id = p_tenant_id ORDER BY created_at, id LIMIT p_max_rows + 1) x),
-        'evidenceRecords', (SELECT pg_catalog.coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
+        'evidenceRecords', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
             FROM (SELECT id, tenant_id, document_id, page_number, quote_text, quote_sha256, created_at FROM public.evidence_records
                   WHERE tenant_id = p_tenant_id ORDER BY created_at, id LIMIT p_max_rows + 1) x),
-        'evidenceProvenance', (SELECT pg_catalog.coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.recorded_at, x.id), '[]'::jsonb)
+        'evidenceProvenance', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.recorded_at, x.id), '[]'::jsonb)
             FROM (SELECT id, tenant_id, document_id, issuer_type, issuer_name, issued_on, valid_from, valid_until, scope_limitations, source_reference, record_status, review_status, recorded_by_user_id, recorded_at, reviewed_by_user_id, reviewed_at, review_note, supersedes_id, superseded_at FROM public.evidence_provenance_records
                   WHERE tenant_id = p_tenant_id ORDER BY recorded_at, id LIMIT p_max_rows + 1) x),
-        'documentEvidenceLinks', (SELECT pg_catalog.coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
+        'documentEvidenceLinks', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
             FROM (SELECT id, tenant_id, document_id, target_type, target_id, linked_by_user_id, unlinked_by_user_id, unlinked_at, created_at FROM public.document_evidence_links
                   WHERE tenant_id = p_tenant_id ORDER BY created_at, id LIMIT p_max_rows + 1) x),
-        'vendorRiskInputs', (SELECT pg_catalog.coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
+        'vendorRiskInputs', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
             FROM (SELECT id, tenant_id, vendor_id, dimension, assessment_state, dimension_value, rationale, source_description, assessed_by_user_id, created_at FROM public.vendor_risk_input_assessments
                   WHERE tenant_id = p_tenant_id ORDER BY created_at, id LIMIT p_max_rows + 1) x),
-        'vendorRiskInputEvidenceLinks', (SELECT pg_catalog.coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
+        'vendorRiskInputEvidenceLinks', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
             FROM (SELECT id, tenant_id, risk_input_assessment_id, evidence_record_id, linked_by_user_id, created_at, unlinked_by_user_id, unlinked_at FROM public.vendor_risk_input_evidence_links
                   WHERE tenant_id = p_tenant_id ORDER BY created_at, id LIMIT p_max_rows + 1) x),
-        'vendorControls', (SELECT pg_catalog.coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
+        'vendorControls', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
             FROM (SELECT id, tenant_id, vendor_id, domain, name, description, created_by_user_id, created_at FROM public.vendor_controls
                   WHERE tenant_id = p_tenant_id ORDER BY created_at, id LIMIT p_max_rows + 1) x),
-        'vendorControlAssessments', (SELECT pg_catalog.coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
+        'vendorControlAssessments', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
             FROM (SELECT id, tenant_id, vendor_id, control_id, implementation_status, implementation_rationale, effectiveness_status, effectiveness_rationale, source_description, valid_from, valid_until, assessed_by_user_id, created_at, supersedes_assessment_id FROM public.vendor_control_assessments
                   WHERE tenant_id = p_tenant_id ORDER BY created_at, id LIMIT p_max_rows + 1) x),
-        'vendorControlVerifications', (SELECT pg_catalog.coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
+        'vendorControlVerifications', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
             FROM (SELECT id, tenant_id, vendor_id, control_id, assessment_id, decision, rationale, verified_by_user_id, created_at FROM public.vendor_control_assessment_verifications
                   WHERE tenant_id = p_tenant_id ORDER BY created_at, id LIMIT p_max_rows + 1) x),
-        'vendorControlEvidenceLinks', (SELECT pg_catalog.coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
+        'vendorControlEvidenceLinks', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
             FROM (SELECT id, tenant_id, control_id, assessment_id, evidence_record_id, linked_by_user_id, created_at, unlinked_by_user_id, unlinked_at FROM public.vendor_control_assessment_evidence_links
                   WHERE tenant_id = p_tenant_id ORDER BY created_at, id LIMIT p_max_rows + 1) x),
-        'remediationPlans', (SELECT pg_catalog.coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
+        'remediationPlans', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
             FROM (SELECT id, tenant_id, finding_id, title, description, status, owner_user_id, due_date, created_by_user_id, version, submission_version, submitted_by_user_id, submitted_at, cycle, created_at, updated_at FROM public.remediation_plans
                   WHERE tenant_id = p_tenant_id ORDER BY created_at, id LIMIT p_max_rows + 1) x),
-        'remediationActions', (SELECT pg_catalog.coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
+        'remediationActions', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
             FROM (SELECT id, tenant_id, plan_id, title, description, status, owner_user_id, due_date, created_by_user_id, version, created_at, updated_at FROM public.remediation_actions
                   WHERE tenant_id = p_tenant_id ORDER BY created_at, id LIMIT p_max_rows + 1) x),
-        'remediationDecisions', (SELECT pg_catalog.coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.decided_at, x.id), '[]'::jsonb)
+        'remediationDecisions', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.decided_at, x.id), '[]'::jsonb)
             FROM (SELECT id, tenant_id, plan_id, decision_type, reason, decided_by_user_id, decided_at, submission_version, previous_decision_id FROM public.remediation_decisions
                   WHERE tenant_id = p_tenant_id ORDER BY decided_at, id LIMIT p_max_rows + 1) x),
-        'monitoringRecords', (SELECT pg_catalog.coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
+        'monitoringRecords', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
             FROM (SELECT id, tenant_id, target_type, vendor_id, fourth_party_id, arrangement_id, internal_system_id, access_grant_id, owner_user_id, status, cadence, notes, last_reviewed_at, next_review_at, created_by_user_id, version, created_at, updated_at FROM public.monitoring_records
                   WHERE tenant_id = p_tenant_id ORDER BY created_at, id LIMIT p_max_rows + 1) x),
-        'monitoringReviews', (SELECT pg_catalog.coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.reviewed_at, x.id), '[]'::jsonb)
+        'monitoringReviews', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.reviewed_at, x.id), '[]'::jsonb)
             FROM (SELECT id, tenant_id, monitoring_id, outcome, notes, reviewed_by_user_id, reviewed_at FROM public.monitoring_reviews
                   WHERE tenant_id = p_tenant_id ORDER BY reviewed_at, id LIMIT p_max_rows + 1) x),
-        'monitoringPausePeriods', (SELECT pg_catalog.coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
+        'monitoringPausePeriods', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
             FROM (SELECT id, tenant_id, monitoring_id, legacy_pause, paused_at, paused_by_user_id, pause_reason, resumed_at, resumed_by_user_id, resume_reason, closed_at, closed_by_user_id, close_reason, created_at FROM public.monitoring_pause_periods
                   WHERE tenant_id = p_tenant_id ORDER BY created_at, id LIMIT p_max_rows + 1) x),
-        'riskEvents', (SELECT pg_catalog.coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
+        'riskEvents', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.created_at, x.id), '[]'::jsonb)
             FROM (SELECT id, tenant_id, title, description, event_type, severity, status, source_type, source_action, source_reference, target_type, vendor_id, fourth_party_id, arrangement_id, internal_system_id, access_grant_id, monitoring_id, finding_id, remediation_plan_id, owner_user_id, reporter_user_id, notes, detected_at, observed_at, version, submission_version, submitted_by_user_id, submitted_at, created_at, updated_at FROM public.risk_events
                   WHERE tenant_id = p_tenant_id ORDER BY created_at, id LIMIT p_max_rows + 1) x),
-        'riskEventDecisions', (SELECT pg_catalog.coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.decided_at, x.id), '[]'::jsonb)
+        'riskEventDecisions', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.decided_at, x.id), '[]'::jsonb)
             FROM (SELECT id, tenant_id, risk_event_id, decision_type, reason, decided_by_user_id, decided_at, submission_version, previous_status, previous_decision_id FROM public.risk_event_decisions
                   WHERE tenant_id = p_tenant_id ORDER BY decided_at, id LIMIT p_max_rows + 1) x),
-        'riskAcceptances', (SELECT pg_catalog.coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.requested_at, x.id), '[]'::jsonb)
+        'riskAcceptances', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.requested_at, x.id), '[]'::jsonb)
             FROM (SELECT id, tenant_id, target_type, remediation_plan_id, risk_event_id, rationale, compensating_controls, expires_on, status, requested_by_user_id, requested_at, decided_by_user_id, decided_at, decision_reason, revoked_by_user_id, revoked_at, revoke_reason, supersedes_id FROM public.risk_acceptances
                   WHERE tenant_id = p_tenant_id ORDER BY requested_at, id LIMIT p_max_rows + 1) x),
-        'auditLog', (SELECT pg_catalog.coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.seq), '[]'::jsonb)
+        'auditLog', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) ORDER BY x.seq), '[]'::jsonb)
             FROM (SELECT id, seq, actor_type, actor_id, action, entity_type, entity_id,
                          details, created_at,
                          pg_catalog.encode(prev_hash, 'hex') AS prev_hash,
