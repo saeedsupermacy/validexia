@@ -118,13 +118,16 @@ class TenantDataExportFlowTest {
                 get("/api/v1/tenant-data-export")
                     .header("Authorization", "Bearer " + token(owner))
                     .header("X-Tenant-Id", tenantId.toString()))
-            .andExpect(status().isOk())
-            .andExpect(
-                header()
-                    .string(
-                        HttpHeaders.CONTENT_DISPOSITION,
-                        org.hamcrest.Matchers.containsString("attachment")))
             .andReturn();
+    assertEquals(
+        200,
+        result.getResponse().getStatus(),
+        () -> "export failed: " + result.getResponse().getContentAsString());
+    assertTrue(
+        result
+            .getResponse()
+            .getHeader(HttpHeaders.CONTENT_DISPOSITION)
+            .contains("attachment"));
     String body = result.getResponse().getContentAsString();
     JsonNode bundle = json.readTree(body);
     JsonNode manifest = bundle.get("manifest");

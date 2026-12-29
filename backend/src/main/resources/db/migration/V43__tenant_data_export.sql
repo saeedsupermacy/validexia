@@ -46,6 +46,12 @@ CREATE POLICY audit_select_reporting ON public.audit_events
     FOR SELECT TO validexia_reporting_owner
     USING (tenant_key = pg_catalog.current_setting('app.tenant_id', true));
 
+-- Invitations likewise carry app/directory-owner policies only (V38).
+CREATE POLICY tenant_member_invitations_select_reporting
+    ON public.tenant_member_invitations
+    FOR SELECT TO validexia_reporting_owner
+    USING (tenant_id::text = pg_catalog.current_setting('app.tenant_id', true));
+
 CREATE FUNCTION public.export_tenant_data(p_tenant_id uuid, p_actor_id uuid, p_max_rows int)
 RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
