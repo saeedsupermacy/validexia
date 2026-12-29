@@ -121,7 +121,7 @@ class TenantDataExportFlowTest {
     assertEquals(
         200,
         result.getResponse().getStatus(),
-        () -> "export failed: " + result.getResponse().getContentAsString());
+        "export failed: " + result.getResponse().getContentAsString());
     assertTrue(
         result.getResponse().getHeader(HttpHeaders.CONTENT_DISPOSITION).contains("attachment"));
     String body = result.getResponse().getContentAsString();
