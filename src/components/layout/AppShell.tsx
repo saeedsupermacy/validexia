@@ -75,17 +75,17 @@ function SidebarContent({ isDesktopCollapsed, isMobileMenuOpen, setIsDesktopColl
 
  return (
  <>
- <div className="h-12 flex items-center px-4 border-b border-border justify-between shrink-0">
+ <div className="h-16 flex items-center px-4 justify-between shrink-0 relative z-10">
  {isExpanded && (
- <span className="truncate">
- <span className="block font-semibold text-base tracking-tight text-text-primary leading-tight">Validexia</span>
- <span aria-hidden="true" className="block h-[2px] w-8 bg-brass mt-0.5" />
+ <span className="flex items-center gap-2.5 truncate">
+ <span aria-hidden="true" className="grid place-items-center w-8 h-8 rounded-[10px] bg-[#c6f24e] text-[#141824] font-display font-extrabold text-lg -rotate-6 shrink-0">V</span>
+ <span className="font-display font-bold text-lg tracking-tight text-text-primary leading-tight">Validexia</span>
  </span>
  )}
  <button
  type="button"
  onClick={() => isMobileMenuOpen ? setIsMobileMenuOpen(false) : setIsDesktopCollapsed(!isDesktopCollapsed)}
- className="p-1.5 hover:bg-surface-hover rounded text-text-secondary transition-colors hidden md:block"
+ className="p-1.5 hover:bg-white/10 rounded-full text-text-secondary transition-colors hidden md:block"
  aria-expanded={!isDesktopCollapsed}
  aria-controls="main-nav"
  aria-label={isDesktopCollapsed ? "Expand sidebar navigation" : "Collapse sidebar navigation"}
@@ -94,7 +94,7 @@ function SidebarContent({ isDesktopCollapsed, isMobileMenuOpen, setIsDesktopColl
  </button>
  </div>
 
- <nav id="main-nav" aria-label="Main Navigation" className="flex-1 overflow-y-auto py-3 px-2 flex flex-col gap-5">
+ <nav id="main-nav" aria-label="Main Navigation" className="flex-1 overflow-y-auto py-2 px-3 flex flex-col gap-5 relative z-10">
  {NAV_GROUPS.map(group => (
  <NavSection key={group.title} title={group.title} isOpen={isExpanded}>
  {group.items.map(item => (
@@ -272,10 +272,11 @@ const toggleTheme = () => {
  aria-modal={isMobileMenuOpen ? "true" : "false"}
  role={isMobileMenuOpen ? "dialog" : "complementary"}
  aria-label="Sidebar Navigation"
+ onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty('--glow-x', `${e.clientX - r.left}px`); e.currentTarget.style.setProperty('--glow-y', `${e.clientY - r.top}px`); }}
  className={`
- fixed inset-y-0 left-0 z-50 flex flex-col bg-sidebar border-r border-border-subtle transition-all duration-150 ease-in-out
+ vx-sidebar fixed inset-y-0 left-0 z-50 flex flex-col bg-sidebar transition-all duration-300 ease-out
  ${isMobileMenuOpen ? 'translate-x-0 w-64' : '-translate-x-full w-64'} 
- md:relative md:translate-x-0 ${isDesktopCollapsed ? 'md:w-14' : 'md:w-[232px]'}
+ md:relative md:translate-x-0 ${isDesktopCollapsed ? 'md:w-[72px]' : 'md:w-[248px]'}
  `}
  >
  {isMobileMenuOpen && (
@@ -288,6 +289,7 @@ const toggleTheme = () => {
  <X aria-hidden="true" size={20} strokeWidth={1.5} />
  </button>
  )}
+ <div aria-hidden="true" className="vx-sidebar-glow" />
  <SidebarContent
         isDesktopCollapsed={isDesktopCollapsed}
         isMobileMenuOpen={isMobileMenuOpen}
@@ -299,7 +301,7 @@ const toggleTheme = () => {
  </aside>
 
  <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
- <header role="banner" className="h-12 flex items-center justify-between px-4 md:px-5 bg-base border-b border-border z-20 shrink-0 transition-colors duration-300">
+ <header role="banner" className="h-16 flex items-center justify-between px-4 md:px-6 bg-base/80 backdrop-blur z-20 shrink-0">
  <div className="flex items-center flex-1 gap-3">
  <button 
  type="button"
@@ -321,7 +323,7 @@ const toggleTheme = () => {
  <button 
  type="button"
  onClick={() => setIsCommandPaletteOpen(true)} 
- className="hidden xl:flex items-center w-full max-w-xs ml-4 px-3 py-1.5 bg-black/[0.03] dark:bg-white/[0.04] border border-transparent rounded-md text-sm text-text-tertiary hover:bg-black/[0.05] dark:hover:bg-white/[0.06] transition-colors group text-left focus:outline-none focus:ring-2 focus:ring-info"
+ className="hidden xl:flex items-center w-full max-w-xs ml-4 px-4 py-2 bg-surface border border-border-subtle rounded-full shadow-sm text-sm text-text-tertiary hover:bg-black/[0.05] dark:hover:bg-white/[0.06] transition-colors group text-left focus:outline-none focus:ring-2 focus:ring-info"
  aria-keyshortcuts="/"
  aria-label="Global search. Press forward slash to search portfolio."
  >
@@ -331,7 +333,7 @@ const toggleTheme = () => {
  </button>
  </div>
 
- <div className="hidden md:flex items-center gap-1.5 px-2 py-0.5 rounded-sm border border-status-warning mr-2" title="Demo mode: data is synthetic, actions simulate real operations and do not affect production systems.">
+ <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#ffedd2] dark:bg-status-warning/15 mr-2" title="Demo mode: data is synthetic, actions simulate real operations and do not affect production systems.">
  <span className="w-1.5 h-1.5 rounded-full bg-status-warning" aria-hidden="true" />
  <span className="font-mono text-xs font-medium uppercase tracking-[0.05em] text-status-warning">Demo data</span>
  </div>
@@ -339,7 +341,7 @@ const toggleTheme = () => {
  <button 
  type="button"
  onClick={toggleTheme} 
- className="p-2 rounded-md hover:bg-surface-hover text-text-secondary hover:text-text-primary transition-colors focus:outline-none focus:ring-2 focus:ring-info"
+ className="p-2 rounded-full hover:bg-surface text-text-secondary hover:text-text-primary transition-colors focus:outline-none focus:ring-2 focus:ring-info"
  aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
  >
  {isDark ? <Sun aria-hidden="true" size={18} strokeWidth={1.5} /> : <Moon aria-hidden="true" size={18} strokeWidth={1.5} />}
@@ -348,14 +350,14 @@ const toggleTheme = () => {
  <button 
  type="button"
  onClick={() => setOpenMenu(openMenu === 'help' ? null : 'help')}
- className="p-2 rounded-md hover:bg-surface-hover hover:text-text-primary transition-colors focus:outline-none focus:ring-2 focus:ring-info"
+ className="p-2 rounded-full hover:bg-surface hover:text-text-primary transition-colors focus:outline-none focus:ring-2 focus:ring-info"
  aria-label="Help and Documentation"
  aria-expanded={openMenu === 'help'}
  >
  <HelpCircle aria-hidden="true" size={18} strokeWidth={1.5} />
  </button>
  {openMenu === 'help' && (
- <div className="absolute right-0 mt-2 w-56 rounded-lg bg-surface border border-border shadow-lg z-50 overflow-hidden animate-in fade-in-50 duration-150">
+ <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-surface border border-border-subtle shadow-lg z-50 overflow-hidden animate-in fade-in-50 duration-150">
  <button type="button" onClick={() => { setOpenMenu(null); setHelpDialog('documentation'); }} className="w-full text-left px-4 py-2.5 text-sm text-text-secondary hover:bg-surface-hover hover:text-text-primary transition-colors">Documentation</button>
  <button type="button" onClick={() => { setOpenMenu(null); setHelpDialog('shortcuts'); }} className="w-full text-left px-4 py-2.5 text-sm text-text-secondary hover:bg-surface-hover hover:text-text-primary transition-colors">Keyboard shortcuts <span className="ml-1 font-mono text-xs text-text-tertiary">/</span></button>
  <button type="button" onClick={() => { setOpenMenu(null); setHelpDialog('support'); }} className="w-full text-left px-4 py-2.5 text-sm text-text-secondary hover:bg-surface-hover hover:text-text-primary transition-colors">Contact support</button>
@@ -366,7 +368,7 @@ const toggleTheme = () => {
  <button 
  type="button"
  onClick={() => setOpenMenu(openMenu === 'notif' ? null : 'notif')}
- className="relative p-2 rounded-md hover:bg-surface-hover hover:text-text-primary transition-colors focus:outline-none focus:ring-2 focus:ring-info"
+ className="relative p-2 rounded-full hover:bg-surface hover:text-text-primary transition-colors focus:outline-none focus:ring-2 focus:ring-info"
  aria-label={`Notifications${unreadNotifs.length > 0 ? `, ${unreadNotifs.length} unread` : ''}`}
  aria-expanded={openMenu === 'notif'}
  >
@@ -378,7 +380,7 @@ const toggleTheme = () => {
  )}
  </button>
  {openMenu === 'notif' && (
- <div className="absolute right-0 mt-2 w-80 rounded-lg bg-surface border border-border shadow-lg z-50 overflow-hidden animate-in fade-in-50 duration-150">
+ <div className="absolute right-0 mt-2 w-80 rounded-2xl bg-surface border border-border-subtle shadow-lg z-50 overflow-hidden animate-in fade-in-50 duration-150">
  <div className="px-4 py-2.5 border-b border-border flex items-center justify-between">
  <p className="text-xs font-semibold uppercase tracking-wider text-text-tertiary m-0">Notifications{unreadNotifs.length > 0 && ` (${unreadNotifs.length})`}</p>
  {unreadNotifs.length > 0 && (
@@ -419,10 +421,10 @@ const toggleTheme = () => {
  aria-haspopup="true"
  aria-expanded={openMenu === 'profile'}
  >
- <div aria-hidden="true" className="w-7 h-7 rounded-full bg-black/[0.04] dark:bg-white/[0.06] flex items-center justify-center text-text-primary text-xs font-medium">SD</div>
+ <div aria-hidden="true" className="w-9 h-9 rounded-full bg-[#141824] text-[#c6f24e] dark:bg-[#c6f24e] dark:text-[#141824] font-display font-bold flex items-center justify-center text-xs">SD</div>
  </button>
  {openMenu === 'profile' && (
- <div className="absolute right-0 mt-2 w-56 rounded-lg bg-surface border border-border shadow-lg z-50 overflow-hidden animate-in fade-in-50 duration-150">
+ <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-surface border border-border-subtle shadow-lg z-50 overflow-hidden animate-in fade-in-50 duration-150">
  <div className="px-4 py-3 border-b border-border">
  <p className="text-sm font-semibold text-text-primary m-0">Saeed Dahri</p>
  <p className="text-xs text-text-tertiary m-0">Security Admin</p>
@@ -445,7 +447,7 @@ const toggleTheme = () => {
  >
  <div 
  key={currentView}
- className="w-full px-4 py-4 md:px-6 md:py-5"
+ className="vx-camera vx-enter w-full max-w-[1440px] mx-auto px-4 py-5 md:px-8 md:py-7"
  >
  {children}
  </div>
@@ -492,7 +494,7 @@ function NavSection({ title, isOpen, children }: { title: string, isOpen: boolea
  return (
  <div role="group" aria-labelledby={sectionId}>
  {isOpen ? (
- <h3 id={sectionId} className="px-2.5 text-xs font-medium text-text-tertiary mb-1.5 truncate">{title}</h3>
+ <h3 id={sectionId} className="px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-text-tertiary mb-2 truncate">{title}</h3>
  ) : (
  <div className="px-4 mb-2 flex justify-center" aria-hidden="true">
  <div className="w-4 border-t border-border-strong opacity-40 transition-opacity" />
@@ -513,17 +515,17 @@ function NavItem({ icon, label, isOpen, active = false, onClick }: { icon: React
  <button 
  type="button"
  onClick={onClick}
- className={`w-full text-left relative flex items-center h-8 px-2.5 rounded transition-colors duration-150 group ${active ? 'bg-selected text-text-primary font-medium shadow-[inset_2px_0_0_var(--accent)]' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'} ${!isOpen ? 'justify-center' : ''}`}
+ className={`w-full text-left relative flex items-center h-10 px-3 rounded-full transition-all duration-200 group ${active ? 'bg-[#c6f24e] !text-[#141824] font-semibold shadow-[0_8px_24px_-10px_rgba(198,242,78,.8)]' : 'text-text-secondary hover:bg-white/[0.07] hover:text-text-primary hover:translate-x-[3px]'} ${!isOpen ? 'justify-center' : ''}`}
  aria-current={active ? "page" : undefined}
  title={!isOpen ? label : undefined}
  >
  <span className="shrink-0" aria-hidden="true">{icon}</span>
- {isOpen && <span className="ml-2.5 text-sm truncate">{label}</span>}
+ {isOpen && <span className="ml-3 text-sm truncate">{label}</span>}
  
  {!isOpen && (
  <div 
  role="tooltip" 
- className="absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2.5 py-1.5 bg-surface border border-border text-text-primary text-xs font-medium rounded-md shadow-md z-50 whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 group-focus:opacity-100 transition-opacity"
+ className="absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2.5 py-1.5 bg-surface border border-border text-text-primary text-xs font-medium rounded-full shadow-md z-50 whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 group-focus:opacity-100 transition-opacity"
  >
  {label}
  </div>

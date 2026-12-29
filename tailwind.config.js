@@ -65,7 +65,8 @@ export default {
       },
       
       fontFamily: {
-        sans: ['IBM Plex Sans', 'system-ui', 'sans-serif'],
+        sans: ['Instrument Sans', 'system-ui', 'sans-serif'],
+        display: ['Archivo', 'Instrument Sans', 'system-ui', 'sans-serif'],
         mono: ['IBM Plex Mono', 'ui-monospace', 'monospace'],
       },
 
@@ -80,35 +81,12 @@ export default {
         '3xl': ['28px', { lineHeight: '34px', letterSpacing: '-0.01em' }],   // Top-level metrics only
       },
 
-      fontWeight: {
-        normal: '400',
-        medium: '500',
-        semibold: '600',
-        // Bold/700+ omitted to enforce enterprise restraint
-      },
+      fontWeight: { normal:'400', medium:'500', semibold:'600', bold:'700', extrabold:'800' },
 
-      borderRadius: {
-        'none': '0',
-        'sm': '2px',
-        'DEFAULT': '4px',
-        'md': '6px',
-        'lg': '6px',
-        'xl': '6px',
-        '2xl': '6px',
-        '3xl': '6px',
-        'full': '9999px',
-      },
+      borderRadius: { 'none':'0','sm':'8px','DEFAULT':'12px','md':'14px','lg':'18px','xl':'22px','2xl':'26px','3xl':'32px','full':'9999px' },
 
       // Ledger elevation: hairlines separate surfaces; shadow only for floating overlays.
-      boxShadow: {
-        'sm': 'none',
-        'DEFAULT': 'none',
-        'md': 'none',
-        'lg': 'var(--shadow-pop)',
-        'xl': 'var(--shadow-pop)',
-        '2xl': 'var(--shadow-pop)',
-        'pop': 'var(--shadow-pop)',
-      },
+      boxShadow: { 'sm':'var(--shadow-card)','DEFAULT':'var(--shadow-card)','md':'var(--shadow-card)','lg':'var(--shadow-pop)','xl':'var(--shadow-pop)','2xl':'var(--shadow-pop)','pop':'var(--shadow-pop)' },
     },
   },
   plugins: [],

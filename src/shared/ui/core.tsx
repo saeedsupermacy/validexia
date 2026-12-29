@@ -13,18 +13,18 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
  const baseStyles = 'inline-flex items-center justify-center font-medium tracking-tight transition-all duration-150 disabled:opacity-50 disabled:pointer-events-none motion-interactive cursor-pointer';
  
  const variants = {
- primary: 'rounded bg-accent-solid text-white hover:bg-accent-hover border border-transparent',
- secondary: 'rounded bg-interactive text-text-primary hover:bg-selected border border-transparent',
- outline: 'rounded border border-border bg-transparent text-text-primary hover:bg-surface-hover/50',
- ghost: 'rounded bg-transparent text-text-secondary hover:text-text-primary hover:bg-surface-hover',
- danger: 'rounded bg-risk-critical text-white hover:opacity-90',
- inverted: 'rounded bg-inverse text-text-inverse hover:opacity-90 border border-transparent',
+ primary: 'rounded-full bg-accent-solid text-[#fbfaf6] dark:text-[#141824] hover:opacity-90 border border-transparent shadow-sm',
+ secondary: 'rounded-full bg-surface text-text-primary hover:bg-selected border border-border',
+ outline: 'rounded-full border border-border bg-transparent text-text-primary hover:bg-surface-hover/50',
+ ghost: 'rounded-full bg-transparent text-text-secondary hover:text-text-primary hover:bg-surface-hover',
+ danger: 'rounded-full bg-risk-critical text-white hover:opacity-90',
+ inverted: 'rounded-full bg-inverse text-text-inverse hover:opacity-90 border border-transparent',
  };
 
  const sizes = {
- sm: 'h-7 px-2.5 text-xs font-medium',
- md: 'h-8 px-3 text-sm font-medium',
- lg: 'h-9 px-4 text-sm font-medium',
+ sm: 'h-8 px-3.5 text-xs font-semibold',
+ md: 'h-9 px-4 text-sm font-semibold',
+ lg: 'h-11 px-5 text-sm font-semibold',
  };
 
  return (
@@ -65,7 +65,7 @@ export function CopyButton({ textToCopy, label }: { textToCopy: string; label?: 
 }
 
 export function Card({ className = '', ...props }: React.HTMLAttributes<HTMLDivElement>) {
- return <div className={`bg-surface border border-border-subtle rounded-[10px] overflow-hidden shadow-none ${className}`} {...props} />;
+ return <div className={`bg-surface border border-border-subtle rounded-2xl overflow-hidden shadow-sm vx-lift ${className}`} {...props} />;
 }
 
 export function CardHeader({ className = '', ...props }: React.HTMLAttributes<HTMLDivElement>) {
@@ -82,7 +82,7 @@ export function CardContent({ className = '', ...props }: React.HTMLAttributes<H
 
 export function Badge({ className = '', children, ...props }: React.HTMLAttributes<HTMLSpanElement>) {
  return (
- <span className={`inline-flex items-center rounded-sm px-1.5 py-0.5 text-xs font-medium text-text-secondary bg-interactive border border-border-subtle transition-colors duration-150 ${className}`} {...props}>
+ <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold text-text-secondary bg-interactive border border-border-subtle transition-colors duration-150 ${className}`} {...props}>
  {children}
  </span>
  );
@@ -100,7 +100,7 @@ export function StatusBadge({ status, label }: { status: 'critical' | 'high' | '
  };
 
  return (
- <div className="inline-flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 bg-interactive border border-border-subtle transition-colors duration-150">
+ <div className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 bg-interactive border border-border-subtle transition-colors duration-150">
  <div aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${dotColors[status]}`} />
  <span className="text-xs font-medium text-text-primary tracking-tight">{label}</span>
  </div>
@@ -128,7 +128,7 @@ interface EmptyStateProps {
 /* Ledger empty state: left-aligned, in place, one explanation + one action. */
 export function EmptyState({ icon: Icon, title, description, whatItIs, whyItsEmpty, actionLabel, onAction }: EmptyStateProps) {
  return (
- <div className="border border-border bg-surface rounded-md px-4 py-5 my-4">
+ <div className="border border-border-subtle bg-surface rounded-2xl shadow-sm px-5 py-6 my-4">
  <div className="flex items-start gap-3">
  <Icon aria-hidden="true" size={16} strokeWidth={1.5} className="text-text-tertiary mt-0.5 shrink-0" />
  <div className="min-w-0">
