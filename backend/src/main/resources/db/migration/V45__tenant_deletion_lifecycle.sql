@@ -144,6 +144,9 @@ DECLARE
     v_tenant public.tenants%ROWTYPE;
     v_request public.tenant_deletion_requests%ROWTYPE;
 BEGIN
+    IF pg_catalog.current_setting('app.tenant_id', true) IS DISTINCT FROM p_tenant_id::text THEN
+        RAISE EXCEPTION 'tenant context mismatch' USING ERRCODE = '42501';
+    END IF;
     IF p_reason IS NULL
        OR pg_catalog.char_length(pg_catalog.btrim(p_reason)) NOT BETWEEN 1 AND 500 THEN
         RAISE EXCEPTION 'a deletion reason of 1-500 characters is required'
@@ -183,6 +186,9 @@ RETURNS TABLE (request_id uuid, tenant_id uuid, status text,
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
+    IF pg_catalog.current_setting('app.tenant_id', true) IS DISTINCT FROM p_tenant_id::text THEN
+        RAISE EXCEPTION 'tenant context mismatch' USING ERRCODE = '42501';
+    END IF;
     PERFORM public.tenant_deletion_require_owner(p_subject, p_tenant_id);
     RETURN QUERY
         SELECT r.id, r.tenant_id, r.status, r.requested_at, r.purge_after, r.cancelled_at
@@ -204,6 +210,9 @@ DECLARE
     v_user_id uuid := public.tenant_deletion_require_owner(p_subject, p_tenant_id);
     v_request public.tenant_deletion_requests%ROWTYPE;
 BEGIN
+    IF pg_catalog.current_setting('app.tenant_id', true) IS DISTINCT FROM p_tenant_id::text THEN
+        RAISE EXCEPTION 'tenant context mismatch' USING ERRCODE = '42501';
+    END IF;
     PERFORM 1 FROM public.tenants WHERE id = p_tenant_id FOR UPDATE;
     SELECT * INTO v_request FROM public.tenant_deletion_requests r
     WHERE r.tenant_id = p_tenant_id AND r.status = 'PENDING' FOR UPDATE;
