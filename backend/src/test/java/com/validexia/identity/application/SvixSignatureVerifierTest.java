@@ -59,6 +59,28 @@ class SvixSignatureVerifierTest {
   }
 
   @Test
+  void toleranceBoundaryIsInclusiveAndFutureBounded() throws Exception {
+    long edge = NOW.getEpochSecond() - 300;
+    assertTrue(
+        verifier.verify(SECRET, "msg_1", Long.toString(edge), sign("msg_1", edge, BODY), BODY));
+    long beyond = NOW.getEpochSecond() - 301;
+    assertFalse(
+        verifier.verify(SECRET, "msg_1", Long.toString(beyond), sign("msg_1", beyond, BODY), BODY));
+    long future = NOW.getEpochSecond() + 301;
+    assertFalse(
+        verifier.verify(SECRET, "msg_1", Long.toString(future), sign("msg_1", future, BODY), BODY));
+  }
+
+  @Test
+  void extremeTimestampCannotOverflowIntoWindow() {
+    assertFalse(verifier.verify(SECRET, "msg_1", Long.toString(Long.MIN_VALUE), "v1,x", BODY));
+    assertFalse(verifier.verify(SECRET, "  ", Long.toString(NOW.getEpochSecond()), "v1,x", BODY));
+    assertFalse(
+        verifier.verify(
+            SECRET, "m".repeat(256), Long.toString(NOW.getEpochSecond()), "v1,x", BODY));
+  }
+
+  @Test
   void rejectsMissingHeaders() {
     assertFalse(verifier.verify(SECRET, null, "1", "v1,x", BODY));
     assertFalse(verifier.verify(SECRET, "msg_1", null, "v1,x", BODY));

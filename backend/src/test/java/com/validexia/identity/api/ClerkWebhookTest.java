@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.validexia.identity.application.WebhookEventService;
 import com.validexia.identity.infrastructure.DirectoryRepository;
 import com.validexia.support.TestClerkConfig;
 import com.validexia.support.TestDatabase;
@@ -55,12 +56,17 @@ class ClerkWebhookTest {
 
   @Autowired MockMvc mvc;
   @Autowired DirectoryRepository repository;
+  @Autowired WebhookEventService webhookService;
 
   private final JdbcTemplate admin = TestDatabase.adminJdbc();
 
   private org.springframework.test.web.servlet.ResultActions deliver(
       String svixId, String payload, boolean validSignature) throws Exception {
-    long ts = System.currentTimeMillis() / 1000;
+    return deliverAt(svixId, payload, validSignature, System.currentTimeMillis() / 1000);
+  }
+
+  private org.springframework.test.web.servlet.ResultActions deliverAt(
+      String svixId, String payload, boolean validSignature, long ts) throws Exception {
     String content = svixId + "." + ts + "." + payload;
     Mac mac = Mac.getInstance("HmacSHA256");
     mac.init(new SecretKeySpec(KEY_BYTES, "HmacSHA256"));
@@ -161,5 +167,126 @@ class ClerkWebhookTest {
             + "\"}}";
     deliver("msg_" + UUID.randomUUID(), payload, true).andExpect(status().isOk());
     assertTrue(repository.isSessionRevoked("sess_wh_revoked"));
+  }
+
+  @Test
+  void staleTimestampIsRefusedAndStoresNothing() throws Exception {
+    String svixId = "msg_" + UUID.randomUUID();
+    long stale = System.currentTimeMillis() / 1000 - 3600;
+    deliverAt(
+            svixId,
+            userUpdated("user_wh_" + UUID.randomUUID(), true, false, stale * 1000),
+            true,
+            stale)
+        .andExpect(status().isBadRequest());
+    assertEquals(
+        0,
+        admin.queryForObject(
+            "SELECT count(*) FROM public.webhook_events WHERE svix_id = ?", Integer.class, svixId));
+  }
+
+  @Test
+  void forgedDeliveryCannotSquatEventId() throws Exception {
+    String subject = "user_wh_" + UUID.randomUUID();
+    String svixId = "msg_" + UUID.randomUUID();
+    String payload = userUpdated(subject, true, false, System.currentTimeMillis() - 5000);
+    deliver(svixId, payload, false).andExpect(status().isBadRequest());
+    assertEquals(
+        0,
+        admin.queryForObject(
+            "SELECT count(*) FROM public.webhook_events WHERE svix_id = ?", Integer.class, svixId));
+    deliver(svixId, payload, true).andExpect(status().isOk());
+    assertTrue(repository.findUser(subject).orElseThrow().banned());
+  }
+
+  @Test
+  void duplicateCountsDeliveriesAndConflictRefusesDifferentPayload() throws Exception {
+    String subject = "user_wh_" + UUID.randomUUID();
+    String svixId = "msg_" + UUID.randomUUID();
+    long ts = System.currentTimeMillis() - 5000;
+    deliver(svixId, userUpdated(subject, true, false, ts), true).andExpect(status().isOk());
+    deliver(svixId, userUpdated(subject, true, false, ts), true).andExpect(status().isOk());
+    assertEquals(
+        2,
+        admin.queryForObject(
+            "SELECT delivery_count FROM public.webhook_events WHERE svix_id = ?",
+            Integer.class,
+            svixId));
+    // Same event id, different (validly signed) payload: conflict, no reprocess.
+    deliver(svixId, userUpdated(subject, false, false, ts + 60_000), true)
+        .andExpect(status().isConflict());
+    assertTrue(repository.findUser(subject).orElseThrow().banned(), "conflict must not unban");
+  }
+
+  @Test
+  void concurrentDuplicatesProcessExactlyOnce() throws Exception {
+    String subject = "user_wh_" + UUID.randomUUID();
+    String svixId = "msg_" + UUID.randomUUID();
+    String payload = userUpdated(subject, true, false, System.currentTimeMillis() - 5000);
+    var mapper = new tools.jackson.databind.ObjectMapper();
+    var event = mapper.readTree(payload);
+    String digest =
+        java.util.HexFormat.of()
+            .formatHex(
+                java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(payload.getBytes(StandardCharsets.UTF_8)));
+    var pool = java.util.concurrent.Executors.newFixedThreadPool(8);
+    try {
+      var futures =
+          new java.util.ArrayList<java.util.concurrent.Future<WebhookEventService.Outcome>>();
+      for (int i = 0; i < 8; i++) {
+        futures.add(
+            pool.submit(
+                () -> webhookService.process(svixId, digest, java.time.Instant.now(), event)));
+      }
+      long applied = 0;
+      long duplicates = 0;
+      for (var future : futures) {
+        var outcome = future.get(30, java.util.concurrent.TimeUnit.SECONDS);
+        if (outcome == WebhookEventService.Outcome.APPLIED) applied++;
+        if (outcome == WebhookEventService.Outcome.DUPLICATE) duplicates++;
+      }
+      assertEquals(1, applied);
+      assertEquals(7, duplicates);
+    } finally {
+      pool.shutdownNow();
+    }
+    assertEquals(
+        8,
+        admin.queryForObject(
+            "SELECT delivery_count FROM public.webhook_events WHERE svix_id = ?",
+            Integer.class,
+            svixId));
+  }
+
+  @Test
+  void retentionPurgeRemovesOnlyOldWebhookRows() {
+    String oldId = "msg_old_" + UUID.randomUUID();
+    String freshId = "msg_fresh_" + UUID.randomUUID();
+    admin.update(
+        "INSERT INTO public.webhook_events (svix_id, event_type, received_at, outcome)"
+            + " VALUES (?, 'user.updated', now() - interval '31 days', 'applied')",
+        oldId);
+    admin.update(
+        "INSERT INTO public.webhook_events (svix_id, event_type, outcome)"
+            + " VALUES (?, 'user.updated', 'applied')",
+        freshId);
+    repository.purgeExpiredSecurityRows();
+    assertEquals(
+        0,
+        admin.queryForObject(
+            "SELECT count(*) FROM public.webhook_events WHERE svix_id = ?", Integer.class, oldId));
+    assertEquals(
+        1,
+        admin.queryForObject(
+            "SELECT count(*) FROM public.webhook_events WHERE svix_id = ?",
+            Integer.class,
+            freshId));
+  }
+
+  @Test
+  void oversizedBodyIsRefusedBeforeVerification() throws Exception {
+    String huge = "{\"type\":\"user.updated\",\"pad\":\"" + "x".repeat(1024 * 1024) + "\"}";
+    deliver("msg_" + UUID.randomUUID(), huge, true).andExpect(status().isPayloadTooLarge());
   }
 }

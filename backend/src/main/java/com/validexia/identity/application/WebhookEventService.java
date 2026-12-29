@@ -35,7 +35,8 @@ public class WebhookEventService {
   public enum Outcome {
     APPLIED,
     IGNORED,
-    DUPLICATE
+    DUPLICATE,
+    CONFLICT
   }
 
   private final DirectoryRepository directory;
@@ -47,28 +48,63 @@ public class WebhookEventService {
     this.transactions = new TransactionTemplate(transactionManager);
   }
 
-  public Outcome process(String svixId, JsonNode event) {
+  public Outcome process(
+      String svixId, String payloadSha256, Instant svixTimestamp, JsonNode event) {
     String type = event.path("type").asString("");
+    if (type.isBlank() || type.length() > 128) {
+      type = "unknown";
+    }
     JsonNode data = event.path("data");
+    String eventType = type;
     try {
       return transactions.execute(
           tx -> {
-            if (!directory.recordWebhookEvent(svixId, type)) {
+            var recorded =
+                directory.recordWebhookEvent(svixId, eventType, payloadSha256, svixTimestamp);
+            if (recorded == DirectoryRepository.WebhookRecordResult.DUPLICATE) {
+              log.info("Duplicate webhook delivery ignored (event id hash {})", idHash(svixId));
               return Outcome.DUPLICATE;
             }
-            Outcome outcome = dispatch(type, data, event);
+            if (recorded == DirectoryRepository.WebhookRecordResult.CONFLICT) {
+              log.warn(
+                  "Webhook event id reused with different payload; refused (event id hash {})",
+                  idHash(svixId));
+              return Outcome.CONFLICT;
+            }
+            Outcome outcome = dispatch(eventType, data, event);
             directory.markWebhookEvent(svixId, outcome == Outcome.APPLIED ? "applied" : "ignored");
             return outcome;
           });
     } catch (PoisonEventException e) {
-      log.warn("Poison webhook event {} ({}): {}", svixId, type, e.getMessage());
-      transactions.executeWithoutResult(
+      log.warn(
+          "Poison webhook event (event id hash {}, type {}): {}",
+          idHash(svixId),
+          eventType,
+          e.getMessage());
+      return transactions.execute(
           tx -> {
-            if (directory.recordWebhookEvent(svixId, type)) {
+            var recorded =
+                directory.recordWebhookEvent(svixId, eventType, payloadSha256, svixTimestamp);
+            if (recorded == DirectoryRepository.WebhookRecordResult.FIRST) {
               directory.markWebhookEvent(svixId, "failed");
+              return Outcome.IGNORED;
             }
+            return recorded == DirectoryRepository.WebhookRecordResult.CONFLICT
+                ? Outcome.CONFLICT
+                : Outcome.DUPLICATE;
           });
-      return Outcome.IGNORED;
+    }
+  }
+
+  /** Log-safe correlation id: never log payloads, signatures or raw attacker-controlled ids. */
+  static String idHash(String svixId) {
+    try {
+      byte[] digest =
+          java.security.MessageDigest.getInstance("SHA-256")
+              .digest(svixId.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      return java.util.HexFormat.of().formatHex(digest).substring(0, 12);
+    } catch (java.security.NoSuchAlgorithmException e) {
+      return "unavailable";
     }
   }
 

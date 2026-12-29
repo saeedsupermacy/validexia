@@ -31,7 +31,11 @@ public class SvixSignatureVerifier {
       @Nullable String svixTimestamp,
       @Nullable String svixSignature,
       byte[] rawBody) {
-    if (svixId == null || svixTimestamp == null || svixSignature == null) {
+    if (svixId == null
+        || svixId.isBlank()
+        || svixId.length() > 255
+        || svixTimestamp == null
+        || svixSignature == null) {
       return false;
     }
     long timestamp;
@@ -41,7 +45,9 @@ public class SvixSignatureVerifier {
       return false;
     }
     long now = clock.instant().getEpochSecond();
-    if (Math.abs(now - timestamp) > TOLERANCE_SECONDS) {
+    // Comparison form (not Math.abs(now - timestamp)): an extreme signed
+    // timestamp cannot overflow the subtraction back inside the window.
+    if (timestamp < now - TOLERANCE_SECONDS || timestamp > now + TOLERANCE_SECONDS) {
       return false;
     }
     byte[] key;
