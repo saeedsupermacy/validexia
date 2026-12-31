@@ -10,6 +10,7 @@ import { navigateTo } from '../../shared/navigation';
 import { WhyThisExposure } from './WhyThisExposure';
 import { BusinessImpactSection } from './BusinessImpactSection';
 import { RiskDimensionsSection } from './RiskDimensionsSection';
+import { DemoAssuranceNote } from './ControlAssuranceSection';
 import { hasAuthoredDetail, buildExposureModel, buildBusinessImpactModel, buildRiskDimensionsModel } from './vendorDetailModel';
 import { offboardVendor, getVendorsWithStatus } from '../../data/vendors';
 import type { VendorRecord } from '../../data/vendors';
@@ -350,6 +351,7 @@ function FixtureVendorDetailWorkspace({ vendorId = 'vend-001', onBack }: VendorD
 
  <BusinessImpactSection model={honestBusinessImpact} />
  <RiskDimensionsSection model={honestRiskDimensions} />
+ <DemoAssuranceNote />
 
  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
  <section>
