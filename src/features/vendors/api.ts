@@ -99,3 +99,139 @@ export const vendorsApi = {
  replaceDependentSystems: (id: string, systems: DependentSystemInput[]) =>
  api.put<ApiDependentSystem[]>(`/vendors/${id}/dependent-systems`, systems),
 };
+
+/** Inherent-risk inputs (M3.28–M3.30). Qualitative typed values only — no
+ *  numeric mapping, weight, score, band or confidence exists server-side. */
+export type RiskInputDimension = 'DATA_ACCESSED' | 'BUSINESS_IMPACT' | 'SUBSTITUTABILITY';
+
+export interface ApiRiskInputDimension {
+ dimension: RiskInputDimension;
+ assessmentId: string | null;
+ state: 'ASSESSED' | 'UNKNOWN' | 'NOT_ASSESSED';
+ value: string | null;
+ valueStatus: 'RECORDED' | 'UNKNOWN' | 'VALUE_NOT_RECORDED' | 'NOT_ASSESSED';
+ rationale: string | null;
+ sourceDescription: string | null;
+ assessedByUserId: string | null;
+ assessedAt: string | null;
+ historyCount: number;
+}
+
+export interface ApiRiskInputs {
+ vendorId: string;
+ inputStatus: 'NOT_ASSESSED' | 'INCOMPLETE' | 'COMPLETE';
+ dimensions: ApiRiskInputDimension[];
+}
+
+export interface RiskInputPayload {
+ dimension: RiskInputDimension;
+ assessmentState: 'ASSESSED' | 'UNKNOWN';
+ value: string | null;
+ rationale: string;
+ sourceDescription: string | null;
+}
+
+export interface ApiEvidenceLink {
+ id: string;
+ evidenceRecordId: string;
+ documentId: string;
+ pageNumber: number | null;
+ quoteText: string;
+ linkedByUserId: string;
+ linkedAt: string;
+ state: 'ACTIVE' | 'UNLINKED';
+ unlinkedByUserId: string | null;
+ unlinkedAt: string | null;
+}
+
+/** Vendor control assurance (M3.32): 8 fixed domains, implementation and
+ *  effectiveness separate, independent verifier, max 12-month validity. */
+export type ControlDomain =
+ | 'GOVERNANCE_SECURITY_MANAGEMENT' | 'IDENTITY_ACCESS_MANAGEMENT'
+ | 'DATA_PROTECTION_PRIVACY' | 'VULNERABILITY_SECURITY_OPERATIONS'
+ | 'INCIDENT_RESPONSE_BREACH_MANAGEMENT' | 'BUSINESS_CONTINUITY_DISASTER_RECOVERY'
+ | 'SUBCONTRACTOR_FOURTH_PARTY_MANAGEMENT' | 'COMPLIANCE_INDEPENDENT_ASSURANCE';
+
+export interface ApiControlLatest {
+ assessmentId: string;
+ implementationStatus: string;
+ effectivenessStatus: string;
+ validFrom: string;
+ validUntil: string;
+ assessedByUserId: string;
+ assessedAt: string;
+ verificationDecision: string | null;
+ derivedState: string;
+}
+
+export interface ApiVendorControl {
+ id: string;
+ vendorId: string;
+ domain: ControlDomain;
+ controlName: string;
+ controlDescription: string;
+ createdByUserId: string;
+ createdAt: string;
+ assessmentCount: number;
+ latestAssessment: ApiControlLatest | null;
+}
+
+export interface ApiControlAssessment {
+ id: string;
+ controlId: string;
+ implementationStatus: string;
+ implementationRationale: string;
+ effectivenessStatus: string;
+ effectivenessRationale: string;
+ sourceDescription: string | null;
+ validFrom: string;
+ validUntil: string;
+ assessedByUserId: string;
+ assessedAt: string;
+ supersedesAssessmentId: string | null;
+ verificationDecision: string | null;
+ verificationRationale: string | null;
+ verifiedByUserId: string | null;
+ verifiedAt: string | null;
+ derivedState: string;
+}
+
+export interface ControlAssessmentPayload {
+ implementationStatus: string;
+ implementationRationale: string;
+ effectivenessStatus: string;
+ effectivenessRationale: string;
+ sourceDescription: string | null;
+ validFrom: string;
+ validUntil: string;
+ supersedesAssessmentId: string | null;
+}
+
+export const assuranceApi = {
+ getRiskInputs: (vendorId: string, signal?: AbortSignal) =>
+ api.get<ApiRiskInputs>(`/vendors/${vendorId}/risk-inputs`, { signal }),
+ recordRiskInput: (vendorId: string, payload: RiskInputPayload) =>
+ api.post<ApiRiskInputs>(`/vendors/${vendorId}/risk-inputs`, payload),
+ listRiskInputEvidence: (vendorId: string, assessmentId: string, signal?: AbortSignal) =>
+ api.get<ApiEvidenceLink[]>(`/vendors/${vendorId}/risk-inputs/${assessmentId}/evidence`, { signal }),
+ linkRiskInputEvidence: (vendorId: string, assessmentId: string, evidenceRecordId: string) =>
+ api.post<ApiEvidenceLink>(`/vendors/${vendorId}/risk-inputs/${assessmentId}/evidence`, { evidenceRecordId }),
+ unlinkRiskInputEvidence: (vendorId: string, assessmentId: string, linkId: string) =>
+ api.delete<ApiEvidenceLink>(`/vendors/${vendorId}/risk-inputs/${assessmentId}/evidence/${linkId}`),
+ listControls: (vendorId: string, signal?: AbortSignal) =>
+ api.get<ApiVendorControl[]>(`/vendors/${vendorId}/controls`, { signal }),
+ registerControl: (vendorId: string, payload: { domain: ControlDomain; controlName: string; controlDescription: string }) =>
+ api.post<ApiVendorControl>(`/vendors/${vendorId}/controls`, payload),
+ listAssessments: (vendorId: string, controlId: string, signal?: AbortSignal) =>
+ api.get<ApiControlAssessment[]>(`/vendors/${vendorId}/controls/${controlId}/assessments`, { signal }),
+ recordAssessment: (vendorId: string, controlId: string, payload: ControlAssessmentPayload) =>
+ api.post<ApiControlAssessment>(`/vendors/${vendorId}/controls/${controlId}/assessments`, payload),
+ verifyAssessment: (vendorId: string, controlId: string, assessmentId: string, decision: 'VERIFIED' | 'REJECTED', rationale: string) =>
+ api.post<ApiControlAssessment>(`/vendors/${vendorId}/controls/${controlId}/assessments/${assessmentId}/verification`, { decision, rationale }),
+ listControlEvidence: (vendorId: string, controlId: string, assessmentId: string, signal?: AbortSignal) =>
+ api.get<ApiEvidenceLink[]>(`/vendors/${vendorId}/controls/${controlId}/assessments/${assessmentId}/evidence`, { signal }),
+ linkControlEvidence: (vendorId: string, controlId: string, assessmentId: string, evidenceRecordId: string) =>
+ api.post<ApiEvidenceLink>(`/vendors/${vendorId}/controls/${controlId}/assessments/${assessmentId}/evidence`, { evidenceRecordId }),
+ unlinkControlEvidence: (vendorId: string, controlId: string, assessmentId: string, linkId: string) =>
+ api.delete<ApiEvidenceLink>(`/vendors/${vendorId}/controls/${controlId}/assessments/${assessmentId}/evidence/${linkId}`),
+};

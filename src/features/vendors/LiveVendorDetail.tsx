@@ -18,6 +18,7 @@ import { showToast } from '../../shared/ui/toast';
 import { VendorBriefHistory } from './VendorBriefHistory';
 import { VendorFourthPartiesSection } from '../fourth-parties/VendorFourthPartiesSection';
 import { DocumentEvidenceSection } from '../documents/DocumentEvidenceSection';
+import { ControlAssuranceSection } from './ControlAssuranceSection';
 
 /**
  * Detail view for a REAL backend vendor record. Everything shown comes from
@@ -250,9 +251,9 @@ export function LiveVendorDetail({ initialVendor, onBack }: { initialVendor: Api
  <SectionHeading title="Risk posture" />
  <div className="vx-panel p-5">
  <p className="text-sm text-text-secondary m-0">
- Not assessed. This API record carries identity and lifecycle data only — risk scoring belongs to
- the assessments workflow and the scoring model, neither of which has run for this vendor. No score
- is shown because none exists.
+ No score is shown because none exists yet — the scoring model is designed but not approved for
+ live calculation. The recorded risk inputs and verified control assurance below are the honest
+ basis a future score would use; missing inputs stay missing, never defaulted.
  </p>
  </div>
  </section>
@@ -335,6 +336,8 @@ export function LiveVendorDetail({ initialVendor, onBack }: { initialVendor: Api
  )}
  </div>
  </section>
+
+ <ControlAssuranceSection vendorId={vendor.id} readOnly={isTerminated} />
 
  <VendorFourthPartiesSection vendorId={vendor.id} />
 

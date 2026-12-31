@@ -128,3 +128,49 @@ export async function replaceDependentSystemsOnApi(id: string, systems: Paramete
 export function apiErrorMessage(error: unknown): string {
  return normalizeApiError(error).message;
 }
+
+import { assuranceApi } from './api';
+
+/** Control assurance + risk inputs (M3.28–M3.32): tenant context first,
+ *  exactly like every other live vendor call. */
+export async function loadAssurance(vendorId: string, signal?: AbortSignal) {
+ const tenant = await ensureTenantContext(signal);
+ const [riskInputs, controls] = await Promise.all([
+ assuranceApi.getRiskInputs(vendorId, signal),
+ assuranceApi.listControls(vendorId, signal),
+ ]);
+ return { tenant, riskInputs, controls };
+}
+export async function recordRiskInputOnApi(vendorId: string, payload: Parameters<typeof assuranceApi.recordRiskInput>[1]) {
+ await ensureTenantContext(); return assuranceApi.recordRiskInput(vendorId, payload);
+}
+export async function registerControlOnApi(vendorId: string, payload: Parameters<typeof assuranceApi.registerControl>[1]) {
+ await ensureTenantContext(); return assuranceApi.registerControl(vendorId, payload);
+}
+export async function listControlAssessmentsOnApi(vendorId: string, controlId: string, signal?: AbortSignal) {
+ await ensureTenantContext(signal); return assuranceApi.listAssessments(vendorId, controlId, signal);
+}
+export async function recordControlAssessmentOnApi(vendorId: string, controlId: string, payload: Parameters<typeof assuranceApi.recordAssessment>[2]) {
+ await ensureTenantContext(); return assuranceApi.recordAssessment(vendorId, controlId, payload);
+}
+export async function verifyControlAssessmentOnApi(vendorId: string, controlId: string, assessmentId: string, decision: 'VERIFIED' | 'REJECTED', rationale: string) {
+ await ensureTenantContext(); return assuranceApi.verifyAssessment(vendorId, controlId, assessmentId, decision, rationale);
+}
+export async function listRiskInputEvidenceOnApi(vendorId: string, assessmentId: string, signal?: AbortSignal) {
+ await ensureTenantContext(signal); return assuranceApi.listRiskInputEvidence(vendorId, assessmentId, signal);
+}
+export async function linkRiskInputEvidenceOnApi(vendorId: string, assessmentId: string, evidenceRecordId: string) {
+ await ensureTenantContext(); return assuranceApi.linkRiskInputEvidence(vendorId, assessmentId, evidenceRecordId);
+}
+export async function unlinkRiskInputEvidenceOnApi(vendorId: string, assessmentId: string, linkId: string) {
+ await ensureTenantContext(); return assuranceApi.unlinkRiskInputEvidence(vendorId, assessmentId, linkId);
+}
+export async function listControlEvidenceOnApi(vendorId: string, controlId: string, assessmentId: string, signal?: AbortSignal) {
+ await ensureTenantContext(signal); return assuranceApi.listControlEvidence(vendorId, controlId, assessmentId, signal);
+}
+export async function linkControlEvidenceOnApi(vendorId: string, controlId: string, assessmentId: string, evidenceRecordId: string) {
+ await ensureTenantContext(); return assuranceApi.linkControlEvidence(vendorId, controlId, assessmentId, evidenceRecordId);
+}
+export async function unlinkControlEvidenceOnApi(vendorId: string, controlId: string, assessmentId: string, linkId: string) {
+ await ensureTenantContext(); return assuranceApi.unlinkControlEvidence(vendorId, controlId, assessmentId, linkId);
+}
